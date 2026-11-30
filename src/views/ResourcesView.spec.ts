@@ -209,9 +209,7 @@ describe('资料管理页面行为', () => {
       expect.any(AbortSignal),
     )
     expect(wrapper.text()).toContain('确认保存')
-    await button(wrapper.find('.resource-editor-panel').exists() ? '返回资料列表' : '关闭').trigger(
-      'click',
-    )
+    await button(wrapper.find('#resource-content-edit').exists() ? '取消' : '关闭').trigger('click')
     expect(mocks.publish).not.toHaveBeenCalled()
     expect(mocks.update).not.toHaveBeenCalled()
   })
@@ -236,9 +234,7 @@ describe('资料管理页面行为', () => {
     await down()
     expect(button('关闭').attributes('disabled')).toBeDefined()
     expect(button('查看详情').attributes('disabled')).toBeDefined()
-    await button(wrapper.find('.resource-editor-panel').exists() ? '返回资料列表' : '关闭').trigger(
-      'click',
-    )
+    await button(wrapper.find('#resource-content-edit').exists() ? '取消' : '关闭').trigger('click')
     expect(wrapper.text()).toContain('正在读取详情')
     wait.finish(offline)
     await flushPromises()

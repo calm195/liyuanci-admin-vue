@@ -15,6 +15,7 @@ const props = withDefaults(
     dirty?: boolean | undefined
     presentation?: 'drawer' | 'dialog'
     guardRoute?: boolean
+    centered?: boolean
   }>(),
   { dirty: undefined, description: '', presentation: 'drawer', guardRoute: true },
 )
@@ -89,17 +90,31 @@ defineExpose({ close })
     size="min(640px, 100vw)"
     width="min(640px, calc(100vw - 32px))"
     class="workspace-drawer experience-page"
+    :class="{ 'centered-workspace-dialog': centered }"
+    v-bind="presentation === 'dialog' ? { alignCenter: centered } : {}"
     :append-to-body="false"
     :destroy-on-close="true"
     :close-on-click-modal="!busy"
     :close-on-press-escape="!busy"
-    :show-close="!busy"
+    :show-close="!busy && !centered"
     :before-close="close"
   >
     <template #header>
       <div class="workspace-drawer-heading">
-        <h2>{{ title }}</h2>
-        <p v-if="description">{{ description }}</p>
+        <div>
+          <h2>{{ title }}</h2>
+          <p v-if="description">{{ description }}</p>
+        </div>
+        <button
+          v-if="centered"
+          type="button"
+          class="dialog-close-text"
+          :disabled="busy"
+          aria-label="关闭编辑窗口"
+          @click="close"
+        >
+          关闭
+        </button>
       </div>
     </template>
     <div

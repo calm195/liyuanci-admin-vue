@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '@/assets/styles/learning-workspace.css'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -11,6 +12,9 @@ import ThemeSwitcher from './ThemeSwitcher.vue'
 const admin = useAdminStore()
 const route = useRoute()
 const router = useRouter()
+const learningLayout = computed(
+  () => route.meta['group'] === '学习平台' || route.meta['group'] === '资料管理',
+)
 const menuOpen = ref(false)
 const manuallyCollapsed = new Set<string>()
 const expandedGroups = ref(new Set<string>())
@@ -21,6 +25,7 @@ const visibleGroups = computed(() => {
   return [
     '用户管理',
     '包分配',
+    '学习平台',
     '资料管理',
     '内容管理',
     '内容治理',
@@ -74,7 +79,7 @@ async function logout() {
 </script>
 
 <template>
-  <div class="admin-shell">
+  <div class="admin-shell" :class="{ 'learning-admin-shell': learningLayout }">
     <a class="skip-link" href="#workspace-content">跳到页面内容</a>
     <aside id="workspace-sidebar" class="workspace-sidebar" :class="{ 'is-open': menuOpen }">
       <RouterLink class="workspace-brand" to="/" aria-label="鲤源池管理端首页">

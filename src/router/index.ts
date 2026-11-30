@@ -24,6 +24,13 @@ export function canAccessMenu(item: MenuItem): boolean {
     (!item.roles || item.roles.some((role) => admin.can(role)))
   )
 }
+const learningPages = [
+  { path: '/learning/courses', title: '课程管理', group: '学习平台', section: 'courses' },
+  { path: '/learning/teachers', title: '教师与学院', group: '学习平台', section: 'teachers' },
+  { path: '/learning/offerings', title: '开课管理', group: '学习平台', section: 'offerings' },
+  { path: '/learning/topics', title: '学习专题', group: '学习平台', section: 'topics' },
+  { path: '/learning/shortcuts', title: '快捷分区', group: '资料管理', section: 'shortcuts' },
+] as const
 export const menu: MenuItem[] = [
   { path: '/matchmaking/traits', group: '包分配', title: '特质标签', roles: matchmakingRoles },
   { path: '/matchmaking', group: '包分配', title: '活动维护', roles: matchmakingRoles },
@@ -38,6 +45,7 @@ export const menu: MenuItem[] = [
   { path: '/random-profiles', group: '系统管理', title: '随机资料', role: 'super_admin' },
   { path: '/resources', group: '资料管理', title: '资料列表', roles: resourceRoles },
   { path: '/resource-categories', group: '资料管理', title: '资料分类', roles: resourceRoles },
+  ...learningPages.map((page) => ({ ...page, roles: resourceRoles })),
   { path: '/users', group: '用户管理', title: '平台用户', roles: userRoles },
   { path: '/', group: '总览', title: '首页' },
   { path: '/password', group: '系统管理', title: '本人改密' },
@@ -59,6 +67,12 @@ export const menu: MenuItem[] = [
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
+    ...learningPages.map((page) => ({
+      path: page.path,
+      component: () => import('@/views/LearningView.vue'),
+      props: { section: page.section },
+      meta: { roles: resourceRoles },
+    })),
     {
       path: '/matchmaking/traits',
       component: () => import('@/views/MatchmakingTraitsView.vue'),

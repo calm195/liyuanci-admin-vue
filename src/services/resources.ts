@@ -1,3 +1,5 @@
+import { materialKinds } from '@/types/learning'
+import type { MaterialKind } from '@/types/learning'
 import { createSessionTransport } from './session-transport'
 import { ApiError } from './admin'
 import { record } from '@/types/admin'
@@ -130,12 +132,17 @@ function categoryBase(data: Record<string, unknown>): ResourceCategory {
   return {
     id: resourceId(data['id']),
     name: canonical('name', data['name']),
+    ...('is_course' in data ? { is_course: bool(data['is_course']) } : {}),
   }
+}
+function optionalFields(value: unknown, fields: readonly string[]) {
+  return record(value) ? fields.filter((field) => field in value) : []
 }
 export function parseResourceCategory(value: unknown): AdminResourceCategory {
   const data = object(value, [
     'id',
     'name',
+    ...optionalFields(value, ['is_course']),
     'sort_order',
     'enabled',
     'version',
@@ -165,6 +172,34 @@ const baseFields = [
   'feedback_summary',
   'allowed_actions',
 ]
+const bindingFields = [
+  'course_id',
+  'offering_id',
+  'kind',
+  'course_name',
+  'teacher_name',
+  'college_name',
+]
+function resourceKind(value: unknown): MaterialKind {
+  const member = (v: unknown): v is MaterialKind =>
+    typeof v === 'string' && Object.hasOwn(materialKinds, v)
+  return member(value) ? value : invalid()
+}
+function parseBinding(data: Record<string, unknown>) {
+  if (!bindingFields.some((k) => k in data)) return {}
+  const course_id = data['course_id'] == null ? null : resourceId(data['course_id'])
+  const offering_id = data['offering_id'] == null ? null : resourceId(data['offering_id'])
+  const kind = data['kind'] == null ? null : resourceKind(data['kind'])
+  if (Boolean(course_id) !== Boolean(kind) || (!course_id && offering_id)) return invalid()
+  return {
+    course_id,
+    offering_id,
+    kind,
+    course_name: data['course_name'] == null ? null : text(data['course_name']),
+    teacher_name: data['teacher_name'] == null ? null : text(data['teacher_name']),
+    college_name: data['college_name'] == null ? null : text(data['college_name']),
+  }
+}
 function base(data: Record<string, unknown>): ResourceBase {
   const status = choice(data['status'], resourceStatuses)
   const content_version = integer(data['content_version'])
@@ -210,7 +245,10 @@ function base(data: Record<string, unknown>): ResourceBase {
   return {
     id: resourceId(data['id']),
     title: canonical('title', data['title']),
-    category: categoryBase(object(data['category'], ['id', 'name'])),
+    category: categoryBase(
+      object(data['category'], ['id', 'name', ...optionalFields(data['category'], ['is_course'])]),
+    ),
+    ...parseBinding(data),
     version,
     content_version,
     status,
@@ -223,13 +261,23 @@ function base(data: Record<string, unknown>): ResourceBase {
   }
 }
 export function parseResourceSummary(value: unknown): ResourceSummary {
-  const data = object(value, [...baseFields, 'description_excerpt'])
+  const data = object(value, [
+    ...baseFields,
+    ...optionalFields(value, bindingFields),
+    'description_excerpt',
+  ])
   const excerpt = text(data['description_excerpt'])
   if ([...excerpt].length > 120 || /[\ud800-\udfff]/u.test(excerpt)) return invalid()
   return { ...base(data), description_excerpt: excerpt }
 }
 export function parseResourceDetail(value: unknown): ResourceDetail {
-  const fields = [...baseFields, 'description', 'download_url', 'extraction_code']
+  const fields = [
+    ...baseFields,
+    ...optionalFields(value, bindingFields),
+    'description',
+    'download_url',
+    'extraction_code',
+  ]
   if (record(value) && 'file' in value) fields.push('file')
   const data = object(value, fields)
   const code = normalizeResourceText('extraction_code', data['extraction_code'])
@@ -294,6 +342,14 @@ export function parseResourceFile(value: unknown): ResourceFile {
   }
 }
 export function normalizeResourceInput(input: ResourceInput): ResourceInput {
+  const binding =
+    input.course_id || input.offering_id || input.kind
+      ? {
+          course_id: resourceId(input.course_id),
+          offering_id: input.offering_id ? resourceId(input.offering_id) : null,
+          kind: resourceKind(input.kind),
+        }
+      : {}
   if (input.file_id) {
     if (input.download_url || input.extraction_code) return invalid()
     return {
@@ -301,12 +357,14 @@ export function normalizeResourceInput(input: ResourceInput): ResourceInput {
       category_id: resourceId(input.category_id),
       description: normalizeResourceText('description', input.description),
       file_id: resourceId(input.file_id),
+      ...binding,
     }
   }
   return {
     title: normalizeResourceText('title', input.title),
     category_id: resourceId(input.category_id),
     description: normalizeResourceText('description', input.description),
+    ...binding,
     download_url: normalizeResourceText('download_url', input.download_url),
     extraction_code: normalizeResourceText('extraction_code', input.extraction_code ?? null),
   }
@@ -335,7 +393,7 @@ export function resourceErrorMessage(error: unknown): string {
       VERSION_CONFLICT: '版本已变化，请重新读取并核对后再操作',
       STATE_CONFLICT: '当前状态不允许此操作，请重新读取核对',
       IDEMPOTENCY_CONFLICT: '操作标识与输入冲突，请重新读取核对，勿直接重复提交',
-      CATEGORY_IN_USE: '分类仍被资料引用，无法停用；请查看该分类资料',
+      CATEGORY_IN_USE: '分类仍被资料引用或用于专题、快捷分区，请先调整关联',
       CATEGORY_NAME_CONFLICT: '分类名称已存在，请修改名称',
       PAYLOAD_TOO_LARGE: '提交内容过大，请缩短输入',
       UNSUPPORTED_MEDIA_TYPE: '提交格式不受支持，请联系管理员',

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
+import { useAdminStore } from '@/stores/admin'
+import { createEntriesClient, entryGroups } from '@/services/learning-entries'
+import { learningMessage } from '@/services/learning'
 import { useAutoSearch } from '@/composables/useAutoSearch'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import FloatingNotice from '@/components/FloatingNotice.vue'
@@ -41,8 +45,43 @@ const {
   save,
   runPending,
 } = useResourceCategories()
+const learningEntries = createEntriesClient(useAdminStore().session?.token ?? '', workspace.allowed)
+const references = ref<string[]>([]),
+  referencesError = ref(''),
+  referencesBusy = ref(false)
+let referencesRevision = 0
+async function readReferences() {
+  const id = selected.value,
+    current = ++referencesRevision
+  references.value = []
+  referencesError.value = ''
+  referencesBusy.value = false
+  if (!id || id === 'new' || inlineAction.value || !workspace.allowed()) return
+  referencesBusy.value = true
+  await workspace.run(
+    (signal) => learningEntries.all(signal),
+    (rows) => {
+      if (current === referencesRevision)
+        references.value = rows
+          .filter((row) => row.category_ids.includes(id))
+          .map((row) => entryGroups[row.group] + ' · ' + row.name)
+    },
+    (e) => {
+      if (current === referencesRevision) referencesError.value = learningMessage(e)
+    },
+    () => {
+      if (current === referencesRevision) referencesBusy.value = false
+    },
+  )
+}
+watch([selected, inlineAction], readReferences)
 const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Boolean(error.value))
 const automaticSearch = useAutoSearch(search, () => !writing.value && workspace.allowed())
+function resetFilters() {
+  automaticSearch.cancel()
+  enabled.value = ''
+  void runRead(search, '筛选已清除')
+}
 function resizePage(size: number) {
   pageSize.value = size
   return search()
@@ -55,11 +94,8 @@ function resizePage(size: number) {
     :tone="readFeedback.tone"
     :revision="readFeedback.revision"
   />
-  <main class="experience-page category-page" aria-label="资料分类">
-    <WorkspaceHeading
-      title="资料分类"
-      description="维护分类名称、排序与启用状态；排序数字越小越靠前。"
-    >
+  <main class="experience-page study-admin-page category-page" aria-label="资料分类">
+    <WorkspaceHeading title="资料分类" description="管理广场分类，专题和快捷分区按分类引用资料。">
       <button
         class="business-primary"
         type="button"
@@ -89,10 +125,15 @@ function resizePage(size: number) {
               <option value="false">停用</option>
             </select></label
           >
-          <button type="submit" :disabled="busy || writing">刷新</button>
+          <button type="submit" :disabled="busy || writing">刷新</button
+          ><button :disabled="writing" type="button" @click="resetFilters">清除筛选</button>
         </form>
         <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
         <FloatingNotice v-if="notice" :message="notice" tone="info">{{ notice }}</FloatingNotice>
+        <div class="study-result">
+          <h2>查询结果</h2>
+          <small v-if="!busy && !error && total !== null">共 {{ total }} 条</small>
+        </div>
         <p v-if="busy" role="status">正在读取分类…</p>
         <p v-else-if="!error && !items.length" class="experience-empty">暂无符合条件的分类</p>
         <div
@@ -115,7 +156,9 @@ function resizePage(size: number) {
             </thead>
             <tbody>
               <tr v-for="item in items" :key="item.id">
-                <td>{{ item.name }}</td>
+                <td>
+                  <strong>{{ item.name }}</strong>
+                </td>
                 <td>{{ item.sort_order }}</td>
                 <td>
                   <button
@@ -127,7 +170,9 @@ function resizePage(size: number) {
                     @click="toggleState(item)"
                   >
                     <span aria-hidden="true"></span></button
-                  ><span>{{ item.enabled ? '启用' : '停用' }}</span>
+                  ><span class="study-status" :class="{ on: item.enabled }">{{
+                    item.enabled ? '启用' : '停用'
+                  }}</span>
                 </td>
                 <td>
                   <button
@@ -164,6 +209,7 @@ function resizePage(size: number) {
       <WorkspaceDrawer
         :guard-route="false"
         presentation="dialog"
+        centered
         :open="!!selected && !inlineAction"
         :dirty="formDirty"
         :title="selected === 'new' ? '新建分类' : '编辑分类'"
@@ -201,7 +247,15 @@ function resizePage(size: number) {
               ><input v-model="form.enabled" type="checkbox" />启用此分类</label
             >
             <p v-else>新分类默认启用。</p>
-            <p>改名同步影响引用资料的显示。任意草稿、上架或下架资料仍引用时，不能停用分类。</p>
+            <p>改名会同步影响引用资料和入口的显示。停用前须处理全部资料及入口引用。</p>
+            <template v-if="selected !== 'new'"
+              ><p v-if="referencesBusy">正在查询入口引用…</p>
+              <p v-else-if="referencesError" role="alert">
+                {{ referencesError }}
+                <button type="button" @click="readReferences">重新查询入口引用</button>
+              </p>
+              <p v-else>引用入口：{{ references.join('、') || '暂无' }}</p></template
+            >
           </fieldset>
         </form>
         <RouterLink

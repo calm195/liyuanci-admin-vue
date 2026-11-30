@@ -1,8 +1,10 @@
+import type { MaterialKind } from './learning'
 import type { Role } from './admin'
 export const resourceRoles: readonly Role[] = ['review_operator', 'super_admin']
 export const resourceStatuses = ['draft', 'published', 'offline'] as const
 export type ResourceStatus = (typeof resourceStatuses)[number]
 export interface ResourceCategory {
+  is_course?: boolean
   id: string
   name: string
 }
@@ -22,7 +24,15 @@ export interface FeedbackSummary {
   incomplete: number
   total: number
 }
-export interface ResourceBase {
+export interface ResourceBinding {
+  course_id?: string | null
+  offering_id?: string | null
+  kind?: MaterialKind | null
+}
+export interface ResourceBase extends ResourceBinding {
+  course_name?: string | null
+  teacher_name?: string | null
+  college_name?: string | null
   id: string
   title: string
   category: ResourceCategory
@@ -51,7 +61,7 @@ export interface ResourceDetail extends ResourceBase {
   extraction_code: string | null
   file?: ResourceFile | null
 }
-export interface ResourceInput {
+export interface ResourceInput extends ResourceBinding {
   title: string
   category_id: string
   description: string

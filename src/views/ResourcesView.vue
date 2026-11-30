@@ -4,6 +4,8 @@ import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import { resourceStatusLabels } from '@/utils/dictionary-labels'
 
 import { computed } from 'vue'
+import ResourceLearningBinding from '@/components/ResourceLearningBinding.vue'
+import { materialKinds } from '@/types/learning'
 import { useDictionariesStore } from '@/stores/dictionaries'
 const dictionaries = useDictionariesStore()
 const feedbackLabels = computed(() => ({
@@ -79,6 +81,20 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
   () => Boolean(error.value) || Boolean(categoryError.value) || Boolean(detailError.value),
 )
 const automaticSearch = useAutoSearch(search, () => !writing.value && workspace.allowed())
+function resetFilters() {
+  automaticSearch.cancel()
+  Object.assign(filters, { q: '', category_id: '', status: '' })
+  void runRead(search, '筛选已清除')
+}
+async function editRow(id: string) {
+  await open(id)
+  if (
+    selected.value === id &&
+    detail.value?.id === id &&
+    detail.value.allowed_actions.includes('update')
+  )
+    edit()
+}
 function resizePage(size: number) {
   filters.limit = size
   return search()
@@ -91,34 +107,18 @@ function resizePage(size: number) {
     :tone="readFeedback.tone"
     :revision="readFeedback.revision"
   />
-  <main class="experience-page resource-workspace" aria-label="资料列表">
-    <WorkspaceHeading
-      :title="
-        selected && mode !== 'detail' && !inlineAction
-          ? mode === 'create'
-            ? '新建资料'
-            : mode === 'offline'
-              ? '确认下架'
-              : '编辑资料'
-          : '资料管理'
-      "
-      description="管理分类、简介、文件与下载链接；草稿保存后仍需显式上架。"
-    >
+  <main class="experience-page study-admin-page resource-workspace" aria-label="资料列表">
+    <WorkspaceHeading title="资料列表" description="维护资料归属、来源及上下架状态。">
       <button
-        v-if="!selected || mode === 'detail' || inlineAction"
         class="business-primary"
-        :disabled="writing || !!pending"
+        :disabled="writing || !!pending || !!selected"
         @click="create"
       >
         新建资料
       </button>
-      <button v-else :disabled="writing || !!pending" @click="close">返回资料列表</button>
     </WorkspaceHeading>
     <template v-if="workspace.allowed()">
-      <section
-        v-if="!selected || mode === 'detail' || inlineAction"
-        class="experience-panel experience-table-panel"
-      >
+      <section class="experience-panel experience-table-panel">
         <form
           id="resource-filters"
           class="experience-filters"
@@ -148,7 +148,8 @@ function resizePage(size: number) {
               </option>
             </select></label
           >
-          <button type="submit" :disabled="busy || writing">刷新</button>
+          <button type="submit" :disabled="busy || writing">刷新</button
+          ><button type="button" :disabled="writing" @click="resetFilters">清除筛选</button>
         </form>
         <FloatingNotice v-if="categoryError" :message="categoryError" tone="error">
           {{ categoryError }}
@@ -157,6 +158,10 @@ function resizePage(size: number) {
         <p v-if="categoriesBusy">正在读取分类…</p>
         <FloatingNotice v-if="notice" :message="notice" tone="info">{{ notice }}</FloatingNotice>
         <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
+        <div class="study-result">
+          <h2>查询结果</h2>
+          <small v-if="!busy && !error && total !== null">共 {{ total }} 条</small>
+        </div>
         <p v-if="busy" role="status">正在读取资料…</p>
         <p v-else-if="!error && !items.length" class="experience-empty">暂无符合条件的资料</p>
         <div v-if="items.length" class="business-table">
@@ -166,8 +171,9 @@ function resizePage(size: number) {
             </caption>
             <thead>
               <tr>
-                <th>标题 / 简介</th>
-                <th>分类 / 状态</th>
+                <th>资料名称</th>
+                <th>分类 / 归属</th>
+                <th>状态</th>
                 <th>当前版本反馈</th>
                 <th>更新时间</th>
                 <th>操作</th>
@@ -176,10 +182,21 @@ function resizePage(size: number) {
             <tbody>
               <tr v-for="item in items" :key="item.id">
                 <td>
-                  {{ item.title }}
+                  <strong>{{ item.title }}</strong>
                   <p>{{ item.description_excerpt }}</p>
                 </td>
-                <td>{{ item.category.name }} · {{ resourceStatusLabels(item.status) }}</td>
+                <td>
+                  <strong>{{ item.category.name }}</strong>
+                  <p v-if="item.course_id">
+                    {{ item.course_name }} · {{ item.teacher_name || '课程通用' }} ·
+                    {{ item.kind && materialKinds[item.kind] }}
+                  </p>
+                </td>
+                <td>
+                  <span class="study-status" :class="{ on: item.status === 'published' }">{{
+                    resourceStatusLabels(item.status)
+                  }}</span>
+                </td>
                 <td>
                   <span v-for="(label, kind) in feedbackLabels" :key="kind" class="feedback-count"
                     >{{ label }} {{ item.feedback_summary[kind] }}
@@ -193,6 +210,13 @@ function resizePage(size: number) {
                     @click="open(item.id)"
                   >
                     查看详情
+                  </button>
+                  <button
+                    v-if="item.allowed_actions.includes('update')"
+                    :disabled="writing || !!pending || loading"
+                    @click="editRow(item.id)"
+                  >
+                    编辑
                   </button>
                   <button
                     v-if="item.allowed_actions.includes('publish')"
@@ -229,9 +253,15 @@ function resizePage(size: number) {
           ><button :disabled="busy || dirty || !next" @click="page(true)">下一页</button>
         </div>
       </section>
-      <section
-        v-if="selected && mode !== 'detail' && !inlineAction"
-        class="experience-panel resource-editor-panel"
+      <WorkspaceDrawer
+        presentation="dialog"
+        centered
+        :open="!!selected && mode !== 'detail' && !inlineAction"
+        :title="mode === 'create' ? '新建资料' : mode === 'offline' ? '确认下架' : '编辑资料'"
+        :guard-route="false"
+        :dirty="false"
+        :busy="writing || !!pending"
+        @close="close"
       >
         <p v-if="loading" role="status">正在读取详情…</p>
         <FloatingNotice v-if="detailError" :message="detailError" tone="error">{{
@@ -252,19 +282,31 @@ function resizePage(size: number) {
         </button>
         <form
           v-if="mode === 'create' || mode === 'edit'"
+          id="resource-content-edit"
           class="resource-form experience-editor"
           @submit.prevent="save"
         >
           <fieldset :disabled="writing || !!pending || loading">
             <label>标题（1–100字）<input v-model="form.title" required autocomplete="off" /></label
             ><label
-              >分类<select v-model="form.category_id" required>
+              >分类<select
+                v-model="form.category_id"
+                required
+                @change="Object.assign(form, { course_id: null, offering_id: null, kind: null })"
+              >
                 <option value="" disabled>请选择已启用分类</option>
                 <option v-for="item in categories" :key="item.id" :value="item.id">
                   {{ item.name }}
                 </option>
               </select></label
-            ><label>简介（最多2000字）<textarea v-model="form.description" rows="5" /></label>
+            >
+            <ResourceLearningBinding
+              v-if="categories.find((c) => c.id === form.category_id)?.is_course"
+              v-model:course-id="form.course_id"
+              v-model:offering-id="form.offering_id"
+              v-model:kind="form.kind"
+            />
+            <label>简介（最多2000字）<textarea v-model="form.description" rows="5" /></label>
             <label
               >资料来源<select v-model="source">
                 <option value="file">上传文件</option>
@@ -296,35 +338,58 @@ function resizePage(size: number) {
                 >提取码（可选）<input v-model="form.extraction_code" autocomplete="off" /></label
             ></template>
             <p v-if="mode === 'edit'">保存实质内容变更后，旧版反馈将清除。保存后仍需显式上架。</p>
-            <button
-              type="submit"
-              :disabled="
-                conflict || (mode === 'edit' && !detail?.allowed_actions.includes('update'))
-              "
-            >
-              {{ mode === 'create' ? '保存草稿' : '确认保存' }}
-            </button>
           </fieldset>
         </form>
         <form
           v-if="mode === 'offline'"
+          id="resource-edit-offline"
           class="resource-form experience-editor"
           @submit.prevent="confirmOffline"
         >
           <p>下架后学生暂不可查看；取消编辑或保存失败也不会恢复上架。</p>
           <fieldset :disabled="writing || !!pending || loading">
-            <label>下架理由（1–500字）<textarea v-model="reason" required rows="4" /></label
-            ><button
+            <label>下架理由（1–500字）<textarea v-model="reason" required rows="4" /></label>
+          </fieldset>
+        </form>
+        <template #footer
+          ><div class="drawer-actions">
+            <button type="button" :disabled="writing || !!pending" @click="close">取消</button>
+            <button
+              v-if="mode === 'offline'"
+              form="resource-edit-offline"
               type="submit"
-              :disabled="conflict || !detail?.allowed_actions.includes('offline')"
+              class="business-primary"
+              :disabled="
+                writing ||
+                loading ||
+                !!pending ||
+                conflict ||
+                !detail?.allowed_actions.includes('offline')
+              "
             >
               确认下架
             </button>
-          </fieldset>
-        </form>
-      </section>
+            <button
+              v-else
+              form="resource-content-edit"
+              type="submit"
+              class="business-primary"
+              :disabled="
+                writing ||
+                loading ||
+                !!pending ||
+                conflict ||
+                (mode === 'edit' && !detail?.allowed_actions.includes('update'))
+              "
+            >
+              {{ mode === 'create' ? '保存草稿' : '确认保存' }}
+            </button>
+          </div></template
+        >
+      </WorkspaceDrawer>
       <WorkspaceDrawer
         presentation="dialog"
+        centered
         :open="inlineAction && mode === 'offline'"
         title="下架资料"
         :busy="writing || !!pending"
@@ -364,6 +429,8 @@ function resizePage(size: number) {
         <button :disabled="writing" @click="runPending">原样重试</button>
       </section>
       <WorkspaceDrawer
+        presentation="dialog"
+        centered
         :open="!!selected && mode === 'detail' && !inlineAction"
         :title="detail?.title ?? '资料详情'"
         :busy="writing || !!pending"
@@ -383,6 +450,15 @@ function resizePage(size: number) {
         <template v-if="detail && mode === 'detail'">
           <h2>{{ detail.title }}</h2>
           <p>{{ detail.category.name }} · {{ resourceStatusLabels(detail.status) }}</p>
+          <p v-if="detail.course_id">
+            适用范围：{{ detail.course_name }} ·
+            {{
+              detail.teacher_name
+                ? [detail.teacher_name, detail.college_name].filter(Boolean).join(' · ')
+                : '课程通用'
+            }}
+            · {{ detail.kind && materialKinds[detail.kind] }}
+          </p>
           <p class="resource-text">{{ detail.description || '暂无简介' }}</p>
           <p v-if="detail.file">
             文件：{{ detail.file.name }} · {{ (detail.file.size / 1024).toFixed(1) }} KiB

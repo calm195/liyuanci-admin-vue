@@ -1,6 +1,6 @@
 import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
-import { computed, onMounted, reactive, ref } from 'vue'
-import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useAdminStore } from '@/stores/admin'
 import { useAdminWorkspace } from './useAdminWorkspace'
 import {
@@ -30,6 +30,9 @@ const blank = (): ResourceInput => ({
   download_url: '',
   extraction_code: null,
   file_id: '',
+  course_id: null,
+  offering_id: null,
+  kind: null,
 })
 type Pending =
   | { key: string; kind: 'create'; input: ResourceInput }
@@ -37,7 +40,8 @@ type Pending =
   | { key: string; kind: 'publish'; id: string; version: number }
   | { key: string; kind: 'offline'; id: string; version: number; reason: string; edit: boolean }
 export function useResources() {
-  const route = useRoute()
+  const route = useRoute(),
+    router = useRouter()
   const filters = reactive(defaults()),
     submitted = ref(defaults())
   const items = ref<ResourceSummary[]>([]),
@@ -122,9 +126,18 @@ export function useResources() {
     )
   }
   async function close(confirmed: unknown = false) {
-    if (confirmed === true ? !writing.value && !pending.value : await canLeave()) resetDetail()
+    if (confirmed === true ? !writing.value && !pending.value : await canLeave()) {
+      if (route.query['record_id'] === selected.value)
+        void router.replace({ query: { ...route.query, record_id: undefined } })
+      resetDetail()
+    }
   }
   onBeforeRouteLeave(canLeave)
+  onBeforeRouteUpdate(async (to, from) => {
+    if (to.query['record_id'] === from.query['record_id']) return
+    if (!(await canLeave())) return false
+    resetDetail()
+  })
   const pageNumber = ref(1)
   const total = ref<number | null>(null)
   function turn(target: number) {
@@ -263,6 +276,21 @@ export function useResources() {
     selected.value = id
     await read(id)
   }
+  async function openLinkedRecord() {
+    const target = route.query['record_id']
+    if (target === undefined) return
+    let id: string
+    try {
+      id = resourceId(target)
+    } catch {
+      error.value = '资料标识无效，请返回列表选择资料。'
+      return
+    }
+    resetDetail()
+    selected.value = id
+    await read(id)
+  }
+  watch(() => route.query['record_id'], openLinkedRecord)
   async function inlineStatus(id: string, action: 'publish' | 'offline') {
     if (!(await canLeave()) || writing.value || pending.value) return
     resetDetail()
@@ -290,6 +318,9 @@ export function useResources() {
       download_url: detail.value.file ? '' : detail.value.download_url,
       extraction_code: detail.value.file ? null : detail.value.extraction_code,
       file_id: detail.value.file?.id ?? '',
+      course_id: detail.value.course_id ?? null,
+      offering_id: detail.value.offering_id ?? null,
+      kind: detail.value.kind ?? null,
     })
     source.value = detail.value.file ? 'file' : 'link'
     uploadedFile.value = detail.value.file ?? null
@@ -428,6 +459,13 @@ export function useResources() {
         detailError.value = '请先完成资料文件上传，再保存资料'
         return
       }
+      const courseCategory = categories.value.find(
+        (item) => item.id === form.category_id,
+      )?.is_course
+      if (courseCategory && (!form.course_id || !form.kind)) {
+        detailError.value = '请选择所属课程和资料用途'
+        return
+      }
       const draft = { ...form }
       if (source.value === 'file') {
         delete draft.download_url
@@ -497,6 +535,7 @@ export function useResources() {
     }
     void search()
     void loadCategories()
+    void openLinkedRecord()
   })
   return {
     filters,

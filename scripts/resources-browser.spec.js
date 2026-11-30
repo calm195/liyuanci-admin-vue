@@ -1,3 +1,4 @@
+import { learningDirectoryFixture } from './learning-browser-fixture.js'
 import { handleSessionAndDashboard } from './browser-session.js'
 import console from 'node:console'
 import assert from 'node:assert/strict'
@@ -41,12 +42,19 @@ try {
     let resource = sample('adminResourceDetail')
     resource.title = '<img src=x onerror=alert(1)>'
     const category = sample('adminResourceCategoryDetail')
+    const directory = learningDirectoryFixture(category)
     let failList = false
+    const filtersSeen = []
     await page.route('**/api/v1/**', async (route) => {
       if (await handleSessionAndDashboard(route)) return
       const req = route.request(),
         url = new URL(req.url()),
         method = req.method()
+      if (url.pathname.startsWith('/api/v1/admin/learning/')) {
+        assert.notEqual(role, 'crisis_operator')
+        assert.equal(req.headers()['authorization'], 'Bearer synthetic')
+        if (await directory.read(route, url)) return
+      }
       let data,
         status = 200,
         errorCode
@@ -108,11 +116,18 @@ try {
             status = 503
             errorCode = 'DEPENDENCY_UNAVAILABLE'
           } else {
+            const query = Object.fromEntries(url.searchParams)
+            filtersSeen.push(query)
             const { description, download_url, extraction_code, ...summary } = resource
             assert.ok(download_url)
             assert.ok(extraction_code === null || typeof extraction_code === 'string')
             data = {
-              items: [{ ...summary, description_excerpt: [...description].slice(0, 120).join('') }],
+              items:
+                (!query.status || query.status === resource.status) &&
+                (!query.category_id || query.category_id === category.id) &&
+                (!query.q || (resource.title + ' ' + description).includes(query.q))
+                  ? [{ ...summary, description_excerpt: [...description].slice(0, 120).join('') }]
+                  : [],
               next_cursor: null,
             }
           }
@@ -195,8 +210,43 @@ try {
       await context.close()
       continue
     }
-    await page.getByRole('button', { name: '资料管理', exact: true }).click()
-    await page.getByRole('link', { name: '资料列表', exact: true }).click()
+    try {
+      await directory.check(page)
+    } catch (error) {
+      throw new Error(
+        '资料目录操作失败，当前展示：' + (await page.locator('main').ariaSnapshot()).slice(0, 1800),
+        { cause: error },
+      )
+    }
+    const resourceGroup = page.getByRole('button', { name: '资料管理', exact: true })
+    if ((await resourceGroup.getAttribute('aria-expanded')) !== 'true') await resourceGroup.click()
+    await page.getByLabel('管理菜单').getByRole('link', { name: '资料列表', exact: true }).click()
+    await page.waitForURL(base + '/resources')
+    await page.getByRole('main', { name: '资料列表' }).locator('tbody tr').waitFor()
+    const filters = page.locator('#resource-filters')
+    await filters.getByRole('combobox', { name: '分类', exact: true }).selectOption(category.id)
+    await filters.getByRole('combobox', { name: '状态', exact: true }).selectOption('published')
+    await filters.getByLabel('关键词').fill('img')
+    await filters.getByRole('button', { name: '刷新' }).click()
+    await page.locator('tbody tr').waitFor()
+    assert.ok(
+      filtersSeen.some(
+        (q) => q.category_id === category.id && q.status === 'published' && q.q === 'img',
+      ),
+    )
+    const cleared = page.waitForResponse((r) => {
+      const u = new URL(r.url())
+      return (
+        u.pathname === '/api/v1/admin/resources' &&
+        !u.searchParams.has('category_id') &&
+        u.searchParams.get('q') === 'img' &&
+        u.searchParams.get('status') === 'published'
+      )
+    })
+    await filters.getByRole('combobox', { name: '分类', exact: true }).selectOption('')
+    await cleared
+    await filters.getByLabel('关键词').fill('')
+    await filters.getByRole('combobox', { name: '状态', exact: true }).selectOption('')
     await page.locator('tbody tr').waitFor()
     assert.equal(await page.locator('.admin-shell').count(), 1, '只渲染一个管理工作区')
     assert.equal(await page.locator('tbody img').count(), 0)
@@ -222,9 +272,9 @@ try {
     await page.getByRole('button', { name: '确认保存', exact: true }).waitFor()
     await page.getByLabel('标题（1–100字）').fill('已更新的合成资料')
     await page.getByRole('button', { name: '确认保存', exact: true }).click()
-    await page.getByRole('button', { name: '上架', exact: true }).waitFor()
+    await page.getByRole('dialog').getByRole('button', { name: '上架', exact: true }).waitFor()
     assert.equal(resource.status, 'offline')
-    await page.getByRole('button', { name: '上架', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: '上架', exact: true }).click()
     await page.getByRole('button', { name: '下架后编辑', exact: true }).waitFor()
     assert.deepEqual(
       writes.slice(0, 3).map((item) => item.path.split('/').at(-1)),
@@ -232,7 +282,7 @@ try {
     )
     await page.getByRole('button', { name: '关闭', exact: true }).click()
     failList = true
-    await page.getByRole('button', { name: '查询 / 从首页刷新', exact: true }).click()
+    await page.getByRole('button', { name: '刷新', exact: true }).click()
     await page.getByRole('alert').filter({ hasText: '服务暂不可用' }).waitFor()
     assert.equal(await page.getByText('暂无符合条件的资料', { exact: true }).count(), 0)
     await page.getByRole('link', { name: '资料分类', exact: true }).click()

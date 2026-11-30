@@ -1,0 +1,440 @@
+/* 学习与资料工作区共用原型的尺寸；主题变量继续响应后台的深浅色切换。 */
+.learning-admin-shell {
+  --study-control: #bfcbd8;
+  --study-on-bg: #e1f4ec;
+  --study-on-text: #176242;
+  --study-muted-bg: #eceff4;
+  --study-muted-text: #506078;
+  --study-wait-bg: #fff2d7;
+  --study-wait-text: #805114;
+  color: var(--text-primary);
+  font:
+    14px/1.55 'Instrument Sans',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+}
+html:not(.dark) .learning-admin-shell {
+  --text-primary: #182235;
+  --text-secondary: #57677c;
+  --border-color: #dce2eb;
+  --selected-surface: #f1eaff;
+}
+html.dark .learning-admin-shell {
+  --study-control: var(--control-border);
+  --study-on-bg: #193c31;
+  --study-on-text: #abe7c8;
+  --study-muted-bg: #2c3546;
+  --study-muted-text: #c2cfdd;
+  --study-wait-bg: var(--warning-surface);
+  --study-wait-text: var(--warning-text);
+}
+.learning-admin-shell .workspace-header {
+  min-height: 62px;
+  padding: 10px 32px;
+}
+.learning-admin-shell .workspace-content {
+  max-width: 1400px;
+  padding: 28px 32px 48px;
+}
+.learning-admin-shell .workspace-brand {
+  gap: 11px;
+  padding-bottom: 30px;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+.learning-admin-shell .workspace-brand .brand-mark {
+  border-radius: 11px;
+  font:
+    24px/40px 'Songti SC',
+    serif;
+}
+.learning-admin-shell .workspace-brand strong {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.learning-admin-shell .navigation-group {
+  margin: 0;
+}
+.learning-admin-shell .navigation-group h2 {
+  margin: 0;
+}
+.learning-admin-shell .navigation-group .navigation-group-toggle {
+  padding: 10px 10px 4px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 21px;
+}
+.learning-admin-shell .workspace-navigation a {
+  padding: 8px 14px;
+  margin: 0;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--text-secondary);
+}
+.learning-admin-shell .workspace-navigation a.router-link-active {
+  color: var(--accent-color);
+  font-weight: 650;
+  box-shadow: none;
+}
+.learning-admin-shell main.study-admin-page {
+  font: inherit;
+  min-width: 0;
+  gap: 20px;
+}
+.learning-admin-shell .workspace-page-actions:empty {
+  display: none;
+}
+.learning-admin-shell main.study-admin-page .workspace-page-heading h1 {
+  font-size: 26px;
+  letter-spacing: 0.02em;
+  line-height: 1.55;
+  margin: 0;
+}
+.learning-admin-shell main.study-admin-page .workspace-page-heading p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 3px 0 0;
+}
+.learning-admin-shell main.study-admin-page .experience-panel {
+  padding: 20px;
+  min-width: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: visible;
+}
+.learning-admin-shell main.study-admin-page h2 {
+  font-size: 17px;
+  line-height: 1.55;
+}
+.learning-admin-shell main.study-admin-page .experience-filters {
+  padding: 0;
+  margin: 0;
+  gap: 16px;
+}
+.learning-admin-shell main.study-admin-page .experience-filters label:not(.page-size-select) {
+  flex: 0 1 245px;
+  min-width: min(245px, 100%);
+  width: auto;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.55;
+  gap: 6px;
+}
+.learning-admin-shell main.study-admin-page .experience-filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+.learning-admin-shell
+  main.study-admin-page
+  :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+.learning-admin-shell
+  .centered-workspace-dialog
+  :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--study-control);
+  border-radius: 7px;
+  padding: 6px 10px;
+  min-height: 38px;
+  line-height: 1.55;
+  box-sizing: border-box;
+}
+.learning-admin-shell
+  main.study-admin-page
+  button:not(.el-button, .el-dialog__headerbtn, .inline-switch),
+.learning-admin-shell .centered-workspace-dialog button:not(.el-button, .el-dialog__headerbtn) {
+  font: inherit;
+  padding: 6px 13px;
+  min-height: 37px;
+  line-height: 1.55;
+  border-radius: 7px;
+}
+.learning-admin-shell main.study-admin-page .study-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 23px 0 12px;
+}
+.learning-admin-shell .study-result h2 {
+  margin: 0;
+}
+.learning-admin-shell .study-result small,
+.learning-admin-shell .business-table small {
+  color: var(--text-secondary);
+}
+.learning-admin-shell main.study-admin-page .business-table {
+  max-width: 100%;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: auto;
+  margin: 0;
+}
+.learning-admin-shell main.study-admin-page .business-table table {
+  min-width: 0;
+  width: 100%;
+  border-collapse: collapse;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.learning-admin-shell main.study-admin-page .business-table :is(td, th) {
+  height: auto;
+  padding: 14px;
+  border: 0;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+  vertical-align: middle;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.learning-admin-shell main.study-admin-page .business-table th {
+  background: var(--page-background);
+  color: var(--text-secondary);
+  font-weight: 550;
+  white-space: nowrap;
+}
+.learning-admin-shell main.study-admin-page .business-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.learning-admin-shell main.study-admin-page .business-table td small,
+.learning-admin-shell main.study-admin-page .business-table td p {
+  display: block;
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.learning-admin-shell main.study-admin-page .business-table td:last-child {
+  white-space: nowrap;
+}
+.learning-admin-shell main.study-admin-page .business-table td button:not(.inline-switch),
+.learning-admin-shell main.study-admin-page .table-action {
+  min-height: 32px;
+  padding: 4px;
+  border: 0;
+  color: var(--accent-color);
+  background: transparent;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.learning-admin-shell main.study-admin-page .business-table td button.business-danger {
+  color: var(--danger-color);
+}
+.learning-admin-shell main.study-admin-page .business-table td button + button {
+  margin-left: 6px;
+}
+.learning-admin-shell .study-status {
+  display: inline-block;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.55;
+  background: var(--study-muted-bg);
+  color: var(--study-muted-text);
+}
+.learning-admin-shell .study-status.on {
+  background: var(--study-on-bg);
+  color: var(--study-on-text);
+}
+.learning-admin-shell .study-status.wait {
+  background: var(--study-wait-bg);
+  color: var(--study-wait-text);
+}
+.learning-admin-shell main.study-admin-page .experience-empty {
+  padding: 26px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  margin: 0;
+}
+.learning-admin-shell main.study-admin-page .business-pagination {
+  padding: 0;
+  margin: 16px 0 0;
+}
+.learning-admin-shell main.study-admin-page .business-pagination button {
+  font-size: 13px;
+}
+.learning-admin-shell main.study-admin-page .learning-directory {
+  grid-template-columns: minmax(220px, 29%) minmax(0, 1fr);
+  gap: 16px;
+}
+.learning-admin-shell main.study-admin-page .learning-directory .experience-filters label {
+  flex: 1;
+  min-width: 0;
+}
+.learning-admin-shell main.study-admin-page .learning-heading {
+  margin: 0 0 16px;
+  gap: 12px;
+}
+.learning-admin-shell main.study-admin-page .college-list {
+  gap: 6px;
+}
+.learning-admin-shell main.study-admin-page .college-list .college-select {
+  border-color: transparent;
+  text-align: left;
+}
+.learning-admin-shell main.study-admin-page .college-select[aria-pressed='true'] {
+  border-color: var(--border-color);
+  color: var(--accent-color);
+  background: var(--selected-surface);
+}
+.learning-admin-shell .centered-workspace-dialog.el-dialog {
+  width: min(640px, 94vw);
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 14px;
+  box-shadow: 0 16px 70px #18223524;
+  overflow: hidden;
+}
+.learning-admin-shell .centered-workspace-dialog .el-dialog__header {
+  margin: 0;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border-color);
+}
+.learning-admin-shell .centered-workspace-dialog .workspace-drawer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.learning-admin-shell .centered-workspace-dialog .workspace-drawer-heading h2 {
+  font-size: 17px;
+  line-height: 1.55;
+  margin: 0;
+}
+.learning-admin-shell .centered-workspace-dialog .el-dialog__body {
+  padding: 20px 22px;
+  overflow: auto;
+  min-height: 0;
+}
+.learning-admin-shell .centered-workspace-dialog .el-dialog__footer {
+  padding: 13px 22px;
+  background: var(--page-background);
+  border-top: 1px solid var(--border-color);
+}
+.learning-admin-shell .centered-workspace-dialog .drawer-actions {
+  gap: 10px;
+}
+.learning-admin-shell
+  .centered-workspace-dialog
+  :is(.learning-form, .entry-form, .experience-editor),
+.learning-admin-shell
+  .centered-workspace-dialog
+  :is(.learning-form, .entry-form, .experience-editor)
+  > fieldset {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+.learning-admin-shell
+  .centered-workspace-dialog
+  :is(.learning-form, .entry-form, .experience-editor)
+  > fieldset {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.learning-admin-shell .centered-workspace-dialog form label {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.learning-admin-shell
+  .centered-workspace-dialog
+  form
+  :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  margin: 0;
+}
+.learning-admin-shell .centered-workspace-dialog .entry-checkboxes label,
+.learning-admin-shell .centered-workspace-dialog label.category-enabled {
+  display: flex;
+  align-items: center;
+}
+.learning-admin-shell
+  .centered-workspace-dialog
+  :is(.study-score, .resource-binding, .entry-form fieldset fieldset) {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  padding: 12px;
+  min-width: 0;
+}
+.learning-admin-shell .centered-workspace-dialog legend,
+.learning-admin-shell .centered-workspace-dialog .study-hint {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.learning-admin-shell .centered-workspace-dialog .learning-pair,
+.learning-admin-shell .centered-workspace-dialog .study-scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.learning-admin-shell .centered-workspace-dialog .study-scores {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.learning-admin-shell .centered-workspace-dialog :is(.study-hint, .score-valid, .score-invalid) {
+  margin: 0;
+  font-size: 13px;
+}
+.learning-admin-shell .centered-workspace-dialog .score-valid {
+  color: var(--study-on-text);
+}
+.learning-admin-shell .centered-workspace-dialog .score-invalid {
+  color: var(--danger-color);
+}
+@media (max-width: 900px) {
+  .learning-admin-shell main.study-admin-page .learning-directory {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 820px) {
+  .learning-admin-shell .workspace-content {
+    padding: 18px 14px;
+  }
+  .learning-admin-shell .workspace-header {
+    min-height: 42px;
+    padding: 10px 16px;
+  }
+  .learning-admin-shell main.study-admin-page .experience-panel {
+    padding: 14px;
+  }
+}
+@media (max-width: 500px) {
+  .learning-admin-shell main.study-admin-page .experience-filters label:not(.page-size-select) {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+  .learning-admin-shell main.study-admin-page .business-table table {
+    min-width: 540px;
+  }
+  .learning-admin-shell .centered-workspace-dialog .study-scores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .learning-admin-shell
+    .centered-workspace-dialog
+    :is(.el-dialog__header, .el-dialog__body, .el-dialog__footer) {
+    padding-inline: 16px;
+  }
+}
