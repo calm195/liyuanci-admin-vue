@@ -120,6 +120,7 @@ export function learningMessage(cause: unknown) {
       confirm_distinct: '请核对同名候选并确认属于不同对象',
       candidate_unavailable: '所选目录条目已不可采用',
       unsafe_text: '公开文本未通过内容安全检查，可核实后驳回申请',
+      applicant_visit_required: '请申请人重新打开小程序后再审核，或驳回申请并请其重新提交',
       text_review_pending: '公开文本仍需内容安全复核，暂不能发布',
     }
     if (cause.reason && Object.hasOwn(reviewReasons, cause.reason))

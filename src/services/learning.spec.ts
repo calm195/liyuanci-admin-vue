@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { createLearningClient } from './learning'
+import { createLearningClient, learningMessage, learningTransport } from './learning'
 import { createEntriesClient } from './learning-entries'
 import { parseResourceSummary, normalizeResourceInput } from './resources'
 import fixtures from './resources.contract.spec.json'
@@ -209,4 +209,22 @@ it('课程解析器校验版本、必有的可空学分与仅通选课的类别'
   })
   for (let i = 0; i < 4; i++)
     await expect(client.detail('courses', id, signal())).rejects.toThrow('学习平台')
+})
+
+it('旧申请的访问时限冲突给出审核员可执行的恢复方式', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        code: 409,
+        error_code: 'STATE_CONFLICT',
+        details: { reason: 'applicant_visit_required' },
+      }),
+      { status: 409 },
+    ),
+  )
+  const call = learningTransport('example', () => true, fetcher)
+  const message = await call('applications/' + id + '/decision', signal(), {
+    method: 'POST',
+  }).catch(learningMessage)
+  expect(message).toBe('请申请人重新打开小程序后再审核，或驳回申请并请其重新提交')
 })
