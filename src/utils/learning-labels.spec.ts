@@ -8,6 +8,8 @@ it('同名课程用类型与稳定标识区分，并保留原值', () => {
     id: 'c1',
     name: '数据结构',
     type: 'professional_required',
+    credits: 4,
+    credit_category: null,
     version: 1,
     enabled: true,
   }
@@ -47,7 +49,6 @@ it('同院同名教师和指定开课使用可以交叉核对的教师标识', (
     grading: null,
     classroom_weeks: null,
     lab_weeks: null,
-    style: null,
   }))
   expect(learningOptions([first, second], teacherLabel).map((o) => o.text)).toEqual([
     '林澄 · 学院 · t1',

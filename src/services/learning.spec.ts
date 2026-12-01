@@ -8,7 +8,8 @@ const teacher = '10000000-0000-4000-8000-000000000002'
 const college = '10000000-0000-4000-8000-000000000003'
 const course = '10000000-0000-4000-8000-000000000004'
 const signal = () => new AbortController().signal
-const response = (data: unknown) => new Response(JSON.stringify({ code: 0, data }))
+const response = (data: unknown) =>
+  new Response(JSON.stringify({ code: 0, data }), { headers: { 'X-Learning-Version': '2.2' } })
 const page = (items: unknown[]) => ({
   items,
   page: 1,
@@ -26,7 +27,6 @@ const offering = {
   college_name: '信息工程学院',
   enabled: true,
   version: 2,
-  style: null,
   classroom_weeks: null,
   lab_weeks: 0,
   grading: null,
@@ -38,7 +38,9 @@ it('课程组合条件发送为教师稳定标识，空筛选略过', async () =
     'courses',
     {
       q: '数据',
-      type: 'professional_required',
+      type: 'general_elective',
+      credits: 2,
+      credit_category: 'humanities',
       teacher_id: teacher,
       college_id: '',
       page: 1,
@@ -46,12 +48,15 @@ it('课程组合条件发送为教师稳定标识，空筛选略过', async () =
     },
     signal(),
   )
+  expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('X-Learning-Version')).toBe('2.2')
   const path = fetcher.mock.calls[0]?.[0]
   if (typeof path !== 'string') throw new Error('期望字符串路径')
   const url = new URL(path, 'http://localhost')
   expect(Object.fromEntries(url.searchParams)).toEqual({
     q: '数据',
-    type: 'professional_required',
+    type: 'general_elective',
+    credits: '2',
+    credit_category: 'humanities',
     teacher_id: teacher,
     page: '1',
     limit: '10',
@@ -178,4 +183,30 @@ it('资料摘要、草稿与更新保留开课归属，非课程不可只传开�
     normalizeResourceInput({ ...base, course_id: course, offering_id: id, kind: 'final_exam' }),
   ).toMatchObject({ course_id: course, offering_id: id, kind: 'final_exam' })
   expect(() => normalizeResourceInput({ ...base, offering_id: id })).toThrow()
+})
+
+it('课程解析器校验版本、必有的可空学分与仅通选课的类别', async () => {
+  const raw = {
+    id,
+    name: '艺术与生活',
+    type: 'general_elective',
+    enabled: true,
+    version: 1,
+    credits: null,
+    credit_category: 'humanities',
+  }
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(response(raw))
+    .mockResolvedValueOnce(response({ ...raw, type: 'professional_elective' }))
+    .mockResolvedValueOnce(response({ ...raw, credits: 1.5 }))
+    .mockResolvedValueOnce(response({ ...raw, credit_category: undefined }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ code: 0, data: raw })))
+  const client = createLearningClient('session', () => true, fetcher)
+  expect(await client.detail('courses', id, signal())).toMatchObject({
+    credits: null,
+    credit_category: 'humanities',
+  })
+  for (let i = 0; i < 4; i++)
+    await expect(client.detail('courses', id, signal())).rejects.toThrow('学习平台')
 })

@@ -1,11 +1,11 @@
 import {
   courseTypes,
   gradingFields,
-  teachingStyles,
+  creditCategories,
   type Catalog,
   type CatalogItem,
   type CourseType,
-  type TeachingStyle,
+  type CreditCategory,
 } from '@/types/learning'
 import { learningMerge, learningState, type LearningConflictChoices } from './learning-merge'
 export const catalogNames = {
@@ -23,7 +23,9 @@ export function catalogForm(row: CatalogItem | null, defaultCollege = '', defaul
     course_id: offering?.course_id ?? defaultCourse,
     teacher_id: offering?.teacher_id ?? '',
     type: row?.entity === 'courses' ? row.type : ('general_elective' as CourseType),
-    style: offering?.style ?? ('' as TeachingStyle | ''),
+    credits: String(row?.entity === 'courses' ? (row.credits ?? '') : ''),
+    credit_category:
+      row?.entity === 'courses' ? (row.credit_category ?? '') : ('' as CreditCategory | ''),
     classroom_weeks: String(offering?.classroom_weeks ?? ''),
     lab_weeks: String(offering?.lab_weeks ?? ''),
     known: offering?.grading != null,
@@ -43,6 +45,13 @@ function integer(raw: string, label: string, max?: number) {
     throw new Error(label + (max === undefined ? '须为非负整数' : '须为 0–100 的整数'))
   return Number(raw)
 }
+export function courseCreditInput(raw: string) {
+  if (raw.trim() === '') return null
+  const value = Number(raw)
+  if (!/^\d+$/u.test(raw) || !Number.isSafeInteger(value) || value < 1 || value > 2147483647)
+    throw new Error('学分须为正整数，未知可留空')
+  return value
+}
 export function catalogInput(kind: Catalog, form: Form): Record<string, unknown> {
   if (kind !== 'offerings') {
     const name = form.name.trim()
@@ -52,7 +61,12 @@ export function catalogInput(kind: Catalog, form: Form): Record<string, unknown>
       if (!form.college_id) throw new Error('请选择所属学院')
       body['college_id'] = form.college_id
     }
-    if (kind === 'courses') body['type'] = form.type
+    if (kind === 'courses') {
+      body['type'] = form.type
+      body['credits'] = courseCreditInput(form.credits)
+      body['credit_category'] =
+        form.type === 'general_elective' ? form.credit_category || null : null
+    }
     return body
   }
   if (!form.course_id || !form.teacher_id) throw new Error('请选择课程及开课教师')
@@ -60,7 +74,6 @@ export function catalogInput(kind: Catalog, form: Form): Record<string, unknown>
     course_id: form.course_id,
     teacher_id: form.teacher_id,
     enabled: form.enabled,
-    style: form.style || null,
     classroom_weeks: form.classroom_weeks === '' ? null : integer(form.classroom_weeks, '课室周数'),
     lab_weeks: form.lab_weeks === '' ? null : integer(form.lab_weeks, '实验周数'),
     grading: null,
@@ -104,7 +117,6 @@ export function mergeCatalogForm(
   ) => merge.pick(key, label, initial[key], local[key], latest[key], display)
   const result = { ...latest, enabled: pick('enabled', '状态', learningState) }
   if (remote.entity === 'offerings') {
-    result.style = pick('style', '登记风格', (value) => (value ? teachingStyles[value] : '待补充'))
     const week = (value: string) => (value ? `${Number(value)} 周` : '待补充')
     const mergeWeek = (key: 'classroom_weeks' | 'lab_weeks', title: string) =>
       merge.pick(
@@ -143,8 +155,29 @@ export function mergeCatalogForm(
     result.name = merge.pick('name', '名称', initial.name, local.name.trim(), latest.name)
     if (remote.entity === 'teachers')
       result.college_id = pick('college_id', '所属学院', collegeName)
-    if (remote.entity === 'courses')
-      result.type = pick('type', '课程类型', (value) => courseTypes[value])
+    if (remote.entity === 'courses') {
+      result.credits = pick('credits', '学分', (value) => (value ? Number(value) + '分' : '待补充'))
+      // 专业课不能持有通选类别，相关字段须作为一组核对，避免合并出无效档案。
+      const group = (f: Form) => ({
+        type: f.type,
+        category: f.type === 'general_elective' ? f.credit_category : '',
+      })
+      const resolved = merge.pick(
+        'type',
+        '课程类型与学分类别',
+        group(initial),
+        group(local),
+        group(latest),
+        (v) =>
+          courseTypes[v.type] +
+          (v.type === 'general_elective'
+            ? ' · ' + (v.category ? creditCategories[v.category] : '类别待补充')
+            : ''),
+        (a, b) => a.type === b.type && a.category === b.category,
+      )
+      result.type = resolved.type
+      result.credit_category = resolved.category
+    }
   }
   return { form: result, conflicts: merge.conflicts }
 }

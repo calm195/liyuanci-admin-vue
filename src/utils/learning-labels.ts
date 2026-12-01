@@ -1,4 +1,11 @@
-import { courseTypes, type Course, type Offering, type Teacher } from '@/types/learning'
+import {
+  creditCategories,
+  type CourseCredits,
+  courseTypes,
+  type Course,
+  type Offering,
+  type Teacher,
+} from '@/types/learning'
 
 export const courseLabel = (course: Course) => `${course.name} · ${courseTypes[course.type]}`
 
@@ -26,4 +33,10 @@ export function learningOptions<T extends { id: string; enabled: boolean }>(
     ...option,
     text: counts.get(option.text) === 1 ? option.text : `${option.text} · ${option.reference}`,
   }))
+}
+
+export function creditLabel(course: CourseCredits) {
+  const category = course.credit_category ? creditCategories[course.credit_category] : ''
+  if (course.credits === null) return category ? category + ' · 学分待补充' : '学分待补充'
+  return category + course.credits + '分'
 }

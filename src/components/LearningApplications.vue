@@ -17,6 +17,8 @@ import {
   comparisonStates,
   teachingFields,
   displayTeaching,
+  creditFields,
+  displayCredit,
   createLearningApplicationsClient,
   type Decision,
   type ReviewDetail,
@@ -24,6 +26,8 @@ import {
   type ReviewAction,
   type ApplicationType,
 } from '@/services/learning-applications'
+import { courseTypes } from '@/types/learning'
+import { creditLabel } from '@/utils/learning-labels'
 import { resourceRoles } from '@/types/resources'
 import { displayBeijingTime } from '@/utils/admin-time'
 import WorkspaceHeading from './WorkspaceHeading.vue'
@@ -90,6 +94,10 @@ const detailPanel = ref<HTMLElement | null>(null)
 const filledLabels = computed(
   () => detail.value?.result?.filled.map((field) => teachingFields[field]).join('、') ?? '',
 )
+const appliedLabels = computed(
+  () =>
+    detail.value?.result?.applied.map((field) => creditFields[field]).join('、') || '正式值已一致',
+)
 const activeCandidate = computed(() =>
   detail.value?.candidates.find((row) => row.id === candidate.value && row.enabled && row.canAdopt),
 )
@@ -100,6 +108,7 @@ function target(type: ApplicationType, id: string) {
   const path = {
     teacher: '/learning/teachers',
     course: '/learning/courses',
+    course_credit: '/learning/courses',
     offering: '/learning/offerings',
   }[type]
   return { path, query: { record_id: id } }
@@ -416,7 +425,10 @@ onMounted(initial)
     </section>
     <div class="review-workspace">
       <section class="experience-panel" aria-label="申请列表">
-        <h2>申请列表</h2>
+        <div class="row-meta">
+          <h2>申请队列</h2>
+          <small v-if="!listBusy && !listError">{{ total }} 条</small>
+        </div>
         <p v-if="listBusy" role="status">正在读取申请…</p>
         <p v-else-if="listError" role="alert">
           {{ listError }} <button @click="load()">重试</button>
@@ -489,12 +501,44 @@ onMounted(initial)
               {{
                 detail.type === 'teacher'
                   ? '所属学院'
-                  : detail.type === 'course'
+                  : detail.type === 'course' || detail.type === 'course_credit'
                     ? '课程类型'
                     : '学院 / 课程类型'
               }}
             </dt>
             <dd>{{ detail.facts.context }}</dd>
+            <template v-if="detail.type === 'course'">
+              <dt>申请学分</dt>
+              <dd>
+                {{
+                  detail.facts.submittedCredits === undefined
+                    ? '原申请未填写'
+                    : displayCredit(detail.facts.submittedCredits)
+                }}
+              </dd>
+              <template v-if="detail.facts.courseType === 'general_elective'">
+                <dt>申请类别</dt>
+                <dd>
+                  {{
+                    detail.facts.submittedCategory === undefined
+                      ? '原申请未填写'
+                      : displayCredit(detail.facts.submittedCategory)
+                  }}
+                </dd>
+              </template>
+            </template>
+            <template v-if="detail.type === 'course_credit' && detail.facts.courseId">
+              <dt>目标课程</dt>
+              <dd>
+                <RouterLink v-if="!locked" :to="target('course_credit', detail.facts.courseId)"
+                  >查看课程档案</RouterLink
+                >
+                <small v-if="detail.currentCourse"
+                  >当前为{{ courseTypes[detail.currentCourse.type] }} · 版本
+                  {{ detail.currentCourse.version }}</small
+                >
+              </dd>
+            </template>
             <template v-if="detail.combination"
               ><dt>当前组合</dt>
               <dd>
@@ -542,6 +586,51 @@ onMounted(initial)
               </table>
             </div>
           </template>
+          <template v-else-if="detail.type === 'course_credit'">
+            <h3>课程学分对照</h3>
+            <div class="comparison-wrap">
+              <table class="comparisons">
+                <thead>
+                  <tr>
+                    <th scope="col">字段</th>
+                    <th scope="col">提交时的值</th>
+                    <th scope="col">申请值</th>
+                    <th scope="col">当前正式值</th>
+                    <th scope="col">核对结果</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="item in detail.creditRows" :key="item.field">
+                    <th scope="row">{{ creditFields[item.field] }}</th>
+                    <td>
+                      {{
+                        item.field === 'credit_category' &&
+                        detail.facts.courseType !== 'general_elective'
+                          ? '不适用'
+                          : displayCredit(item.base)
+                      }}
+                    </td>
+                    <td>
+                      {{
+                        item.requested ? displayCredit(item.submitted, '申请清空') : '本次未修改'
+                      }}
+                    </td>
+                    <td>
+                      {{
+                        item.field === 'credit_category' &&
+                        detail.currentCourse?.type !== 'general_elective'
+                          ? '不适用'
+                          : displayCredit(item.current)
+                      }}
+                    </td>
+                    <td :class="{ conflicting: item.state === '提交后有变更' }">
+                      {{ item.state }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
           <template v-else-if="detail.status === 'pending'"
             ><h3>同名候选</h3>
             <p v-if="!detail.candidates.length">当前目录没有同名条目。</p>
@@ -557,7 +646,8 @@ onMounted(initial)
                   />
                   <span
                     >{{ row.name }} · {{ row.context
-                    }}<small>{{
+                    }}<small v-if="row.credits">当前学分 · {{ creditLabel(row.credits) }}</small
+                    ><small>{{
                       !row.enabled
                         ? '已停用'
                         : row.canAdopt
@@ -587,6 +677,10 @@ onMounted(initial)
                   <dd>
                     {{ filledLabels }}
                   </dd></template
+                >
+                <template v-if="detail.type === 'course_credit'"
+                  ><dt>本次更新</dt>
+                  <dd>{{ appliedLabels }}</dd></template
                 >
                 <dt>正式档案</dt>
                 <dd>
@@ -652,6 +746,9 @@ onMounted(initial)
               ? activeCandidate.name + ' · ' + activeCandidate.context
               : detail?.facts.title
           }}
+        </p>
+        <p v-else-if="confirmation === 'apply_credit'">
+          确认后将按本次核对的申请更新原课程，只写入已申报且仍有差异的字段。
         </p>
         <p v-else-if="confirmation === 'fill'">确认后只补齐当前仍为空的教学信息，已有值将保留。</p>
         <p v-else-if="detail?.candidates.length">
@@ -734,6 +831,9 @@ onMounted(initial)
 .applications {
   max-height: min(65vh, 640px);
   overflow-y: auto;
+}
+.queue-id {
+  overflow-wrap: anywhere;
 }
 .applications button {
   display: grid;

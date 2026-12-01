@@ -9,7 +9,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODUL
 const base = process.env.ADMIN_TEST_URL ?? 'http://127.0.0.1:5173'
 assert.equal(new URL(base).hostname, '127.0.0.1', '浏览器只访问隔离本机页面')
 const id = (n) => '70000000-0000-4000-8000-' + String(n).padStart(12, '0')
-const actions = ['create', 'fill', 'adopt', 'reject', 'approve_text']
+const actions = ['create', 'fill', 'adopt', 'reject', 'approve_text', 'apply_credit']
 const common = {
   status: 'pending',
   version: 1,
@@ -28,6 +28,41 @@ const candidate = (n, canAdopt) => ({
   can_adopt: canAdopt,
 })
 const field = (submitted, current, state) => ({ field: 'lab_weeks', submitted, current, state })
+const creditCourse = {
+  id: id(92),
+  name: '艺术与生活',
+  type: 'general_elective',
+  version: 1,
+  enabled: true,
+  credits: 2,
+  credit_category: 'humanities',
+}
+const creditFacts = {
+  course_id: creditCourse.id,
+  course_name: creditCourse.name,
+  course_type: creditCourse.type,
+  course_version: 1,
+  base: { credits: 2, credit_category: 'humanities' },
+  changes: { credits: 3 },
+}
+const creditRows = (current, category) => [
+  {
+    field: 'credits',
+    base: 2,
+    requested: true,
+    submitted: 3,
+    current,
+    state: current === 2 ? 'change' : 'changed',
+  },
+  {
+    field: 'credit_category',
+    base: 'humanities',
+    requested: false,
+    submitted: null,
+    current: category,
+    state: 'skipped',
+  },
+]
 const cases = [
   {
     ...common,
@@ -83,6 +118,31 @@ const cases = [
     allowed_actions: ['reject'],
     blocking_reasons: ['申请人当前已失去投稿资格'],
   },
+  {
+    ...common,
+    type: 'course_credit',
+    facts: creditFacts,
+    course: { ...creditCourse },
+    comparisons: creditRows(2, 'humanities'),
+    allowed_actions: ['apply_credit', 'reject'],
+  },
+  {
+    ...common,
+    type: 'course',
+    facts: { name: '环境科学', type: 'general_elective', credits: 3, credit_category: 'science' },
+    allowed_actions: ['create', 'adopt', 'reject'],
+    candidates: [
+      {
+        id: id(93),
+        name: '环境科学',
+        type: 'general_elective',
+        credits: 2,
+        credit_category: 'science',
+        enabled: true,
+        can_adopt: true,
+      },
+    ],
+  },
 ].map((row, i) => ({ ...row, id: id(i + 1), review_token: 'snapshot-' + i }))
 const browser = await chromium.launch({
   channel: process.env.ADMIN_TEST_BROWSER_CHANNEL ?? 'chrome',
@@ -94,13 +154,18 @@ try {
     errors = [],
     writes = [],
     queries = []
+  page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(e.message))
   let role = 'review_operator',
     staleFill = true,
+    staleCredit = true,
     staleReject = true,
     loseReply = true
   const reply = (route, data) =>
-    route.fulfill({ json: { code: 0, message: '成功', request_id: 'synthetic', data } })
+    route.fulfill({
+      headers: { 'X-Learning-Version': '2.2' },
+      json: { code: 0, message: '成功', request_id: 'synthetic', data },
+    })
   const conflict = (route) =>
     route.fulfill({
       status: 409,
@@ -124,6 +189,7 @@ try {
     const prefix = '/api/v1/admin/learning/applications'
     assert(url.pathname.startsWith(prefix), '请求属于学习目录队列')
     assert.equal(req.headers()['authorization'], 'Bearer synthetic')
+    assert.equal(req.headers()['x-learning-version'], '2.2')
     assert.notEqual(role, 'crisis_operator')
     if (url.pathname === prefix) {
       const q = Object.fromEntries(url.searchParams)
@@ -153,6 +219,13 @@ try {
     assert(key)
     assert(actions.includes(command.action))
     writes.push({ id: row.id, key, command })
+    if (command.action === 'apply_credit' && staleCredit) {
+      staleCredit = false
+      Object.assign(row.course, { credits: 4, credit_category: 'science', version: 2 })
+      row.review_token = 'credit-latest'
+      row.comparisons = creditRows(4, 'science')
+      return conflict(route)
+    }
     if (command.action === 'fill' && staleFill) {
       staleFill = false
       row.review_token = 'new-snapshot'
@@ -203,14 +276,21 @@ try {
     } else {
       assert.equal(command.review_token, row.review_token)
       row.status = 'approved'
+      if (command.action === 'apply_credit') {
+        assert.equal(row.course.credit_category, 'science')
+        Object.assign(row.course, { credits: 3, version: 3 })
+      }
       row.result = {
         outcome:
-          command.action === 'adopt'
-            ? 'existing'
-            : command.action === 'fill'
-              ? 'filled'
-              : 'created',
-        target_id: command.target_id ?? row.offering?.id ?? id(84),
+          command.action === 'apply_credit'
+            ? 'updated'
+            : command.action === 'adopt'
+              ? 'existing'
+              : command.action === 'fill'
+                ? 'filled'
+                : 'created',
+        target_id: command.target_id ?? row.course?.id ?? row.offering?.id ?? id(84),
+        ...(command.action === 'apply_credit' ? { applied_fields: ['credits'] } : {}),
         available: true,
         filled_fields: command.action === 'fill' ? ['lab_weeks'] : [],
       }
@@ -286,6 +366,48 @@ try {
   )
   assert.equal(attempts.length, 2)
   assert.deepEqual(attempts[0], attempts[1])
+  await select('艺术与生活')
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert(
+    await page.evaluate(
+      () => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth,
+    ),
+    '窄屏学分对照不产生整页横向滚动',
+  )
+  const difference = detail.getByRole('table')
+  assert.match(await detail.innerText(), /课程学分对照/, '详情应保留课程学分原值和申请值')
+  await difference.getByRole('columnheader', { name: '提交时的值' }).waitFor()
+  assert.match(
+    await difference.getByRole('row', { name: /通选课学分类别/ }).innerText(),
+    /本次未修改/,
+  )
+  await button('通过并更新学分').click()
+  await clickDialog('确认通过并更新学分')
+  await button('重新读取详情').waitFor()
+  assert(await button('通过并更新学分').isDisabled())
+  await button('重新读取详情').click()
+  await difference.getByText('提交后有变更', { exact: true }).waitFor()
+  assert.deepEqual(
+    await difference
+      .getByRole('row', { name: /学分 2分/ })
+      .getByRole('cell')
+      .allTextContents(),
+    ['2分', '3分', '4分', '提交后有变更'],
+  )
+  await button('通过并更新学分').click()
+  await clickDialog('确认通过并更新学分')
+  await detail.getByText('已更新课程学分', { exact: true }).waitFor()
+  assert.equal(writes.at(-1).command.review_token, 'credit-latest')
+  assert.equal(cases.find((r) => r.type === 'course_credit').course.credit_category, 'science')
+  await page.setViewportSize({ width: 1440, height: 950 })
+  await select('环境科学')
+  await detail.getByText('当前学分 · 科学2分').waitFor()
+  await detail.getByText('3分', { exact: true }).waitFor()
+  await detail.getByRole('radio').check()
+  await button('采用已有条目').click()
+  await clickDialog('确认采用已有条目')
+  await detail.getByText('目录已有', { exact: true }).waitFor()
+  assert.equal(writes.at(-1).command.target_id, id(93))
   await page.getByLabel('申请类型', { exact: true }).selectOption('course')
   await page.getByLabel('名称搜索').fill('不存在')
   await page.getByText('当前筛选下没有申请。').waitFor()

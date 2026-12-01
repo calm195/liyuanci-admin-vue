@@ -124,6 +124,35 @@ html.dark .learning-admin-shell {
   line-height: 1.55;
   gap: 6px;
 }
+.learning-admin-shell main.study-admin-page .course-search-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(107px, 1fr)) minmax(205px, 1.5fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.learning-admin-shell .course-filter-credits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+.learning-admin-shell .learning-credit-select {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.learning-admin-shell
+  main.study-admin-page
+  .experience-filters.course-search-filters
+  label:not(.page-size-select) {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 1199px) {
+  .learning-admin-shell main.study-admin-page .course-search-filters {
+    grid-template-columns: repeat(auto-fit, minmax(min(199px, 100%), 1fr));
+  }
+}
 .learning-admin-shell main.study-admin-page .experience-filters :is(input, select) {
   width: 100%;
   min-width: 0;
@@ -281,8 +310,12 @@ html.dark .learning-admin-shell {
 }
 .learning-admin-shell main.study-admin-page .college-select[aria-pressed='true'] {
   border-color: var(--border-color);
-  color: var(--accent-color);
-  background: var(--selected-surface);
+  color: var(--study-on-text);
+  background: var(--study-on-bg);
+}
+.learning-admin-shell .centered-workspace-dialog form select.selected-college {
+  color: var(--study-on-text);
+  background: var(--study-on-bg);
 }
 .learning-admin-shell .centered-workspace-dialog.el-dialog {
   width: min(640px, 94vw);

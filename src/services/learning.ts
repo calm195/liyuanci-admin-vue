@@ -2,10 +2,12 @@ import { ApiError } from './admin'
 import { resourceId } from './resources'
 import { createSessionTransport } from './session-transport'
 import { record } from '@/types/admin'
-import { courseTypes, teachingStyles } from '@/types/learning'
+import { courseTypes, creditCategories } from '@/types/learning'
 import type {
   Catalog,
   CatalogItems,
+  CourseCredits,
+  CourseType,
   Grading,
   LearningBlockingReference,
   LearningBlockingReferences,
@@ -33,6 +35,19 @@ export function learningBool(value: unknown): boolean {
 export function enumCode<T extends string>(value: unknown, labels: Record<T, string>): T {
   for (const key in labels) if (key === value) return key
   return invalidLearning()
+}
+export function creditNumber(raw: unknown) {
+  if (raw === null) return null
+  const value = learningInt(raw, 1)
+  return value <= 2147483647 ? value : invalidLearning()
+}
+export function creditCategory(raw: unknown) {
+  return raw === null ? null : enumCode(raw, creditCategories)
+}
+export function courseCredits(row: Record<string, unknown>, type: CourseType): CourseCredits {
+  const category = creditCategory(row['credit_category'])
+  if (category !== null && type !== 'general_elective') return invalidLearning()
+  return { credits: creditNumber(row['credits']), credit_category: category }
 }
 function base(row: Record<string, unknown>) {
   return {
@@ -62,12 +77,16 @@ const parsers: { [K in Catalog]: (row: Record<string, unknown>) => CatalogItems[
     college_id: resourceId(r['college_id']),
     college_name: learningText(r['college_name']),
   }),
-  courses: (r) => ({
-    ...base(r),
-    entity: 'courses',
-    name: learningText(r['name']),
-    type: enumCode(r['type'], courseTypes),
-  }),
+  courses: (r) => {
+    const type = enumCode(r['type'], courseTypes)
+    return {
+      ...base(r),
+      entity: 'courses',
+      name: learningText(r['name']),
+      type,
+      ...courseCredits(r, type),
+    }
+  },
   offerings: (r) => ({
     ...base(r),
     entity: 'offerings',
@@ -77,7 +96,6 @@ const parsers: { [K in Catalog]: (row: Record<string, unknown>) => CatalogItems[
     teacher_name: learningText(r['teacher_name']),
     college_id: resourceId(r['college_id']),
     college_name: learningText(r['college_name']),
-    style: r['style'] === null ? null : enumCode(r['style'], teachingStyles),
     classroom_weeks: r['classroom_weeks'] === null ? null : learningInt(r['classroom_weeks']),
     lab_weeks: r['lab_weeks'] === null ? null : learningInt(r['lab_weeks']),
     grading: learningGrading(r['grading']),
@@ -160,7 +178,12 @@ export function learningTransport(
 ) {
   const session = createSessionTransport(token, allowed, transport)
   return async (path: string, signal: AbortSignal, init: RequestInit = {}) => {
-    const response = await session.request('/api/v1/admin/learning/' + path, signal, init)
+    const headers = new Headers(init.headers)
+    headers.set('X-Learning-Version', '2.2')
+    const response = await session.request('/api/v1/admin/learning/' + path, signal, {
+      ...init,
+      headers,
+    })
     if (response.status === 401 || response.status === 403)
       throw new LearningApiError(
         response.status,
@@ -183,6 +206,8 @@ export function learningTransport(
         record(details) && typeof details['reason'] === 'string' ? details['reason'] : ''
       throw new LearningApiError(response.status, code, references, reason)
     }
+    if (response.headers.get('X-Learning-Version') !== '2.2')
+      throw new Error('学习平台协议未同步，请刷新后重试')
     if (payload['code'] !== 0) return invalidLearning()
     return payload['data']
   }

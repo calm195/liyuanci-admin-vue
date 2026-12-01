@@ -3,7 +3,7 @@ export const courseTypes = {
   professional_required: '专业必修课',
   professional_elective: '专业选修课',
 } as const
-export const teachingStyles = { strict: '严格', balanced: '平和', relaxed: '放松' } as const
+export const creditCategories = { humanities: '人文', science: '科学', arts: '艺术' } as const
 export const materialKinds = {
   courseware: '课件',
   notes: '笔记',
@@ -18,7 +18,11 @@ export const gradingFields = {
   lab: '实验',
 } as const
 export type CourseType = keyof typeof courseTypes
-export type TeachingStyle = keyof typeof teachingStyles
+export type CreditCategory = keyof typeof creditCategories
+export interface CourseCredits {
+  credits: number | null
+  credit_category: CreditCategory | null
+}
 export type MaterialKind = keyof typeof materialKinds
 export type Grading = Record<keyof typeof gradingFields, number>
 interface Base {
@@ -36,7 +40,7 @@ export interface Teacher extends Base {
   college_id: string
   college_name: string
 }
-export interface Course extends Base {
+export interface Course extends Base, CourseCredits {
   entity: 'courses'
   name: string
   type: CourseType
@@ -49,7 +53,6 @@ export interface Offering extends Base {
   teacher_name: string
   college_id: string
   college_name: string
-  style: TeachingStyle | null
   classroom_weeks: number | null
   lab_weeks: number | null
   grading: Grading | null

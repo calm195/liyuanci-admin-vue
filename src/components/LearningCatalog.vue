@@ -6,7 +6,7 @@ import { useAdminStore } from '@/stores/admin'
 import { resourceRoles } from '@/types/resources'
 import {
   courseTypes,
-  teachingStyles,
+  creditCategories,
   gradingFields,
   type Catalog,
   type CatalogItem,
@@ -16,8 +16,14 @@ import {
 } from '@/types/learning'
 import { createLearningClient, learningMessage } from '@/services/learning'
 import { resourceId } from '@/services/resources'
-import { catalogForm, catalogInput, catalogNames, mergeCatalogForm } from '@/utils/learning-form'
-import { courseLabel, learningOptions, teacherLabel } from '@/utils/learning-labels'
+import {
+  catalogForm,
+  catalogInput,
+  catalogNames,
+  courseCreditInput,
+  mergeCatalogForm,
+} from '@/utils/learning-form'
+import { courseLabel, creditLabel, learningOptions, teacherLabel } from '@/utils/learning-labels'
 import type { LearningConflictChoices } from '@/utils/learning-merge'
 import { useAdminWorkspace } from '@/composables/useAdminWorkspace'
 import { useAutoSearch } from '@/composables/useAutoSearch'
@@ -25,6 +31,7 @@ import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import { useLearningCommand } from '@/composables/useLearningCommand'
 import FloatingNotice from './FloatingNotice.vue'
 import LearningConflictFields from './LearningConflictFields.vue'
+import LearningCreditSelect from './LearningCreditSelect.vue'
 import WorkspaceDrawer from './WorkspaceDrawer.vue'
 import WorkspaceHeading from './WorkspaceHeading.vue'
 import NumberedPagination from './NumberedPagination.vue'
@@ -33,7 +40,7 @@ const route = useRoute(),
   router = useRouter()
 const descriptions = {
   teachers: '选择学院查看教师，维护教师档案与所属学院。',
-  courses: '按课程维护教师开课情况、计分方式和对应资料。',
+  courses: '维护课程档案与学分，查询各类课程的登记情况。',
   offerings: '同一门课程的每位开课教师各有一条记录。',
 }
 const titles = { teachers: '教师与学院', courses: '课程管理', offerings: '开课管理' }
@@ -52,8 +59,11 @@ const filters = reactive({
   college_id: '',
   teacher_id: '',
   type: '',
+  credits: '',
+  credit_category: '',
   course_id: routeCourse.value,
 })
+const filterReset = ref(0)
 const page = ref(1),
   size = ref(10),
   total = ref(0),
@@ -156,6 +166,16 @@ async function load() {
   listError.value = ''
   rows.value = []
   total.value = 0
+  let credits: number | undefined
+  if (props.section === 'courses') {
+    try {
+      credits = courseCreditInput(filters.credits) ?? undefined
+    } catch {
+      busy.value = false
+      listError.value = '筛选学分须为正整数，查询全部学分可留空。'
+      return
+    }
+  }
   const query = {
     q: filters.q.trim(),
     page: page.value,
@@ -163,7 +183,12 @@ async function load() {
     ...(props.section === 'teachers'
       ? { college_id: filters.college_id }
       : props.section === 'courses'
-        ? { teacher_id: filters.teacher_id, type: filters.type }
+        ? {
+            teacher_id: filters.teacher_id,
+            type: filters.type,
+            credits,
+            credit_category: filters.credit_category,
+          }
         : { course_id: filters.course_id }),
   }
   await workspace.run(
@@ -196,7 +221,16 @@ function selectCollege(id: string) {
   void search()
 }
 function reset() {
-  Object.assign(filters, { q: '', type: '', college_id: '', teacher_id: '', course_id: '' })
+  Object.assign(filters, {
+    q: '',
+    type: '',
+    credits: '',
+    credit_category: '',
+    college_id: '',
+    teacher_id: '',
+    course_id: '',
+  })
+  filterReset.value++
   if (props.section === 'offerings' && routeCourse.value)
     void router.replace({ query: { ...route.query, course_id: undefined } })
   return search()
@@ -341,7 +375,7 @@ onMounted(() => {
         class="business-primary"
         @click="edit(section)"
       >
-        新建{{ catalogNames[section] }}
+        {{ section === 'courses' ? '新增课程' : '新建' + catalogNames[section] }}
       </button></WorkspaceHeading
     >
     <FloatingNotice v-if="notice" :message="notice" tone="success" />
@@ -401,6 +435,7 @@ onMounted(() => {
         </div>
         <form
           class="experience-filters"
+          :class="{ 'course-search-filters': section === 'courses' }"
           @input="automatic.input"
           @change="automatic.change"
           @compositionstart="automatic.start"
@@ -408,39 +443,77 @@ onMounted(() => {
           @submit.prevent="manualSearch(search)"
         >
           <label
-            >{{ section === 'teachers' ? '教师姓名' : '关键词'
+            >{{
+              section === 'teachers'
+                ? '教师姓名'
+                : section === 'courses'
+                  ? '课程或教师关键词'
+                  : '关键词'
             }}<input
               v-model="filters.q"
               :placeholder="section === 'teachers' ? '输入教师姓名' : '输入名称查询'"
           /></label>
-          <template v-if="section === 'courses'"
-            ><label
-              >课程类型<select v-model="filters.type">
-                <option value="">全部类型</option>
+          <template v-if="section === 'courses'">
+            <label>
+              <select
+                v-model="filters.type"
+                aria-label="课程类型"
+                @change="filters.type !== 'general_elective' && (filters.credit_category = '')"
+              >
+                <option value="">全部课程类型</option>
                 <option v-for="(label, key) in courseTypes" :key="key" :value="key">
                   {{ label }}
                 </option>
               </select></label
             >
-            <label
-              >开课教师<select v-model="filters.teacher_id">
+            <label>
+              <select
+                v-model="filters.credit_category"
+                aria-label="通选课学分类别"
+                @change="filters.credit_category && (filters.type = 'general_elective')"
+              >
+                <option value="">全部类别</option>
+                <option v-for="(label, key) in creditCategories" :key="key" :value="key">
+                  {{ label }}
+                </option>
+              </select></label
+            >
+            <label>
+              <select v-model="filters.teacher_id" aria-label="开课教师">
                 <option value="">全部教师</option>
                 <option v-for="t in teacherOptions" :key="t.id" :value="t.id">{{ t.text }}</option>
               </select></label
-            ></template
-          >
+            >
+            <div class="course-filter-credits">
+              <LearningCreditSelect
+                :key="filterReset"
+                v-model="filters.credits"
+                empty-label="不限学分"
+              />
+              <button type="button" @click="manualSearch(reset)">清空筛选</button>
+            </div>
+          </template>
           <label v-if="section === 'offerings'"
             >课程<select v-model="filters.course_id" @change.stop="changeCourseFilter">
               <option value="">全部课程</option>
               <option v-for="c in courseOptions" :key="c.id" :value="c.id">{{ c.text }}</option>
             </select></label
           >
-          <button type="submit">刷新</button
-          ><button type="button" @click="manualSearch(reset)">清除筛选</button>
+          <button type="submit" :class="{ 'business-primary': section === 'courses' }">
+            {{ section === 'courses' ? '查询' : '刷新' }}</button
+          ><button v-if="section !== 'courses'" type="button" @click="manualSearch(reset)">
+            清除筛选
+          </button>
         </form>
         <div class="study-result">
-          <h2>{{ section === 'teachers' ? '教师列表' : '查询结果' }}</h2>
-          <small v-if="!busy && !listError">共 {{ total }} 条</small>
+          <h2>
+            {{
+              section === 'teachers' ? '教师列表' : section === 'courses' ? '课程目录' : '查询结果'
+            }}
+          </h2>
+          <small v-if="!busy && !listError"
+            >共 {{ total }} {{ section === 'courses' ? '门' : '条' }}</small
+          >
         </div>
         <p v-if="listError" role="alert">{{ listError }}</p>
         <p v-else-if="busy" role="status">正在查询…</p>
@@ -460,15 +533,10 @@ onMounted(() => {
                         : '课程名称'
                   }}
                 </th>
-                <th>
-                  {{
-                    section === 'offerings'
-                      ? '上课风格'
-                      : section === 'teachers'
-                        ? '所属学院'
-                        : '类型'
-                  }}
+                <th v-if="section !== 'offerings'">
+                  {{ section === 'teachers' ? '所属学院' : '课程类型' }}
                 </th>
+                <th v-if="section === 'courses'">学分</th>
                 <template v-if="section === 'offerings'"
                   ><th>平时 / 考试 / 论文 / 实验</th>
                   <th>课室 / 实验</th></template
@@ -485,7 +553,6 @@ onMounted(() => {
                     ><span v-if="!row.enabled" class="study-status">停用</span
                     ><small>{{ row.teacher_name }} · {{ row.college_name }}</small>
                   </td>
-                  <td>{{ row.style ? teachingStyles[row.style] : '待补充' }}</td>
                   <td>
                     <template v-if="row.grading">{{
                       [row.grading.regular, row.grading.exam, row.grading.paper, row.grading.lab]
@@ -511,6 +578,7 @@ onMounted(() => {
                           : ''
                     }}
                   </td>
+                  <td v-if="row.entity === 'courses'">{{ creditLabel(row) }}</td>
                   <td>
                     <span class="study-status" :class="{ on: row.enabled }">{{
                       row.enabled ? '启用' : '停用'
@@ -546,7 +614,10 @@ onMounted(() => {
       presentation="dialog"
       centered
       :open="!!editor"
-      :title="(original ? '编辑' : '新建') + (editor ? catalogNames[editor] : '')"
+      :title="
+        (original ? '编辑' : editor === 'courses' ? '新增' : '新建') +
+        (editor ? catalogNames[editor] : '')
+      "
       :busy="writing || !!pending"
       @close="close"
     >
@@ -554,17 +625,62 @@ onMounted(() => {
         <p v-if="original" class="study-hint">记录标识 {{ original.id }}</p>
         <fieldset :disabled="writing || !!pending || conflict">
           <label v-if="editor !== 'offerings'"
-            >{{ catalogNames[editor] }}名称<input v-model="form.name" required
+            >{{ editor === 'teachers' ? '教师姓名' : catalogNames[editor] + '名称'
+            }}<input
+              v-model="form.name"
+              :placeholder="
+                editor === 'teachers'
+                  ? '输入教师全名'
+                  : editor === 'courses'
+                    ? '输入课程全称'
+                    : undefined
+              "
+              required
           /></label>
-          <label v-if="editor === 'courses'"
-            >课程类型<select v-model="form.type">
-              <option v-for="(label, key) in courseTypes" :key="key" :value="key">
-                {{ label }}
-              </option>
-            </select></label
-          >
+          <template v-if="editor === 'courses'">
+            <div class="learning-pair">
+              <label
+                >课程类型<select
+                  v-model="form.type"
+                  @change="form.type !== 'general_elective' && (form.credit_category = '')"
+                >
+                  <option v-for="(label, key) in courseTypes" :key="key" :value="key">
+                    {{ label }}
+                  </option>
+                </select></label
+              >
+              <LearningCreditSelect
+                v-model="form.credits"
+                caption="学分（选填）"
+                :original="original?.entity === 'courses' ? original.credits : null"
+                :empty-label="
+                  original?.entity === 'courses' && original.credits != null
+                    ? '清空学分'
+                    : '暂不填写'
+                "
+              />
+            </div>
+            <label v-if="form.type === 'general_elective'"
+              >通选课学分类别（选填）<select v-model="form.credit_category">
+                <option value="">待补充</option>
+                <option v-for="(label, key) in creditCategories" :key="key" :value="key">
+                  {{ label }}
+                </option>
+              </select></label
+            >
+            <p
+              v-else-if="original?.entity === 'courses' && original.credit_category"
+              class="study-hint"
+            >
+              保存后清除原通选类别，学分仍按本次填写的值保留。
+            </p>
+          </template>
           <label v-if="editor === 'teachers'"
-            >所属学院<select v-model="form.college_id" required>
+            >所属学院<select
+              v-model="form.college_id"
+              :class="{ 'selected-college': !!form.college_id }"
+              required
+            >
               <option value="" disabled>请选择学院</option>
               <option
                 v-for="c in colleges.filter((c) => c.enabled || c.id === form.college_id)"
@@ -605,14 +721,6 @@ onMounted(() => {
                 </select></label
               >
             </div>
-            <label
-              >登记风格<select v-model="form.style">
-                <option value="">待补充</option>
-                <option v-for="(label, key) in teachingStyles" :key="key" :value="key">
-                  {{ label }}
-                </option>
-              </select></label
-            >
             <div class="learning-pair">
               <label
                 >课室周数<input

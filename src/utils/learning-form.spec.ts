@@ -1,14 +1,14 @@
 import { expect, it } from 'vitest'
 import { catalogForm, catalogInput, mergeCatalogForm } from './learning-form'
-import type { Offering } from '@/types/learning'
+import type { Course, Offering } from '@/types/learning'
 it('保存整组未知计分并区分未知周数和零周', () => {
   const form = catalogForm(null, '', 'course')
   Object.assign(form, { teacher_id: 'teacher', lab_weeks: '0' })
+  expect(catalogInput('offerings', form)).not.toHaveProperty('style')
   expect(catalogInput('offerings', form)).toMatchObject({
     grading: null,
     classroom_weeks: null,
     lab_weeks: 0,
-    style: null,
   })
 })
 it('已知计分四项合计100，负数周、漏填和总分错误均定位', () => {
@@ -60,7 +60,6 @@ const offering: Offering = {
   college_name: '学院',
   version: 1,
   enabled: true,
-  style: 'balanced',
   classroom_weeks: 4,
   lab_weeks: null,
   grading: null,
@@ -69,23 +68,22 @@ const collegeName = (id: string) => id
 
 it('开课冲突合并保留独立修改，第二次冲突从此前已核对版本重新比对', () => {
   const latest: Offering = { ...offering, classroom_weeks: 6, version: 2 }
-  const local = { ...catalogForm(offering), style: 'strict' as const }
+  const local = { ...catalogForm(offering), lab_weeks: '3' }
   const first = mergeCatalogForm(offering, local, latest, {}, collegeName)
   expect(first.conflicts).toEqual([])
   expect(catalogInput('offerings', first.form)).toMatchObject({
     classroom_weeks: 6,
-    style: 'strict',
+    lab_weeks: 3,
   })
-  const newer: Offering = { ...latest, style: 'relaxed', lab_weeks: 2, version: 3 }
+  const newer: Offering = { ...latest, lab_weeks: 2, version: 3 }
   const conflict = mergeCatalogForm(latest, first.form, newer, {}, collegeName)
   expect(conflict.conflicts).toEqual([
-    { key: 'style', label: '登记风格', local: '严格', remote: '放松' },
+    { key: 'lab_weeks', label: '实验周数', local: '3 周', remote: '2 周' },
   ])
-  const chosen = mergeCatalogForm(latest, first.form, newer, { style: 'local' }, collegeName)
+  const chosen = mergeCatalogForm(latest, first.form, newer, { lab_weeks: 'local' }, collegeName)
   expect(catalogInput('offerings', chosen.form)).toMatchObject({
     classroom_weeks: 6,
-    style: 'strict',
-    lab_weeks: 2,
+    lab_weeks: 3,
   })
 })
 
@@ -116,4 +114,50 @@ it('开课冲突将计分占比作为整组核对，保留未知周数与零周�
     grading: latest.grading,
     lab_weeks: 0,
   })
+})
+
+const course: Course = {
+  entity: 'courses',
+  id: 'course',
+  name: '艺术与生活',
+  type: 'general_elective',
+  credits: 2,
+  credit_category: 'humanities',
+  enabled: true,
+  version: 1,
+}
+it('课程学分和通选类别独立允许空值，只允许正整数，转为专业时清除类别', () => {
+  const f = catalogForm(course)
+  for (const credits of ['0', '-1', '1.5', '2147483648'])
+    expect(() => catalogInput('courses', { ...f, credits })).toThrow('正整数')
+  expect(catalogInput('courses', { ...f, credits: '' })).toMatchObject({
+    credits: null,
+    credit_category: 'humanities',
+  })
+  expect(catalogInput('courses', { ...f, type: 'professional_required' })).toMatchObject({
+    credits: 2,
+    credit_category: null,
+  })
+})
+it('课程并发修改合并独立学分，修改大类和类别发生冲突时须核对二者', () => {
+  const local = { ...catalogForm(course), credits: '3', credit_category: 'arts' as const }
+  const remote: Course = {
+    ...course,
+    type: 'professional_required',
+    credit_category: null,
+    version: 2,
+  }
+  const merged = mergeCatalogForm(course, local, remote, {}, collegeName)
+  expect(merged.conflicts).toMatchObject([{ key: 'type' }])
+  expect(catalogInput('courses', merged.form)).toMatchObject({
+    type: 'professional_required',
+    credits: 3,
+    credit_category: null,
+  })
+  expect(
+    catalogInput(
+      'courses',
+      mergeCatalogForm(course, local, remote, { type: 'local' }, collegeName).form,
+    ),
+  ).toMatchObject({ type: 'general_elective', credits: 3, credit_category: 'arts' })
 })
