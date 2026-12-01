@@ -24,6 +24,7 @@
     "codex": "codex",
     "codex:login": "codex login",
     "test:browser:users": "node scripts/users-browser.spec.js",
+    "test:browser:learning-applications": "node scripts/learning-applications-browser.spec.js",
     "test:browser:resources": "node scripts/resources-browser.spec.js",
     "test:browser:dictionaries": "node scripts/dictionaries-browser.spec.js",
     "test:browser:matchmaking": "node scripts/matchmaking-browser.spec.js"

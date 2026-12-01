@@ -25,6 +25,12 @@ export function canAccessMenu(item: MenuItem): boolean {
   )
 }
 const learningPages = [
+  {
+    path: '/learning/applications',
+    title: '学习目录申请',
+    group: '学习平台',
+    section: 'applications',
+  },
   { path: '/learning/courses', title: '课程管理', group: '学习平台', section: 'courses' },
   { path: '/learning/teachers', title: '教师与学院', group: '学习平台', section: 'teachers' },
   { path: '/learning/offerings', title: '开课管理', group: '学习平台', section: 'offerings' },

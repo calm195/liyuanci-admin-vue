@@ -71,6 +71,6 @@ export interface LearningBlockingReferences {
   total: number
   items: LearningBlockingReference[]
 }
-export type LearningSection = Exclude<Catalog, 'colleges'> | 'topics' | 'shortcuts'
+export type LearningSection = Exclude<Catalog, 'colleges'> | 'topics' | 'shortcuts' | 'applications'
 export type Page<T> = { items: T[]; page: number; page_size: number; total: number }
 export type Query = Record<string, string | number | boolean | undefined>

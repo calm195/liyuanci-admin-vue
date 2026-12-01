@@ -41,7 +41,7 @@ function base(row: Record<string, unknown>) {
     version: learningInt(row['version'], 1),
   }
 }
-function grading(value: unknown): Grading | null {
+export function learningGrading(value: unknown): Grading | null {
   if (value === null) return null
   const row = learningObject(value)
   const result = {
@@ -80,7 +80,7 @@ const parsers: { [K in Catalog]: (row: Record<string, unknown>) => CatalogItems[
     style: r['style'] === null ? null : enumCode(r['style'], teachingStyles),
     classroom_weeks: r['classroom_weeks'] === null ? null : learningInt(r['classroom_weeks']),
     lab_weeks: r['lab_weeks'] === null ? null : learningInt(r['lab_weeks']),
-    grading: grading(r['grading']),
+    grading: learningGrading(r['grading']),
   }),
 }
 export class LearningApiError extends ApiError {
@@ -88,12 +88,24 @@ export class LearningApiError extends ApiError {
     status: number,
     public code: string,
     public blockingReferences: LearningBlockingReferences | null = null,
+    public reason = '',
   ) {
     super(status)
   }
 }
 export function learningMessage(cause: unknown) {
   if (cause instanceof LearningApiError) {
+    const reviewReasons: Record<string, string> = {
+      review_changed: '审核时依据的目录或申请已变化',
+      teaching_conflict: '申请值与已登记的教学信息冲突',
+      action_unavailable: '当前申请或提交人的资格已发生变化',
+      confirm_distinct: '请核对同名候选并确认属于不同对象',
+      candidate_unavailable: '所选目录条目已不可采用',
+      unsafe_text: '公开文本未通过内容安全检查，可核实后驳回申请',
+      text_review_pending: '公开文本仍需内容安全复核，暂不能发布',
+    }
+    if (cause.reason && Object.hasOwn(reviewReasons, cause.reason))
+      return reviewReasons[cause.reason] ?? '审核依据已变化'
     if (cause.blockingReferences) return '请先处理仍在使用此记录的关联项，再重新停用。'
     const labels: Record<string, string> = {
       VERSION_CONFLICT: '当前记录已被修改，请重新读取并核对后保存',
@@ -166,7 +178,10 @@ export function learningTransport(
           // 结构错误时保留明确的拒绝结果，运营仍可编辑后重试。
         }
       }
-      throw new LearningApiError(response.status, code, references)
+      const details = payload['details']
+      const reason =
+        record(details) && typeof details['reason'] === 'string' ? details['reason'] : ''
+      throw new LearningApiError(response.status, code, references, reason)
     }
     if (payload['code'] !== 0) return invalidLearning()
     return payload['data']

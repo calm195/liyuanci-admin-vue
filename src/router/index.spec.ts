@@ -337,6 +337,7 @@ it.each(['/whispers/crises'])('WA-04 %s危机投影严格隔离角色与菜单',
 it.each([
   '/resources',
   '/resource-categories',
+  '/learning/applications',
   '/learning/teachers',
   '/learning/courses',
   '/learning/offerings',
