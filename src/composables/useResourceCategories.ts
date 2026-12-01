@@ -2,6 +2,8 @@ import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useAdminStore } from '@/stores/admin'
+import { useResourceEditMerge } from './useResourceEditMerge'
+import { categoryDraft, mergeCategoryDraft } from '@/utils/resource-form'
 import { useAdminWorkspace } from './useAdminWorkspace'
 import {
   createResourcesClient,
@@ -33,6 +35,10 @@ export function useResourceCategories() {
     form = reactive(blank()),
     conflict = ref(false),
     pending = ref<Pending | null>(null)
+  const editMerge = useResourceEditMerge<AdminResourceCategory, CategoryInput>(
+    (original, latest, choices) => mergeCategoryDraft(original, form, latest, choices),
+    (draft) => Object.assign(form, draft),
+  )
   let listRequest = new AbortController(),
     detailRequest = new AbortController()
   const workspace = useAdminWorkspace(clear, resourceRoles),
@@ -40,16 +46,7 @@ export function useResourceCategories() {
   const formDirty = computed(
     () =>
       !!selected.value &&
-      JSON.stringify(form) !==
-        JSON.stringify(
-          detail.value
-            ? {
-                name: detail.value.name,
-                sort_order: detail.value.sort_order,
-                enabled: detail.value.enabled,
-              }
-            : blank(),
-        ),
+      JSON.stringify(form) !== JSON.stringify(detail.value ? categoryDraft(detail.value) : blank()),
   )
   const dirty = computed(() => enabled.value !== submitted.value)
   function resetDetail() {
@@ -57,6 +54,7 @@ export function useResourceCategories() {
     selected.value = ''
     inlineAction.value = false
     detail.value = null
+    editMerge.start(null)
     Object.assign(form, blank())
     loading.value = false
     writing.value = false
@@ -154,6 +152,7 @@ export function useResourceCategories() {
   }
   async function read(id: string, preserve = false) {
     detailRequest.abort()
+    const hasBaseline = editMerge.hasOriginal.value
     const request = new AbortController()
     detailRequest = request
     loading.value = true
@@ -165,12 +164,11 @@ export function useResourceCategories() {
         if (!request.signal.aborted) {
           detail.value = result
           conflict.value = false
-          if (!preserve)
-            Object.assign(form, {
-              name: result.name,
-              sort_order: result.sort_order,
-              enabled: result.enabled,
-            })
+          if (preserve && hasBaseline) editMerge.reread(result)
+          else {
+            editMerge.start(result)
+            Object.assign(form, categoryDraft(result))
+          }
         }
       },
       (cause) => {
@@ -243,6 +241,7 @@ export function useResourceCategories() {
         ) {
           pending.value = null
           if (
+            command.id &&
             ['VERSION_CONFLICT', 'STATE_CONFLICT', 'IDEMPOTENCY_CONFLICT'].includes(cause.errorCode)
           )
             conflict.value = true
@@ -281,6 +280,7 @@ export function useResourceCategories() {
       writing.value ||
       pending.value ||
       conflict.value ||
+      editMerge.fields.value.length ||
       (selected.value !== 'new' && !detail.value)
     )
       return
@@ -333,6 +333,7 @@ export function useResourceCategories() {
     detail,
     form,
     conflict,
+    editMerge,
     pending,
     dirty,
     workspace,

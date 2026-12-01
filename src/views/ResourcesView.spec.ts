@@ -415,3 +415,206 @@ it('分类行内启停使用当前资源版本，不伪造成功且保留未知�
   await flushPromises()
   expect(mocks.updateCategory.mock.calls[1]?.slice(0, 3)).toEqual(first)
 })
+
+it('重读后保留本地标题与他人已保存的简介，重试使用新版本', async () => {
+  mocks.detail.mockResolvedValue(offline)
+  await start()
+  await open()
+  await button('编辑').trigger('click')
+  await wrapper.get('.resource-form input').setValue('本地标题')
+  mocks.update.mockRejectedValueOnce(new ResourceApiError(409, 'VERSION_CONFLICT'))
+  await wrapper.get('.resource-form').trigger('submit')
+  await flushPromises()
+  mocks.detail.mockResolvedValue({ ...offline, version: 4, description: '另一位运营的简介' })
+  await button('重新读取并核对').trigger('click')
+  await flushPromises()
+  expect(wrapper.get<HTMLTextAreaElement>('.resource-form textarea').element.value).toBe(
+    '另一位运营的简介',
+  )
+  await wrapper.get('.resource-form').trigger('submit')
+  await flushPromises()
+  expect(mocks.update.mock.calls[1]?.[1]).toMatchObject({
+    expected_version: 4,
+    title: '本地标题',
+    description: '另一位运营的简介',
+  })
+})
+
+it.each(['local', 'remote'] as const)(
+  '并发修改下载来源时，显式选择 %s 后按组保存文件或链接',
+  async (choice) => {
+    const file = { id, name: '最新讲义.pdf', size: 100, content_type: 'application/pdf' }
+    mocks.detail.mockResolvedValue(offline)
+    await start()
+    await open()
+    await button('编辑').trigger('click')
+    const inputs = wrapper.findAll('.resource-form input')
+    await inputs[1]?.setValue('https://example.test/local')
+    await inputs[2]?.setValue('local')
+    mocks.detail.mockResolvedValue({
+      ...offline,
+      version: 4,
+      file,
+      download_url: '',
+      extraction_code: null,
+    })
+    await button('重新读取并核对').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain(file.name)
+    expect(button('确认保存').attributes('disabled')).toBeDefined()
+    expect(button('应用合并结果').attributes('disabled')).toBeDefined()
+    await wrapper.get('input[name="source"][value="' + choice + '"]').setValue(true)
+    await button('应用合并结果').trigger('click')
+    await wrapper.get('.resource-form').trigger('submit')
+    await flushPromises()
+    const input = mocks.update.mock.calls[0]?.[1]
+    expect(input?.expected_version).toBe(4)
+    if (choice === 'local') {
+      expect(input).toMatchObject({
+        download_url: 'https://example.test/local',
+        extraction_code: 'local',
+      })
+      expect(input).not.toHaveProperty('file_id')
+    } else {
+      expect(input).toMatchObject({ file_id: file.id })
+      expect(input).not.toHaveProperty('download_url')
+    }
+  },
+)
+
+it('分类重读后合并启用状态与本地排序，同名字段冲突须逐项选择', async () => {
+  await start('category')
+  await button('编辑分类').trigger('click')
+  await flushPromises()
+  await wrapper.get('#category-editor input').setValue('本地名称')
+  await wrapper.get('#category-editor input[type=number]').setValue(5)
+  mocks.updateCategory.mockRejectedValueOnce(new ResourceApiError(409, 'VERSION_CONFLICT'))
+  await wrapper.get('#category-editor').trigger('submit')
+  await flushPromises()
+  mocks.category.mockResolvedValue({ ...category, version: 2, enabled: false, name: '服务器名称' })
+  await button('重新读取并核对').trigger('click')
+  await flushPromises()
+  expect(button('确认保存').attributes('disabled')).toBeDefined()
+  await wrapper.get('input[name="name"][value="local"]').setValue(true)
+  await button('应用合并结果').trigger('click')
+  expect(
+    wrapper.get<HTMLInputElement>('#category-editor input[type=checkbox]').element.checked,
+  ).toBe(false)
+  await wrapper.get('#category-editor').trigger('submit')
+  await flushPromises()
+  expect(mocks.updateCategory.mock.calls[1]?.[1]).toEqual({
+    expected_version: 2,
+    name: '本地名称',
+    enabled: false,
+    sort_order: 5,
+  })
+})
+
+it('新建草稿的分类被停用后刷新选项，保留原输入并可改选提交', async () => {
+  await start()
+  await button('新建资料').trigger('click')
+  await wrapper.findAll('.resource-form select')[1]?.setValue('link')
+  const inputs = wrapper.findAll('.resource-form input')
+  await inputs[0]?.setValue('应保留的标题')
+  await wrapper.get('.resource-form select').setValue(categoryId)
+  await inputs[1]?.setValue('https://example.test/keep')
+  const other = { ...category, id: 'ac230000-0000-4000-8000-000000000003', name: '可用分类' }
+  mocks.categories.mockResolvedValue({ items: [other], next_cursor: null })
+  mocks.create.mockRejectedValueOnce(new ResourceApiError(409, 'STATE_CONFLICT'))
+  await wrapper.get('.resource-form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.text()).toContain('请核对可用分类')
+  expect(
+    wrapper
+      .get('.resource-form select')
+      .find('option[value="' + categoryId + '"]')
+      .exists(),
+  ).toBe(false)
+  await wrapper.get('.resource-form select').setValue(other.id)
+  await wrapper.get('.resource-form').trigger('submit')
+  await flushPromises()
+  expect(mocks.create.mock.calls[1]?.[0]).toMatchObject({
+    title: '应保留的标题',
+    download_url: 'https://example.test/keep',
+    category_id: other.id,
+  })
+  expect(mocks.create.mock.calls[1]?.[1]).not.toBe(mocks.create.mock.calls[0]?.[1])
+})
+
+it.each(['网络失败', '动作失效'])('行内下架详情%s在列表反馈并恢复新建', async (failure) => {
+  if (failure === '网络失败')
+    mocks.detail.mockRejectedValueOnce(new ResourceApiError(503, 'DEPENDENCY_UNAVAILABLE'))
+  else mocks.detail.mockResolvedValueOnce(offline)
+  await start()
+  await button('下架').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain(failure === '网络失败' ? '服务暂不可用' : '可用操作')
+  expect(wrapper.find('#inline-offline').exists()).toBe(false)
+  expect(button('新建资料').attributes('disabled')).toBeUndefined()
+  await button('新建资料').trigger('click')
+  expect(wrapper.find('#resource-content-edit').exists()).toBe(true)
+  expect(mocks.offline).not.toHaveBeenCalled()
+})
+
+it('停用已选课程后重读目录，换课能在原草稿上完成提交', async () => {
+  const course = {
+    id,
+    name: '原课程',
+    type: 'professional_required',
+    version: 1,
+    credits: 2,
+    credit_category: null,
+  }
+  const nextCourse = 'ac230000-0000-4000-8000-000000000004'
+  let enabled = true
+  vi.spyOn(globalThis, 'fetch').mockImplementation((path) => {
+    const rows =
+      typeof path === 'string' && path.includes('/courses?')
+        ? [
+            { ...course, enabled },
+            { ...course, id: nextCourse, name: '新课程', enabled: true },
+          ]
+        : []
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          code: 0,
+          data: { page: 1, page_size: 50, total: rows.length, items: rows },
+        }),
+        { headers: { 'X-Learning-Version': '2.2' } },
+      ),
+    )
+  })
+  mocks.categories.mockResolvedValue({
+    items: [{ ...category, is_course: true }],
+    next_cursor: null,
+  })
+  await start()
+  await button('新建资料').trigger('click')
+  await wrapper.findAll('.resource-form select')[1]?.setValue('link')
+  await wrapper.get('.resource-form input').setValue('课程讲义')
+  await wrapper.get('.resource-form select').setValue(categoryId)
+  await flushPromises()
+  const courseSelect = () => wrapper.get('.resource-binding select')
+  await courseSelect().setValue(id)
+  await wrapper.findAll('.resource-binding select').at(-1)?.setValue('notes')
+  await wrapper.findAll('.resource-form input')[1]?.setValue('https://example.test/notes')
+  enabled = false
+  mocks.create.mockRejectedValueOnce(new ResourceApiError(409, 'STATE_CONFLICT'))
+  await wrapper.get('.resource-form').trigger('submit')
+  await flushPromises()
+  expect(
+    courseSelect()
+      .find('option[value="' + id + '"]')
+      .exists(),
+  ).toBe(false)
+  await courseSelect().setValue(nextCourse)
+  await wrapper.get('.resource-form').trigger('submit')
+  await flushPromises()
+  expect(mocks.create.mock.calls[1]?.[0]).toMatchObject({
+    title: '课程讲义',
+    course_id: nextCourse,
+    kind: 'notes',
+    category_id: categoryId,
+  })
+})

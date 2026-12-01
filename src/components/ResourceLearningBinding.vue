@@ -6,6 +6,7 @@ import { resourceRoles } from '@/types/resources'
 import { createLearningClient, learningMessage } from '@/services/learning'
 import { materialKinds, type Course, type Offering, type MaterialKind } from '@/types/learning'
 import { courseLabel, learningOptions, offeringTeacherLabel } from '@/utils/learning-labels'
+const props = defineProps<{ allowInactive?: boolean }>()
 const courseId = defineModel<string | null | undefined>('courseId')
 const offeringId = defineModel<string | null | undefined>('offeringId')
 const kind = defineModel<MaterialKind | null | undefined>('kind')
@@ -20,11 +21,13 @@ const workspace = useAdminWorkspace(() => {
 }, resourceRoles)
 const client = createLearningClient(useAdminStore().session?.token ?? '', workspace.allowed)
 const courseOptions = computed(() =>
-  learningOptions(courses.value, courseLabel).filter((c) => c.enabled || c.id === courseId.value),
+  learningOptions(courses.value, courseLabel).filter(
+    (c) => c.enabled || (props.allowInactive && c.id === courseId.value),
+  ),
 )
 const offeringOptions = computed(() =>
   learningOptions(offerings.value, offeringTeacherLabel, (o) => o.teacher_id).filter(
-    (o) => o.enabled || o.id === offeringId.value,
+    (o) => o.enabled || (props.allowInactive && o.id === offeringId.value),
   ),
 )
 let pending = 0

@@ -14,6 +14,7 @@ const feedbackLabels = computed(() => ({
   outdated: dictionaries.label('resource_feedback', 'outdated'),
   incomplete: dictionaries.label('resource_feedback', 'incomplete'),
 }))
+import LearningConflictFields from '@/components/LearningConflictFields.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import PageSizeSelect from '@/components/PageSizeSelect.vue'
@@ -48,6 +49,8 @@ const {
   upload,
   reason,
   conflict,
+  editMerge,
+  bindingRevision,
   pending,
   dirty,
   workspace,
@@ -69,6 +72,7 @@ const {
   loadCategories,
   cancelEditing,
 } = useResources()
+const { fields: conflictingFields, choices, unresolved, apply: applyMerge } = editMerge
 function time(value: string) {
   return new Intl.DateTimeFormat('zh-CN', {
     timeZone: 'Asia/Shanghai',
@@ -267,6 +271,12 @@ function resizePage(size: number) {
         <FloatingNotice v-if="detailError" :message="detailError" tone="error">{{
           detailError
         }}</FloatingNotice>
+        <p v-if="mode === 'create' && categoryError" role="alert">
+          {{ categoryError }}
+          <button type="button" :disabled="categoriesBusy" @click="loadCategories">
+            重新读取可用分类
+          </button>
+        </p>
         <p v-if="pending">操作结果尚待确认，输入已锁定。请保留原操作重试。</p>
         <button v-if="pending" :disabled="writing" @click="runPending">原样重试</button>
         <button
@@ -277,6 +287,12 @@ function resizePage(size: number) {
           重新读取并核对
         </button>
         <p v-if="conflict">请重新读取，核对当前内容与本地输入后再确认保存。</p>
+        <template v-if="conflictingFields.length">
+          <LearningConflictFields v-model="choices" :conflicts="conflictingFields" />
+          <button type="button" :disabled="unresolved || loading || writing" @click="applyMerge">
+            应用合并结果
+          </button>
+        </template>
         <button v-if="mode !== 'create'" :disabled="writing || !!pending" @click="cancelEditing">
           取消编辑 / 返回详情
         </button>
@@ -286,7 +302,7 @@ function resizePage(size: number) {
           class="resource-form experience-editor"
           @submit.prevent="save"
         >
-          <fieldset :disabled="writing || !!pending || loading">
+          <fieldset :disabled="writing || !!pending || loading || !!conflictingFields.length">
             <label>标题（1–100字）<input v-model="form.title" required autocomplete="off" /></label
             ><label
               >分类<select
@@ -302,9 +318,11 @@ function resizePage(size: number) {
             >
             <ResourceLearningBinding
               v-if="categories.find((c) => c.id === form.category_id)?.is_course"
+              :key="bindingRevision"
               v-model:course-id="form.course_id"
               v-model:offering-id="form.offering_id"
               v-model:kind="form.kind"
+              :allow-inactive="mode === 'edit'"
             />
             <label>简介（最多2000字）<textarea v-model="form.description" rows="5" /></label>
             <label
@@ -379,6 +397,7 @@ function resizePage(size: number) {
                 loading ||
                 !!pending ||
                 conflict ||
+                !!conflictingFields.length ||
                 (mode === 'edit' && !detail?.allowed_actions.includes('update'))
               "
             >

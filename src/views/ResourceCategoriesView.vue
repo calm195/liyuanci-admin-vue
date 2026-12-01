@@ -5,6 +5,7 @@ import { createEntriesClient, entryGroups } from '@/services/learning-entries'
 import { learningMessage } from '@/services/learning'
 import { useAutoSearch } from '@/composables/useAutoSearch'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
+import LearningConflictFields from '@/components/LearningConflictFields.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import PageSizeSelect from '@/components/PageSizeSelect.vue'
@@ -30,6 +31,7 @@ const {
   detail,
   form,
   conflict,
+  editMerge,
   pending,
   dirty,
   workspace,
@@ -45,6 +47,7 @@ const {
   save,
   runPending,
 } = useResourceCategories()
+const { fields: conflictingFields, choices, unresolved, apply: applyMerge } = editMerge
 const learningEntries = createEntriesClient(useAdminStore().session?.token ?? '', workspace.allowed)
 const references = ref<string[]>([]),
   referencesError = ref(''),
@@ -231,8 +234,14 @@ function resizePage(size: number) {
           重新读取并核对
         </button>
         <p v-if="conflict">请重新读取，核对当前分类与本地输入后再确认保存。</p>
+        <template v-if="conflictingFields.length">
+          <LearningConflictFields v-model="choices" :conflicts="conflictingFields" />
+          <button type="button" :disabled="unresolved || loading || writing" @click="applyMerge">
+            应用合并结果
+          </button>
+        </template>
         <form id="category-editor" class="experience-editor" @submit.prevent="save">
-          <fieldset :disabled="writing || !!pending || loading">
+          <fieldset :disabled="writing || !!pending || loading || !!conflictingFields.length">
             <label
               >分类名称（1–30字）<input v-model="form.name" required autocomplete="off" /></label
             ><label
@@ -274,7 +283,13 @@ function resizePage(size: number) {
               class="business-primary"
               type="submit"
               form="category-editor"
-              :disabled="writing || loading || conflict || (selected !== 'new' && !detail)"
+              :disabled="
+                writing ||
+                loading ||
+                conflict ||
+                !!conflictingFields.length ||
+                (selected !== 'new' && !detail)
+              "
             >
               确认保存
             </button>

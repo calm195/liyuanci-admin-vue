@@ -2,6 +2,14 @@ import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useAdminStore } from '@/stores/admin'
+import { useResourceEditMerge } from './useResourceEditMerge'
+import {
+  localResourceDraft,
+  mergeResourceDraft,
+  resourceDraft,
+  type ResourceDraft,
+  type UploadCommand,
+} from '@/utils/resource-form'
 import { useAdminWorkspace } from './useAdminWorkspace'
 import {
   createResourcesClient,
@@ -63,11 +71,41 @@ export function useResources() {
     afterOfflineEdit = ref(false)
   const source = ref<'file' | 'link'>('file')
   const uploadedFile = ref<ResourceFile | null>(null)
-  const uploadPending = ref<{ file: File; key: string } | null>(null)
+  const uploadPending = ref<UploadCommand | null>(null)
+  const bindingRevision = ref(0)
   const form = reactive(blank()),
     reason = ref(''),
     conflict = ref(false),
     pending = ref<Pending | null>(null)
+  const editMerge = useResourceEditMerge<ResourceDetail, ResourceDraft>(
+    (original, latest, choices) =>
+      mergeResourceDraft(
+        original,
+        localResourceDraft(form, source.value, uploadedFile.value, uploadPending.value),
+        latest,
+        choices,
+        categories.value,
+      ),
+    writeDraft,
+  )
+  function writeDraft(draft: ResourceDraft) {
+    if (
+      form.course_id !== draft.binding.course_id ||
+      form.offering_id !== draft.binding.offering_id
+    )
+      bindingRevision.value++
+    const file = draft.source.kind === 'file' ? draft.source.file : null
+    Object.assign(form, draft.binding, {
+      title: draft.title,
+      description: draft.description,
+      file_id: file?.id ?? '',
+      download_url: draft.source.kind === 'link' ? draft.source.url : '',
+      extraction_code: draft.source.kind === 'link' ? draft.source.code : null,
+    })
+    source.value = draft.source.kind
+    uploadedFile.value = file
+    uploadPending.value = draft.source.kind === 'file' ? draft.source.pending : null
+  }
   let listRequest = new AbortController(),
     detailRequest = new AbortController(),
     categoryRequest = new AbortController()
@@ -79,6 +117,7 @@ export function useResources() {
   function resetDetail() {
     detailRequest.abort()
     selected.value = ''
+    editMerge.start(null)
     inlineAction.value = false
     detail.value = null
     detailError.value = ''
@@ -251,7 +290,8 @@ export function useResources() {
         if (!request.signal.aborted) {
           detail.value = result
           conflict.value = false
-          if (!keepInput) mode.value = 'detail'
+          if (keepInput) editMerge.reread(result)
+          else mode.value = 'detail'
           if (keepInput && result.status === 'published')
             detailError.value = '资料已上架，当前输入不能保存；请重新核对并执行下架后编辑'
         }
@@ -296,8 +336,22 @@ export function useResources() {
     resetDetail()
     inlineAction.value = true
     selected.value = id
-    await read(id)
-    if (!workspace.allowed() || !detail.value) return
+    error.value = ''
+    const reading = read(id)
+    const request = detailRequest
+    await reading
+    if (
+      request.signal.aborted ||
+      !workspace.allowed() ||
+      selected.value !== id ||
+      !inlineAction.value
+    )
+      return
+    if (!detail.value?.allowed_actions.includes(action)) {
+      error.value = detailError.value || '资料状态已变化，请刷新列表后重新核对可用操作'
+      resetDetail()
+      return
+    }
     if (action === 'publish') {
       await publish()
       if (!pending.value) resetDetail()
@@ -311,20 +365,8 @@ export function useResources() {
   }
   function edit() {
     if (!detail.value?.allowed_actions.includes('update') || pending.value) return
-    Object.assign(form, {
-      title: detail.value.title,
-      category_id: detail.value.category.id,
-      description: detail.value.description,
-      download_url: detail.value.file ? '' : detail.value.download_url,
-      extraction_code: detail.value.file ? null : detail.value.extraction_code,
-      file_id: detail.value.file?.id ?? '',
-      course_id: detail.value.course_id ?? null,
-      offering_id: detail.value.offering_id ?? null,
-      kind: detail.value.kind ?? null,
-    })
-    source.value = detail.value.file ? 'file' : 'link'
-    uploadedFile.value = detail.value.file ?? null
-    uploadPending.value = null
+    editMerge.start(detail.value)
+    writeDraft(resourceDraft(detail.value))
     mode.value = 'edit'
     conflict.value = false
     detailError.value = ''
@@ -382,7 +424,7 @@ export function useResources() {
               ? '操作已成功，刷新失败，请重新读取核对；无需重复提交'
               : '操作已成功，当前状态已刷新'
       },
-      (cause) => {
+      async (cause) => {
         detailError.value = resourceErrorMessage(cause)
         if (
           cause instanceof ResourceApiError &&
@@ -390,7 +432,13 @@ export function useResources() {
           ![408, 429].includes(cause.status)
         ) {
           pending.value = null
-          if (cause.status === 409) conflict.value = true
+          if (cause.status === 409) {
+            conflict.value = command.kind !== 'create'
+            if (command.kind === 'create' && cause.errorCode === 'STATE_CONFLICT') {
+              detailError.value = '资料关联的状态已变化，请核对可用分类、课程和来源后重新保存草稿'
+              await loadCategories()
+            }
+          }
           if (cause.status === 404) {
             const id = selected.value
             resetDetail()
@@ -451,6 +499,7 @@ export function useResources() {
       pending.value ||
       writing.value ||
       conflict.value ||
+      editMerge.fields.value.length ||
       (mode.value === 'edit' && !detail.value?.allowed_actions.includes('update'))
     )
       return
@@ -459,9 +508,12 @@ export function useResources() {
         detailError.value = '请先完成资料文件上传，再保存资料'
         return
       }
-      const courseCategory = categories.value.find(
-        (item) => item.id === form.category_id,
-      )?.is_course
+      const category = categories.value.find((item) => item.id === form.category_id)
+      if (mode.value === 'create' && !category?.enabled) {
+        detailError.value = '请选择已启用的资料分类'
+        return
+      }
+      const courseCategory = category?.is_course
       if (courseCategory && (!form.course_id || !form.kind)) {
         detailError.value = '请选择所属课程和资料用途'
         return
@@ -564,6 +616,8 @@ export function useResources() {
     upload,
     reason,
     conflict,
+    editMerge,
+    bindingRevision,
     pending,
     dirty,
     workspace,
