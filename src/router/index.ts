@@ -154,7 +154,8 @@ export const router = createRouter({
     },
     {
       path: '/moderation',
-      component: () => import('@/views/ModerationView.vue'),
+      component: () => import('@/views/CommentGovernanceView.vue'),
+      props: { kind: 'comments' },
       meta: { role: 'review_operator' },
     },
     {
@@ -213,7 +214,8 @@ export const router = createRouter({
       children: [
         {
           path: 'reports',
-          component: () => import('@/views/ReportsView.vue'),
+          component: () => import('@/views/CommentGovernanceView.vue'),
+          props: { kind: 'comment-reports' },
           meta: { title: '举报管理' },
         },
         {
