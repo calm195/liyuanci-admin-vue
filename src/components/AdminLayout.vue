@@ -1,21 +1,48 @@
 <script setup lang="ts">
 import '@/assets/styles/learning-workspace.css'
 import FloatingNotice from '@/components/FloatingNotice.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElButton } from 'element-plus'
 import { menu, canAccessMenu } from '@/router'
 import { useAdminStore } from '@/stores/admin'
+import { useNoticesStore } from '@/stores/notices'
 import AppBreadcrumb from './AppBreadcrumb.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 
 const admin = useAdminStore()
+const notices = useNoticesStore()
+const noticeRegion = useTemplateRef<HTMLDivElement>('noticeRegion')
+watch(
+  noticeRegion,
+  (region) => {
+    notices.workspaceRegion = region
+  },
+  { flush: 'sync' },
+)
 const route = useRoute()
 const router = useRouter()
 const learningLayout = computed(
   () => route.meta['group'] === '学习平台' || route.meta['group'] === '资料管理',
 )
 const menuOpen = ref(false)
+const sidebar = useTemplateRef<HTMLElement>('sidebar')
+let menuTrigger: HTMLElement | null = null
+async function toggleMenu(event: MouseEvent) {
+  menuOpen.value = !menuOpen.value
+  if (!menuOpen.value) return
+  menuTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  if (event.detail === 0) {
+    // 手机菜单在开关之前展开，键盘操作直接进入菜单。
+    await nextTick()
+    sidebar.value?.querySelector<HTMLAnchorElement>('nav a')?.focus()
+  }
+}
+function escapeMenu() {
+  if (!menuOpen.value) return
+  menuOpen.value = false
+  menuTrigger?.focus({ preventScroll: true })
+}
 const manuallyCollapsed = new Set<string>()
 const expandedGroups = ref(new Set<string>())
 const expandedLeaves = ref(new Set<string>())
@@ -81,7 +108,13 @@ async function logout() {
 <template>
   <div class="admin-shell" :class="{ 'learning-admin-shell': learningLayout }">
     <a class="skip-link" href="#workspace-content">跳到页面内容</a>
-    <aside id="workspace-sidebar" class="workspace-sidebar" :class="{ 'is-open': menuOpen }">
+    <aside
+      id="workspace-sidebar"
+      ref="sidebar"
+      class="workspace-sidebar"
+      :class="{ 'is-open': menuOpen }"
+      @keydown.esc="escapeMenu"
+    >
       <RouterLink class="workspace-brand" to="/" aria-label="鲤源池管理端首页">
         <span class="brand-mark" aria-hidden="true">鲤</span>
         <span>鲤源池<strong>管理端</strong></span>
@@ -142,7 +175,7 @@ async function logout() {
           class="mobile-menu-toggle"
           aria-controls="workspace-sidebar"
           :aria-expanded="menuOpen"
-          @click="menuOpen = !menuOpen"
+          @click="toggleMenu"
         >
           {{ menuOpen ? '收起菜单' : '展开菜单' }}
         </ElButton>
@@ -154,7 +187,10 @@ async function logout() {
         </div>
       </header>
       <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
-      <div id="workspace-content" class="workspace-content" tabindex="-1"><slot /></div>
+      <div class="workspace-main-pane">
+        <div ref="noticeRegion" class="workspace-notice-region"></div>
+        <div id="workspace-content" class="workspace-content" tabindex="-1"><slot /></div>
+      </div>
     </div>
   </div>
 </template>

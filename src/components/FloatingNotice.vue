@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
       ref="element"
       class="floating-notice"
       :class="`floating-notice--${effectiveTone}`"
-      :style="{ top: `${notices.offsets.get(id) ?? 20}px` }"
+      :style="{ top: `${notices.offsets.get(id) ?? 20}px`, order: notices.offsets.get(id) }"
       :role="tone === 'error' ? 'alert' : 'status'"
       :aria-live="tone === 'error' ? 'assertive' : 'polite'"
       aria-atomic="true"

@@ -15,7 +15,11 @@ const browser = await chromium.launch({
   headless: true,
 })
 try {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
   const page = await context.newPage()
   const errors = []
   const commands = []
@@ -28,7 +32,16 @@ try {
     sort_order: 0,
     enabled: true,
   }
-  const reportTypes = [{ code: 'spam', label: '广告', published: true }]
+  const reportTypes = [
+    { code: 'spam', label: '广告', published: true },
+    {
+      code: 'course_inaccurate',
+      label: '内容不实',
+      scope: 'learning_offering_comment',
+      sort_order: 3,
+      published: true,
+    },
+  ]
   page.on('pageerror', (error) => errors.push(error.message))
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
@@ -87,6 +100,31 @@ try {
   await page.getByLabel('口令', { exact: true }).fill('synthetic-password')
   await page.getByRole('button', { name: '登录后台', exact: true }).click()
   await page.waitForURL(`${base}/`)
+  const toggle = page.locator('button[aria-controls="workspace-sidebar"]')
+  const success = page.locator('.floating-notice').filter({ hasText: '登录成功' })
+  for (const open of ['true', 'false']) {
+    await success.waitFor()
+    const point = await toggle.evaluate((button) => {
+      const rect = button.getBoundingClientRect()
+      const x = rect.left + rect.width / 2
+      const y = rect.top + rect.height / 2
+      return { x, y, hit: button.contains(globalThis.document.elementFromPoint(x, y)) }
+    })
+    assert.ok(point.hit, '登录成功浮窗出现时菜单按钮中心应能直接触控')
+    await page.touchscreen.tap(point.x, point.y)
+    assert.equal(await toggle.getAttribute('aria-expanded'), open)
+  }
+  await toggle.focus()
+  await page.keyboard.press('Enter')
+  assert.ok(
+    await page
+      .locator('.navigation-root-link')
+      .evaluate((link) => link === globalThis.document.activeElement),
+  )
+  await page.keyboard.press('Escape')
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+  assert.ok(await toggle.evaluate((button) => button === globalThis.document.activeElement))
+  await page.setViewportSize({ width: 1440, height: 1000 })
   await page.getByRole('button', { name: '系统管理', exact: true }).click()
   await page.getByRole('link', { name: '展示字典', exact: true }).click()
   await page.getByRole('button', { name: '编辑', exact: true }).click()
@@ -106,6 +144,13 @@ try {
   await refreshed.waitFor()
   await page.screenshot({ path: path.join(output, 'dictionaries-desktop.png'), fullPage: true })
   await page.getByRole('link', { name: '管理举报类型', exact: true }).click()
+  const course = page.getByRole('row').filter({ hasText: 'course_inaccurate' })
+  await course.waitFor()
+  assert.deepEqual((await course.getByRole('cell').allTextContents()).slice(1, 4), [
+    '内容不实',
+    '课程评论专用',
+    '3',
+  ])
   await page.getByRole('button', { name: '新增类型', exact: true }).click()
   await page.getByLabel('代码', { exact: true }).fill('new_report')
   await page.getByLabel('名称', { exact: true }).fill('合成举报类型')
@@ -138,6 +183,8 @@ try {
       {
         boundary: '全部业务接口为本地合成拦截，不连接真实后端',
         checks: [
+          '窄屏登录提示期间菜单首次触控',
+          '课程原因与旧通用原因的适用范围和排序',
           '未知结果原样重试',
           '刷新通知关闭后再次出现',
           '举报类型新增默认停用',

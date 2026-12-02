@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 
 export type NoticeTone = 'success' | 'error' | 'info' | 'warning' | 'uncertain' | 'pending'
@@ -12,6 +12,7 @@ interface Notice {
 /** 同时最多展示三条操作提示；重复消息合并，关闭提示不修改业务错误状态。 */
 export const useNoticesStore = defineStore('floating-notices', () => {
   const items = ref<Notice[]>([])
+  const workspaceRegion = shallowRef<HTMLElement | null>(null)
   let sequence = 0
   const offsets = computed(() => {
     let top = 20
@@ -38,5 +39,5 @@ export const useNoticesStore = defineStore('floating-notices', () => {
     const item = items.value.find((value) => value.id === id)
     if (item && Math.abs(item.height - height) > 0.5) item.height = height
   }
-  return { items, offsets, allocate, show, remove, measure }
+  return { items, workspaceRegion, offsets, allocate, show, remove, measure }
 })
