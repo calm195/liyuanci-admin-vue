@@ -78,6 +78,7 @@ function publication(value: unknown) {
     body: text(row['body']),
     author: text(row['author']),
     notice: text(row['notice']),
+    ...(row['topics'] === undefined ? {} : { topics: array(row['topics']).map(text) }),
     ...(row['images'] === undefined ? {} : { images: parseContentImages(row['images']) }),
     ...(row['id'] === undefined ? {} : { id: id(row['id']) }),
     ...(row['kind'] === undefined ? {} : { kind: text(row['kind']) }),

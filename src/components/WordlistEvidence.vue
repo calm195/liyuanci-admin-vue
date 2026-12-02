@@ -11,6 +11,13 @@ defineProps<{
 </script>
 
 <template>
+  <section v-if="evidence.topic_version?.topics.length" aria-label="本版本的话题">
+    <h3>本版本的话题</h3>
+    <ol class="review-topics">
+      <li v-for="topic in evidence.topic_version.topics" :key="topic">{{ topic }}</li>
+    </ol>
+  </section>
+  <p v-if="evidence.wechat_manual_review">微信文本检测要求人工复核。</p>
   <details>
     <summary>词库命中详情（{{ evidence.matches.length }} 条）</summary>
     <dl>
@@ -31,6 +38,13 @@ defineProps<{
       :body="body"
       :title="title"
       :reward-text="rewardText"
+      :topics="evidence.topic_version?.topics"
     />
   </details>
 </template>
+<style scoped>
+.review-topics {
+  padding-inline-start: 1.75em;
+  overflow-wrap: anywhere;
+}
+</style>

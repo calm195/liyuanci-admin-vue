@@ -7,6 +7,7 @@ const props = defineProps<{
   body?: string
   title?: string | undefined
   rewardText?: string | undefined
+  topics?: string[] | undefined
 }>()
 const kinds: Record<WordlistKind, string> = {
   builtin: '内置词库',
@@ -14,12 +15,21 @@ const kinds: Record<WordlistKind, string> = {
   school: '涉校',
   ordinary_violation: '普通违规',
 }
-const fields = { body: '正文', title: '标题', reward_text: '报答方式', nickname: '资料昵称' }
+const fields = {
+  body: '正文',
+  title: '标题',
+  reward_text: '报答方式',
+  nickname: '资料昵称',
+  topic: '话题',
+}
 function fragment(match: WordlistMatch) {
   if (match.field === 'nickname') return ''
-  const value = { body: props.body, title: props.title, reward_text: props.rewardText }[
-    match.field ?? 'body'
-  ]
+  const value = {
+    body: props.body,
+    title: props.title,
+    reward_text: props.rewardText,
+    topic: props.topics?.[(match.topic_number ?? 0) - 1],
+  }[match.field ?? 'body']
   return value !== undefined && match.end <= value.length ? value.slice(match.start, match.end) : ''
 }
 </script>
@@ -45,7 +55,12 @@ function fragment(match: WordlistMatch) {
           </td>
           <td>{{ match.disposition === 'review' ? '进入复核' : '仅提示' }}</td>
           <td>
-            {{ fields[match.field ?? 'body'] }} {{ match.start }}–{{ match.end }}
+            {{
+              match.field === 'topic'
+                ? '话题 ' + match.topic_number + ' ·'
+                : fields[match.field ?? 'body']
+            }}
+            {{ match.start }}–{{ match.end }}
             <mark v-if="fragment(match)">{{ fragment(match) }}</mark>
           </td>
         </tr>

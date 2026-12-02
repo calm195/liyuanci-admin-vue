@@ -66,6 +66,9 @@ function replyAuthor(id: string) {
       <template v-if="detail.original">
         <p v-if="detail.original.notice" class="banner">{{ detail.original.notice }}</p>
         <p class="publication-body">{{ detail.original.body }}</p>
+        <ul v-if="detail.original.topics?.length" class="publication-topics" aria-label="原帖话题">
+          <li v-for="topic in detail.original.topics" :key="topic">{{ topic }}</li>
+        </ul>
         <ContentImages v-if="detail.original.images?.length" :images="detail.original.images" />
       </template>
       <p v-else class="experience-muted">暂无可公开正文。</p>
@@ -74,6 +77,9 @@ function replyAuthor(id: string) {
       <h3>还愿故事</h3>
       <p v-if="detail.story.notice" class="banner">{{ detail.story.notice }}</p>
       <p class="publication-body">{{ detail.story.body }}</p>
+      <ul v-if="detail.story.topics?.length" class="publication-topics" aria-label="还愿话题">
+        <li v-for="topic in detail.story.topics" :key="topic">{{ topic }}</li>
+      </ul>
     </section>
     <section v-if="detail.original" class="experience-section">
       <h3>评论与回复</h3>
@@ -181,6 +187,15 @@ function replyAuthor(id: string) {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+.publication-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
 }
 .publication-comments li {
   padding: 16px 0;

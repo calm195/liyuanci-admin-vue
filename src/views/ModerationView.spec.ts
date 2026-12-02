@@ -137,17 +137,50 @@ afterEach(() => {
   wrapper = undefined
 })
 describe('T017 真实内容审核页面交互', () => {
-  it('列表不加载正文，案件详情展示精确正文版本及涉校未经证实提示', async () => {
+  it('列表不加载正文，案件详情展示精确正文版本及涉校审核命中', async () => {
     await flushPromises()
     expect(wrapper?.text()).not.toContain('合成涉校命中正文')
     expect(mocks.detail).not.toHaveBeenCalled()
     await open()
     expect(wrapper?.text()).toContain('合成涉校命中正文')
     expect(wrapper?.text()).toContain('正文版本 2')
-    expect(wrapper?.text()).toContain('未经证实')
+    expect(wrapper?.text()).toContain('本版本命中涉校审核规则')
+    expect(wrapper?.text()).toContain('未提供词库命中明细')
     expect(wrapper?.get('form[aria-label="审核案件筛选"]').find('input').exists()).toBe(false)
     await open('case-b')
-    expect(wrapper?.text()).not.toContain('本正文版本涉及学校官方内容')
+    expect(wrapper?.text()).not.toContain('本版本命中涉校审核规则')
+  })
+  it('历史已通过案件只读展示该版本的涉校词条和匹配位置', async () => {
+    await flushPromises()
+    mocks.detail.mockResolvedValueOnce({
+      ...first,
+      status: 'approved',
+      body: '一次校园活动',
+      wordlist_evidence: {
+        engine_version: 'matcher-v1',
+        crisis_version: '1',
+        school_version: '12',
+        ordinary_version: '1',
+        matches: [
+          {
+            word: '校园',
+            source: 'custom',
+            kind: 'school',
+            disposition: 'review',
+            field: 'body',
+            start: 2,
+            end: 4,
+          },
+        ],
+      },
+    })
+    await open()
+    const detail = wrapper!.get('[aria-label="案件详情"]')
+    expect(detail.text()).toContain('当前状态只读')
+    expect(detail.get('.banner').text()).toBe('本版本命中涉校审核规则。')
+    expect(detail.get('details').text()).toContain('涉校 12')
+    expect(detail.get('details').text()).toContain('正文 2–4')
+    expect(detail.get('mark').text()).toBe('校园')
   })
   it('内容通过与业务取消分开展示，不能把通过当作公开', async () => {
     await flushPromises()

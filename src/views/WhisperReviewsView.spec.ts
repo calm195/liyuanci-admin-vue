@@ -136,11 +136,44 @@ describe('WA-02 树洞审核页面', () => {
     })
     await open()
     expect(view().text()).toContain('案件版本 3 · 正文版本 7')
-    expect(view().text()).toContain('未经证实')
+    expect(view().text()).toContain('本版本命中涉校审核规则')
+    expect(view().text()).toContain('未提供词库命中明细')
     expect(view().get('blockquote').text()).toBe('<img src=x onerror=alert(1)>')
     expect(view().find('blockquote img').exists()).toBe(false)
     expect(view().find('form').exists()).toBe(false)
     expect(view().find('input[type="search"]').exists()).toBe(false)
+  })
+  it('已通过的树洞案件只读保留原版本的涉校依据', async () => {
+    await flushPromises()
+    mocks.whisperAdminReviewGet.mockResolvedValueOnce({
+      ...first,
+      status: 'approved',
+      allowed_actions: [],
+      body: '合成校务公告',
+      wordlist_evidence: {
+        engine_version: 'matcher-v1',
+        crisis_version: '1',
+        school_version: '6',
+        ordinary_version: '1',
+        matches: [
+          {
+            word: '校务',
+            source: 'custom',
+            kind: 'school',
+            disposition: 'review',
+            field: 'body',
+            start: 2,
+            end: 4,
+          },
+        ],
+      },
+    })
+    await open()
+    const detail = view().get('[aria-label="树洞案件详情"]')
+    expect(detail.text()).toContain('当前案件只读')
+    expect(detail.get('.banner').text()).toBe('本版本命中涉校审核规则。')
+    expect(detail.get('details').text()).toContain('涉校 6')
+    expect(detail.get('mark').text()).toBe('校务')
   })
   it.each(['whisper_post', 'whisper_comment', 'whisper_nickname', 'whisper_capsule'] as const)(
     '显示来源%s及适用提示',

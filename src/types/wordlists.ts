@@ -55,12 +55,15 @@ export interface WordlistMatch {
   source: 'builtin' | 'custom'
   kind: WordlistKind
   label?: string
-  field?: 'body' | 'title' | 'reward_text' | 'nickname'
+  field?: 'body' | 'title' | 'reward_text' | 'nickname' | 'topic'
+  topic_number?: number
   disposition: MatchDisposition
   start: number
   end: number
 }
 export interface WordlistEvidence {
+  topic_version?: { topics: string[]; title_topics: string[] }
+  wechat_manual_review?: boolean
   engine_version: string
   builtin_version?: string
   crisis_version: string

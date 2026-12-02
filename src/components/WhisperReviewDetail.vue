@@ -34,7 +34,9 @@ defineEmits<{ retry: []; close: []; process: [task: 'decision' | 'crisis'] }>()
       </p>
       <p v-if="detail.source.kind === 'whisper_nickname'">以下为当前命中版本的候选昵称。</p>
       <p v-if="detail.school_related" class="banner">
-        涉及学校官方内容：未经证实。人工通过后仍以当前业务条件决定是否公开。
+        本版本命中涉校审核规则。<span v-if="!detail.wordlist_evidence"
+          >此案件未提供词库命中明细。</span
+        >
       </p>
       <p v-if="detail.privacy_recheck" class="banner">
         本案件需要隐私复核，内容通过不能替代隐私屏障检查。

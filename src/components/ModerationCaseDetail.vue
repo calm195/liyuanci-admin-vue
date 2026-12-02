@@ -23,7 +23,9 @@ defineEmits<{ retry: [] }>()
         {{ detail.content_version }}
       </p>
       <p v-if="detail.school_related === true" class="banner">
-        本正文版本涉及学校官方内容：未经证实；仅同版本人工通过后才可按业务条件公开并保留提示。
+        本版本命中涉校审核规则。<span v-if="!detail.wordlist_evidence"
+          >此案件未提供词库命中明细。</span
+        >
       </p>
       <p v-else-if="detail.school_related === undefined">
         此响应未提供涉校标记，不据此判断是否涉校。

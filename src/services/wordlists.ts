@@ -129,11 +129,14 @@ export function parseMatches(value: unknown): WordlistMatch[] {
       field !== 'body' &&
       field !== 'title' &&
       field !== 'reward_text' &&
-      field !== 'nickname'
+      field !== 'nickname' &&
+      field !== 'topic'
     )
       throw new Error('命中字段格式异常')
     const start = count(data['start'])
     const end = count(data['end'])
+    const number = data['topic_number'] === undefined ? undefined : count(data['topic_number'])
+    if (field === 'topic' ? !number : number !== undefined) throw new Error('话题命中序号格式异常')
     if (source !== 'builtin' && source !== 'custom') throw new Error('词库来源格式异常')
     if (end <= start || (source === 'builtin') !== (kind === 'builtin'))
       throw new Error('词库命中区间或分类格式异常')
@@ -143,6 +146,7 @@ export function parseMatches(value: unknown): WordlistMatch[] {
       start,
       end,
       ...(field ? { field } : {}),
+      ...(number !== undefined ? { topic_number: number } : {}),
       word: reviewText(data['word']),
       disposition: parseDisposition(data['disposition']),
       ...(data['label'] ? { label: reviewText(data['label']) } : {}),
@@ -152,14 +156,32 @@ export function parseMatches(value: unknown): WordlistMatch[] {
 export function parseWordlistEvidence(value: unknown): WordlistEvidence {
   const data = reviewRecord(value)
   const truncated = data['truncated']
+  const manual = data['wechat_manual_review']
   if (truncated !== undefined && typeof truncated !== 'boolean')
     throw new Error('命中详情完整性格式异常')
+  if (manual !== undefined && typeof manual !== 'boolean') throw new Error('微信复核标记格式异常')
+  const matches = parseMatches(data['matches'])
+  let topicVersion: WordlistEvidence['topic_version']
+  if (data['topic_version'] !== undefined) {
+    const snapshot = reviewRecord(data['topic_version'])
+    const topics: unknown = snapshot['topics']
+    const titles: unknown = snapshot['title_topics'] ?? []
+    if (!Array.isArray(topics) || !Array.isArray(titles)) throw new Error('审核话题格式异常')
+    topicVersion = { topics: topics.map(reviewText), title_topics: titles.map(reviewText) }
+  }
+  for (const match of matches) {
+    if (match.field !== 'topic') continue
+    const topic = topicVersion?.topics[(match.topic_number ?? 0) - 1]
+    if (topic === undefined || match.end > topic.length) throw new Error('话题命中位置超出原文')
+  }
   return {
     engine_version: reviewText(data['engine_version']),
     crisis_version: reviewText(data['crisis_version']),
     school_version: reviewText(data['school_version']),
     ordinary_version: reviewText(data['ordinary_version']),
-    matches: parseMatches(data['matches']),
+    matches,
+    ...(topicVersion ? { topic_version: topicVersion } : {}),
+    ...(manual !== undefined ? { wechat_manual_review: manual } : {}),
     ...(data['builtin_version'] ? { builtin_version: reviewText(data['builtin_version']) } : {}),
     ...(truncated !== undefined ? { truncated } : {}),
   }

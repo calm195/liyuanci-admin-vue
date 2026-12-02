@@ -40,6 +40,45 @@ function render(detail: ContentDetail, wishes: boolean) {
   })
 }
 describe('公开详情统计与匿名上下文', () => {
+  it('分别在原帖与还愿正文下方展示该版本的公开话题', () => {
+    const original = { author: '甲', body: '原帖正文', notice: '', topics: ['＃校园'] }
+    const story = { author: '乙', body: '故事正文', notice: '', topics: ['＃校园', '#周末'] }
+    const view = render(sample({ original, story }), true)
+    expect(view.get('[aria-label="原帖话题"]').text()).toBe('＃校园')
+    expect(
+      view
+        .get('[aria-label="还愿话题"]')
+        .findAll('li')
+        .map((item) => item.text()),
+    ).toEqual(story.topics)
+    expect(view.findAll('.publication-body').map((item) => item.text())).toContain(original.body)
+    view.unmount()
+  })
+  it('公开预览刷新后按原文、还愿、评论各自版本显示服务端提示', async () => {
+    const original = { author: '甲', body: '原帖中的“未经证实”是作者原文', notice: '未经证实' }
+    const story = { author: '乙', body: '还愿原文', notice: '未经证实' }
+    const comment = { author: '丙', body: '回复原文', notice: '未经证实' }
+    const view = render(sample({ original, story, comments: [comment] }), true)
+    expect(view.findAll('.banner').map((item) => item.text())).toEqual([
+      '未经证实',
+      '未经证实',
+      '未经证实',
+    ])
+    await view.setProps({
+      detail: sample({
+        original: { ...original, notice: '' },
+        story: { ...story, notice: '' },
+        comments: [
+          { ...comment, notice: '' },
+          { ...comment, body: '另一版本的回复' },
+        ],
+      }),
+    })
+    expect(view.findAll('.banner').map((item) => item.text())).toEqual(['未经证实'])
+    expect(view.get('.publication-comments li:last-child .banner').text()).toBe('未经证实')
+    expect(view.get('.publication-body').text()).toBe(original.body)
+    view.unmount()
+  })
   it('悄悄话仅显示抱抱、评论和浏览，即使旧解析值含应愿零也不渲染', () => {
     const view = render(
       sample({ hugCount: 1, applicationCount: 0, supportCount: 0, commentCount: 0, viewCount: 0 }),
