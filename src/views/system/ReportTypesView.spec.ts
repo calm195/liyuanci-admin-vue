@@ -11,7 +11,11 @@ vi.mock('@/services/report-types', async (original) => ({
   readReportTypes: vi.fn(),
   saveReportType: vi.fn(),
 }))
-const snapshot = { version: 3, items: [{ code: 'spam', label: '广告', published: true }] }
+const general = { scope: 'general', sort_order: 0 } as const
+const snapshot = {
+  version: 3,
+  items: [{ code: 'spam', label: '广告', published: true, ...general }],
+}
 let wrapper: VueWrapper
 beforeEach(() => {
   vi.resetAllMocks()
@@ -42,6 +46,34 @@ function button(text: string) {
   return value
 }
 describe('举报类型运营', () => {
+  it('课程专用原因显示后端提供的适用范围、显示顺序及发布状态', async () => {
+    await flushPromises()
+    vi.mocked(readReportTypes).mockResolvedValue({
+      version: 4,
+      items: [
+        ...snapshot.items,
+        {
+          code: 'course_inaccurate',
+          label: '内容不实',
+          scope: 'learning_offering_comment',
+          sort_order: 3,
+          published: false,
+        },
+      ],
+    })
+    await button('刷新类型').trigger('click')
+    await flushPromises()
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows[0]?.text()).toContain('通用举报')
+    expect(
+      rows[1]
+        ?.findAll('td')
+        .slice(1, 5)
+        .map((cell) => cell.text()),
+    ).toEqual(['内容不实', '课程评论专用', '3', '未发布'])
+    await rows[1]?.findAll('button').at(-1)?.trigger('click')
+    expect(wrapper.get('form').text()).toContain('适用范围：课程评论专用 · 显示顺序：3')
+  })
   it('新增默认不发布，不允许使用已有代码覆盖原类型', async () => {
     await flushPromises()
     await button('新增类型').trigger('click')
@@ -68,7 +100,7 @@ describe('举报类型运营', () => {
     await inputs[0]?.setValue(code)
     vi.mocked(saveReportType).mockResolvedValue({
       version: 4,
-      items: [{ code, label: '合成举报类型', published: false }],
+      items: [{ code, label: '合成举报类型', published: false, ...general }],
     })
     await wrapper.get('form').trigger('submit')
     await flushPromises()
@@ -100,7 +132,10 @@ describe('举报类型运营', () => {
     await inputs[1]?.setValue('不当内容')
     const updated = {
       version: 4,
-      items: [...snapshot.items, { code: 'abuse', label: '不当内容', published: false }],
+      items: [
+        ...snapshot.items,
+        { code: 'abuse', label: '不当内容', published: false, ...general },
+      ],
     }
     vi.mocked(saveReportType)
       .mockRejectedValueOnce(new Error('断网'))

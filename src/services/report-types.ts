@@ -3,6 +3,8 @@ export interface ReportTypeItem {
   code: string
   label: string
   published: boolean
+  scope: 'general' | 'learning_offering_comment'
+  sort_order: number
 }
 export interface ReportTypesSnapshot {
   version: number
@@ -35,8 +37,22 @@ export function parseReportTypes(value: unknown): ReportTypesSnapshot {
       codes.has(item['code'])
     )
       throw new Error('举报类型项目不符合约定')
+    const scope = item['scope'] === undefined ? 'general' : item['scope']
+    const order = item['sort_order'] === undefined ? 0 : item['sort_order']
+    if (
+      (scope !== 'general' && scope !== 'learning_offering_comment') ||
+      typeof order !== 'number' ||
+      !Number.isSafeInteger(order)
+    )
+      throw new Error('举报类型的适用范围或排序不符合约定')
     codes.add(item['code'])
-    items.push({ code: item['code'], label: item['label'], published: item['published'] })
+    items.push({
+      code: item['code'],
+      label: item['label'],
+      published: item['published'],
+      scope,
+      sort_order: order,
+    })
   }
   return { version: data['version'], items }
 }

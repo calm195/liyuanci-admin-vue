@@ -102,8 +102,8 @@ describe('授课体验评论治理', () => {
       version: 2,
       status: 'open',
       created_at: at,
-      type_code: 'abuse',
-      type_label: '人身攻击',
+      type_code: 'course_inaccurate',
+      type_label: '内容不实',
       description: '请核实',
       decision: '',
       reason: '',
@@ -141,8 +141,11 @@ describe('授课体验评论治理', () => {
           : reply(report)
       }),
     )
-    await open('comment-reports')
-    expect(wrapper?.text()).toContain('人身攻击')
+    const opened = await open('comment-reports')
+    const detail = opened.get('[aria-label="授课体验案件详情"]')
+    for (const text of ['内容不实', comment.course_name, comment.teacher_name, comment.body]) {
+      expect(detail.text()).toContain(text)
+    }
     await button('下架并结案').trigger('click')
     await flushPromises()
     expect(writes).toHaveLength(0)

@@ -13,6 +13,7 @@ import { useAdminWorkspace, reviewErrorMessage } from '@/composables/useAdminWor
 import FloatingNotice from '@/components/FloatingNotice.vue'
 const admin = useAdminStore()
 const snapshot = ref<ReportTypesSnapshot>({ version: 0, items: [] })
+const scopeLabels = { general: '通用举报', learning_offering_comment: '课程评论专用' }
 const draft = ref<ReportTypeItem | null>(null)
 const creating = ref(false)
 const busy = ref(false)
@@ -65,7 +66,9 @@ async function load(manual = false) {
 function edit(item?: ReportTypeItem) {
   if (busy.value || uncertain.value || snapshot.value.version < 1) return
   creating.value = !item
-  draft.value = item ? { ...item } : { code: '', label: '', published: false }
+  draft.value = item
+    ? { ...item }
+    : { code: '', label: '', published: false, scope: 'general', sort_order: 0 }
   originalDraft = JSON.stringify(draft.value)
   inlineAction.value = false
   attempt = null
@@ -182,6 +185,8 @@ onMounted(() => {
             <tr>
               <th>代码</th>
               <th>名称</th>
+              <th>适用范围</th>
+              <th>显示顺序</th>
               <th>发布状态</th>
               <th>操作</th>
             </tr>
@@ -190,6 +195,8 @@ onMounted(() => {
             <tr v-for="item in snapshot.items" :key="item.code">
               <td>{{ item.code }}</td>
               <td>{{ item.label }}</td>
+              <td>{{ scopeLabels[item.scope] }}</td>
+              <td>{{ item.sort_order }}</td>
               <td>
                 <button
                   class="inline-switch"
@@ -239,6 +246,7 @@ onMounted(() => {
         <label
           >名称<input v-model="draft.label" required maxlength="80" :disabled="busy || uncertain"
         /></label>
+        <p>适用范围：{{ scopeLabels[draft.scope] }} · 显示顺序：{{ draft.sort_order }}</p>
         <label class="dictionary-toggle"
           ><input
             v-model="draft.published"
