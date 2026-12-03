@@ -7,6 +7,7 @@ import { ElConfigProvider } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { useAdminStore } from '@/stores/admin'
 import AdminLayout from '@/components/AdminLayout.vue'
+import SiteFooter from '@/components/SiteFooter.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import './assets/styles/layout.css'
 import './assets/styles/experience.css'
@@ -80,31 +81,14 @@ watch(
       <button :disabled="admin.restoring" @click="retryRestore">重试恢复登录</button>
     </main>
     <p v-else-if="admin.restoring" role="status">正在恢复登录…</p>
-    <AdminLayout v-else-if="admin.authenticated"><RouterView /></AdminLayout>
+    <AdminLayout v-else-if="admin.authenticated">
+      <RouterView />
+      <template #footer><SiteFooter /></template>
+    </AdminLayout>
     <div v-else class="public-shell">
       <div class="public-tools"><ThemeSwitcher /></div>
       <RouterView />
     </div>
-    <footer class="site-footer">
-      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
-        粤ICP备2025460136号-1
-      </a>
-    </footer>
+    <SiteFooter v-if="!admin.authenticated || admin.restoring || admin.restoreError" />
   </ElConfigProvider>
 </template>
-
-<style scoped>
-.site-footer {
-  padding: 16px 24px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.site-footer a {
-  color: inherit;
-  text-decoration: none;
-}
-.site-footer a:hover {
-  text-decoration: underline;
-}
-</style>

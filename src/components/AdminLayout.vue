@@ -13,6 +13,25 @@ import ThemeSwitcher from './ThemeSwitcher.vue'
 const admin = useAdminStore()
 const notices = useNoticesStore()
 const noticeRegion = useTemplateRef<HTMLDivElement>('noticeRegion')
+const header = useTemplateRef<HTMLElement>('header')
+const content = useTemplateRef<HTMLElement>('content')
+const headerHeight = ref(76)
+watch(
+  header,
+  (element, _, cleanup) => {
+    if (!element) return
+    const measure = () => {
+      if (element.offsetHeight > 0) headerHeight.value = element.offsetHeight
+    }
+    measure()
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(measure)
+      observer.observe(element)
+      cleanup(() => observer.disconnect())
+    }
+  },
+  { flush: 'post' },
+)
 watch(
   noticeRegion,
   (region) => {
@@ -22,9 +41,6 @@ watch(
 )
 const route = useRoute()
 const router = useRouter()
-const learningLayout = computed(
-  () => route.meta['group'] === '学习平台' || route.meta['group'] === '资料管理',
-)
 const menuOpen = ref(false)
 const sidebar = useTemplateRef<HTMLElement>('sidebar')
 let menuTrigger: HTMLElement | null = null
@@ -86,7 +102,6 @@ const wordlistChildren = [
 watch(
   () => route.path,
   (path) => {
-    menuOpen.value = false
     const active = visibleGroups.value.find((group) =>
       group.items.some((item) => item.path === path || path.startsWith(item.path + '/')),
     )
@@ -94,6 +109,15 @@ watch(
     if (path.startsWith('/wordlists/')) expandedLeaves.value.add('/wordlists')
   },
   { immediate: true },
+)
+watch(
+  () => route.fullPath,
+  async () => {
+    if (!menuOpen.value) return
+    menuOpen.value = false
+    await nextTick()
+    content.value?.focus({ preventScroll: true })
+  },
 )
 async function logout() {
   try {
@@ -106,7 +130,7 @@ async function logout() {
 </script>
 
 <template>
-  <div class="admin-shell" :class="{ 'learning-admin-shell': learningLayout }">
+  <div class="admin-shell" :style="{ '--workspace-header-height': `${headerHeight}px` }">
     <a class="skip-link" href="#workspace-content">跳到页面内容</a>
     <aside
       id="workspace-sidebar"
@@ -170,7 +194,7 @@ async function logout() {
       </nav>
     </aside>
     <div class="workspace-body">
-      <header class="workspace-header">
+      <header ref="header" class="workspace-header">
         <ElButton
           class="mobile-menu-toggle"
           aria-controls="workspace-sidebar"
@@ -182,15 +206,20 @@ async function logout() {
         <AppBreadcrumb />
         <div class="workspace-tools">
           <ThemeSwitcher />
-          <span class="account-name">{{ admin.session?.account.login_name }}</span>
+          <span class="account-name" :title="admin.session?.account.login_name">{{
+            admin.session?.account.login_name
+          }}</span>
           <ElButton @click="logout">退出登录</ElButton>
         </div>
       </header>
       <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
       <div class="workspace-main-pane">
         <div ref="noticeRegion" class="workspace-notice-region"></div>
-        <div id="workspace-content" class="workspace-content" tabindex="-1"><slot /></div>
+        <div id="workspace-content" ref="content" class="workspace-content" tabindex="-1">
+          <slot />
+        </div>
       </div>
+      <slot name="footer" />
     </div>
   </div>
 </template>

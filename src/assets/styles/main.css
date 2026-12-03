@@ -367,14 +367,22 @@ fieldset {
 .business-dialog {
   --el-dialog-padding-primary: 20px;
   --el-dialog-border-radius: 8px;
+  display: flex;
+  flex-direction: column;
   max-height: calc(100dvh - 4rem);
-  overflow: auto;
+}
+.business-dialog :is(.el-dialog__header, .el-dialog__footer) {
+  flex-shrink: 0;
 }
 .business-dialog .el-dialog__header {
   border-bottom: 1px solid var(--border-color);
 }
 .business-dialog .el-dialog__body {
   padding-top: 14px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
 }
 .business-dialog-actions {
   justify-content: flex-end;

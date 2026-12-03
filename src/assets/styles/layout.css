@@ -1,12 +1,17 @@
 .admin-shell {
-  height: 100dvh;
+  min-height: 100dvh;
   display: flex;
-  overflow: hidden;
+}
+html:has(.admin-shell) {
+  scrollbar-gutter: stable;
 }
 .workspace-sidebar {
+  position: sticky;
+  inset-block-start: 0;
+  align-self: flex-start;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  height: 100dvh;
   width: 216px;
   flex: 0 0 216px;
   background: var(--surface);
@@ -102,41 +107,51 @@
   display: contents;
 }
 .workspace-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 8;
   flex-shrink: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
   align-items: center;
   gap: 16px;
   min-height: 76px;
   padding: 8px 32px;
   background: var(--surface);
   border-bottom: 1px solid var(--border-color);
-  flex-wrap: wrap;
 }
 .workspace-header .el-breadcrumb {
   line-height: 1.8;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .workspace-tools {
-  margin-left: auto;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 16px;
   flex-wrap: wrap;
 }
 .account-name {
-  max-width: 160px;
-  overflow-wrap: anywhere;
+  max-width: clamp(48px, 10vw, 160px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-secondary);
   font-size: 13px;
 }
 .workspace-content {
   flex: 1;
   width: 100%;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  min-width: 0;
   padding: 32px;
   max-width: 1440px;
   margin-inline: auto;
+  scroll-margin-block-start: var(--workspace-header-height);
+}
+.workspace-content :is(a, button, input, select, textarea, summary, [tabindex]) {
+  scroll-margin-block-start: calc(var(--workspace-header-height) + 12px);
+  scroll-margin-block-end: 12px;
 }
 .workspace-content > .panel {
   width: 100%;
@@ -149,10 +164,6 @@
   padding: 0;
   background: transparent;
   border: 0;
-}
-.workspace-content h1 {
-  margin: 0 0 10px;
-  font-size: 23px;
 }
 .workspace-header .mobile-menu-toggle {
   display: none;
@@ -197,10 +208,6 @@
   width: 100%;
 }
 @media (max-width: 1000px) {
-  .workspace-sidebar {
-    width: 216px;
-    flex-basis: 216px;
-  }
   .workspace-content {
     padding: 20px;
   }
@@ -209,13 +216,10 @@
   }
 }
 @media (max-width: 760px) {
-  .workspace-main-pane {
-    position: relative;
-  }
-  /* 提示始终在顶栏下方随内容区缩放，长消息可在此区域滚动。 */
+  /* 提示跟随视口并留出实际顶栏高度，正文滚动时仍可见。 */
   .workspace-notice-region {
-    position: absolute;
-    inset: 0;
+    position: fixed;
+    inset: var(--workspace-header-height) 0 0;
     z-index: 2147483000;
     display: flex;
     flex-direction: column;
@@ -224,6 +228,9 @@
     padding: 12px 16px;
     overflow-y: auto;
     pointer-events: none;
+  }
+  .admin-shell:has(.workspace-sidebar.is-open) .workspace-notice-region {
+    z-index: 6;
   }
   .workspace-notice-region > .floating-notice {
     position: static;
@@ -235,22 +242,29 @@
     flex-direction: column;
   }
   .workspace-sidebar {
-    width: 100%;
+    position: fixed;
+    inset: var(--workspace-header-height) 0 auto;
+    z-index: 7;
+    width: auto;
+    height: auto;
     display: none;
     border-right: 0;
     border-bottom: 1px solid var(--border-color);
   }
   .workspace-sidebar.is-open {
     display: flex;
-    max-height: 55dvh;
-    flex-basis: auto;
+    max-height: min(55dvh, calc(100dvh - var(--workspace-header-height)));
   }
   .workspace-header .mobile-menu-toggle {
     display: inline-flex;
   }
+  .workspace-header {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 8px;
+  }
   .workspace-tools {
-    margin-left: 0;
-    width: 100%;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
     gap: 12px;
   }
   .workspace-content {
@@ -258,6 +272,17 @@
   }
   .public-shell {
     padding: 16px;
+  }
+}
+@media (max-width: 360px) {
+  .workspace-header {
+    column-gap: 8px;
+  }
+  .workspace-header .el-breadcrumb__item:not(:first-child, :last-child) {
+    display: none;
+  }
+  .workspace-tools {
+    gap: 6px;
   }
 }
 

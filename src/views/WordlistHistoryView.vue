@@ -47,7 +47,13 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
         </button>
       </div>
       <p v-if="!busy && !rows.length">暂无版本记录</p>
-      <div v-else-if="rows.length" class="business-table">
+      <div
+        v-else-if="rows.length"
+        class="business-table"
+        role="region"
+        aria-label="词库发布记录"
+        tabindex="0"
+      >
         <table>
           <thead>
             <tr>

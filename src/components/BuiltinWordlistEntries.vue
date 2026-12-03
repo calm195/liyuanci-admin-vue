@@ -264,7 +264,7 @@ const automaticSearch = useAutoSearch(
         <button type="button" :disabled="!canEdit" @click="discardChanges">清除未保存调整</button>
       </p>
       <p v-if="!page.items.length">暂无匹配词条</p>
-      <div v-else class="business-table">
+      <div v-else class="business-table" role="region" aria-label="内置词条明细" tabindex="0">
         <table>
           <thead>
             <tr>

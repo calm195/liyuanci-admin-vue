@@ -72,6 +72,10 @@ export const menu: MenuItem[] = [
 ]
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, from, savedPosition) {
+    if (!document.scrollingElement) return false
+    return savedPosition ?? (to.path === from.path ? false : { top: 0 })
+  },
   routes: [
     ...learningPages.map((page) => ({
       path: page.path,

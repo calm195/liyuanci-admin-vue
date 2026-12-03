@@ -492,7 +492,7 @@ onMounted(() => {
             :key="detail.id"
             :locked="locked"
           />
-          <div v-else class="business-table">
+          <div v-else class="business-table" role="region" aria-label="词条明细" tabindex="0">
             <table>
               <caption>
                 词条明细
@@ -678,7 +678,7 @@ onMounted(() => {
             查看当前生效版
           </button>
           <p v-if="!history.length">暂无历史版本</p>
-          <div v-else class="business-table">
+          <div v-else class="business-table" role="region" aria-label="词库版本记录" tabindex="0">
             <table>
               <thead>
                 <tr>

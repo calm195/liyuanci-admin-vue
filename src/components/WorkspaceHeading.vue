@@ -50,6 +50,14 @@ defineProps<{ title: string; description?: string }>()
   align-items: center;
   gap: 12px;
 }
+.workspace-page-actions:empty {
+  display: none;
+}
+@media (max-width: 760px) {
+  .workspace-page-title h1 {
+    font-size: 24px;
+  }
+}
 @media (max-width: 600px) {
   .workspace-page-heading {
     flex-direction: column;

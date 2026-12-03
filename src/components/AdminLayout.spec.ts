@@ -36,8 +36,11 @@ function login() {
     },
   }
 }
-function render() {
-  wrapper = mount(App, { global: { plugins: [pinia, router], stubs: { RouterView: true } } })
+function render(attachTo?: HTMLElement) {
+  wrapper = mount(App, {
+    ...(attachTo ? { attachTo } : {}),
+    global: { plugins: [pinia, router], stubs: { RouterView: true } },
+  })
   return wrapper
 }
 it('REQ-019 登录页提供主题切换，不显示受保护的导航', async () => {
@@ -115,6 +118,26 @@ it('REQ-019 移动端菜单切换，页面变化后收起，拒绝页也有明�
   await router.push('/unknown-page')
   await flushPromises()
   expect(document.title).toBe('页面不存在 · 鲤源池')
+})
+it('词库与学习、资料共用同一工作台和页脚，手机切页后焦点进入正文', async () => {
+  login()
+  await router.push('/wordlists')
+  const view = render(document.body)
+  const shell = view.get('.admin-shell').element
+  const content = view.get('#workspace-content')
+  const footer = view.get('.workspace-body > footer.site-footer').element
+  const toggle = view.get('button[aria-controls="workspace-sidebar"]')
+  for (const path of ['/learning/courses', '/resources', '/users', '/wordlists/builtin']) {
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    await router.push(path)
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(content.element)
+    expect(view.get('.admin-shell').element).toBe(shell)
+    expect(view.get('.workspace-body > footer.site-footer').element).toBe(footer)
+    expect(view.findAll('footer.site-footer')).toHaveLength(1)
+  }
 })
 it('REQ-019 会话失效时移除工作区及菜单，返回登录', async () => {
   login()
