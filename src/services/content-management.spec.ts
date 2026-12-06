@@ -27,6 +27,22 @@ function response(data: unknown) {
 }
 
 describe('内容管理传输', () => {
+  it('旧素材没有公开署名时使用匿名显示名，后台筛选昵称不会进入素材', async () => {
+    const transport = vi.fn<typeof fetch>().mockResolvedValue(
+      response({
+        ...summary,
+        original: { body: '公开正文', notice: '' },
+        story: null,
+        comments: [],
+        comments_more: false,
+        exportable: false,
+      }),
+    )
+    const client = createContentManagementClient('session-token', () => true, transport)
+    const detail = await client.detail('wishes', id, 0, signal)
+    expect(detail.original?.author).toBe('匿名内容')
+    expect(detail.requester).toBe(summary.requester)
+  })
   it('只消费请求的统计投影，缺失统计不以旧字段补值并拒绝非法计数', async () => {
     const base = {
       ...summary,

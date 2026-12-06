@@ -79,6 +79,14 @@ export function useModerationReview() {
     ready: '待后续发布',
     expired: '已过期',
     active: '业务已生效',
+    accepted: '已选定应愿人',
+    matching: '应愿中',
+    realized: '已实现',
+    fulfilled: '已还愿',
+    withdrawn: '已撤回',
+    draft: '草稿',
+    rejected: '已驳回',
+    pending_scan: '待检测',
   }
   function stateLabel(value: string) {
     const labels: Record<string, string> = {

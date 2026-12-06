@@ -40,6 +40,20 @@ function render(detail: ContentDetail, wishes: boolean) {
   })
 }
 describe('公开详情统计与匿名上下文', () => {
+  it('原帖只使用公开署名，缺少公开署名时保持匿名', async () => {
+    const requester = '运营筛选用昵称'
+    const original = { author: '', body: '公开正文', notice: '' }
+    const view = render(sample({ requester, original }), true)
+    expect(view.get('.publication-overview').text()).toContain('匿名内容')
+    expect(view.text()).not.toContain(requester)
+    await view.setProps({
+      detail: sample({ requester, original: { ...original, author: '公开署名' } }),
+    })
+    expect(view.get('.publication-overview').text()).toContain('公开署名')
+    await view.setProps({ detail: sample({ requester, original: null }) })
+    expect(view.text()).not.toContain(requester)
+    view.unmount()
+  })
   it('分别在原帖与还愿正文下方展示该版本的公开话题', () => {
     const original = { author: '甲', body: '原帖正文', notice: '', topics: ['＃校园'] }
     const story = { author: '乙', body: '故事正文', notice: '', topics: ['＃校园', '#周末'] }

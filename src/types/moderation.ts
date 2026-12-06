@@ -39,6 +39,14 @@ export const businessOutcomes = [
   'ready',
   'expired',
   'active',
+  'accepted',
+  'matching',
+  'realized',
+  'fulfilled',
+  'withdrawn',
+  'draft',
+  'rejected',
+  'pending_scan',
 ] as const
 export type BusinessOutcome = (typeof businessOutcomes)[number]
 export interface ModerationOutcome {

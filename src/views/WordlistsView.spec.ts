@@ -12,6 +12,7 @@ import { router as applicationRouter } from '@/router'
 import AppBreadcrumb from '@/components/AppBreadcrumb.vue'
 import { useAdminStore } from '@/stores/admin'
 import { ApiError } from '@/services/admin'
+import type * as ContentServices from '@/services/content-transport'
 import type { Wordlist, WordlistHead, WordlistPage, WordlistDetail } from '@/types/wordlists'
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
@@ -132,6 +133,44 @@ afterEach(() => {
   wrapper = undefined
 })
 describe('T017 REQ-015/018/019 词库页面', () => {
+  it.each(['超长词条', '缺失规则词条'])(
+    '本地校验拒绝%s后保持可编辑，修正后能保存',
+    async (scenario) => {
+      const { createWordlistTransport } = await vi.importActual<typeof ContentServices>(
+        '@/services/content-transport',
+      )
+      const transport = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify({ code: 0, message: '成功', request_id: 'test', data: draft }),
+            { status: 201 },
+          ),
+        )
+      const client = createWordlistTransport('synthetic', () => true, transport)
+      mocks.create.mockImplementation((...args: Parameters<typeof client.create>) =>
+        client.create(...args),
+      )
+      await button('编辑词单').trigger('click')
+      const entries = wrapper!.get('#wordlist-entries')
+      await entries.setValue(scenario === '超长词条' ? '文'.repeat(1001) : '可用词')
+      if (scenario === '缺失规则词条') {
+        await button('添加词条规则').trigger('click')
+        await wrapper!.get('.wordlist-rules input[maxlength]').setValue('不存在的词')
+      }
+      await wrapper!.get('#wordlist-workspace-editor').trigger('submit')
+      await submit()
+      expect(transport).not.toHaveBeenCalled()
+      expect(wrapper!.text()).toContain(scenario === '超长词条' ? '1000' : '规则词条缺失或重复')
+      expect(button('关闭').element).toHaveProperty('disabled', false)
+      await button('关闭').trigger('click')
+      if (scenario === '超长词条') await entries.setValue('可用词')
+      else await wrapper!.get('.wordlist-rules input[maxlength]').setValue('可用词')
+      await wrapper!.get('#wordlist-workspace-editor').trigger('submit')
+      await submit()
+      expect(transport).toHaveBeenCalledTimes(1)
+    },
+  )
   it('旧草稿与详情链接进入同一工作区，选库后显式编辑并可取消', async () => {
     expect(wrapper?.find('#wordlist-entries').exists()).toBe(false)
     await go('/wordlists/drafts/new')

@@ -44,9 +44,7 @@ function replyAuthor(id: string) {
       <h3 class="publication-title">{{ detail.title || '暂无公开标题' }}</h3>
       <div class="publication-overview">
         <span class="experience-badge" :data-status="detail.state">{{ stateLabel }}</span
-        ><span class="experience-muted">{{
-          detail.original?.author || detail.requester || '匿名内容'
-        }}</span>
+        ><span class="experience-muted">{{ detail.original?.author?.trim() || '匿名内容' }}</span>
       </div>
       <dl class="publication-dates">
         <template v-if="detail.publishedAt"

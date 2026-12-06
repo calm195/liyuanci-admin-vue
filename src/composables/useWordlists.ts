@@ -1,6 +1,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ApiError } from '@/services/admin'
+import { WordlistDraftInputError } from '@/services/wordlists'
 import { createWordlistTransport } from '@/services/content-transport'
 import { useAdminStore } from '@/stores/admin'
 import { reviewErrorMessage, useAdminWorkspace } from '@/composables/useAdminWorkspace'
@@ -182,6 +183,10 @@ export function useWordlists(detailId?: string, autoLoad = true) {
         }
       },
       async (cause) => {
+        if (cause instanceof WordlistDraftInputError) {
+          error.value = cause.message
+          return
+        }
         uncertain.value = !(
           cause instanceof ApiError && [400, 401, 403, 404, 409, 422].includes(cause.status)
         )

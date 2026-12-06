@@ -31,7 +31,8 @@ watch(() => route.path, refreshDictionaries)
 const navigationError = ref('')
 async function retryRestore() {
   await admin.restore()
-  if (!admin.restoreError) await router.replace({ path: route.fullPath, force: true })
+  if (!admin.restoreError)
+    await router.replace({ path: route.path, query: route.query, hash: route.hash, force: true })
 }
 function navigate(path: string) {
   void router.replace(path).catch(() => {

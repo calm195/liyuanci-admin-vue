@@ -76,7 +76,7 @@ function publication(value: unknown) {
   const row = object(value)
   return {
     body: text(row['body']),
-    author: text(row['author']),
+    author: text(row['author'] ?? '').trim() || '匿名内容',
     notice: text(row['notice']),
     ...(row['topics'] === undefined ? {} : { topics: array(row['topics']).map(text) }),
     ...(row['images'] === undefined ? {} : { images: parseContentImages(row['images']) }),

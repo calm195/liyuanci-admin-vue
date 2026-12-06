@@ -10,6 +10,7 @@ import type {
   Wordlist,
   WordlistDetail,
   WordlistHead,
+  WordlistInput,
   WordlistPage,
 } from '@/types/wordlists'
 
@@ -76,6 +77,32 @@ export function parseWordlistRules(value: unknown, entries: readonly string[]): 
       action,
     }
   })
+}
+export class WordlistDraftInputError extends Error {}
+
+/** 发送前校验草稿，保留输入错误与提交后响应异常的区别。 */
+export function wordlistDraftPayload(input: WordlistInput): WordlistInput {
+  try {
+    const version = reviewVersion(input.expected_version)
+    if (!wordlistKinds.includes(input.kind) || !Array.isArray(input.entries))
+      throw new Error('词库分类或完整快照格式异常')
+    const entries = input.entries.map(reviewText)
+    const disabled = parseDisabledEntries(input.disabled_entries, entries)
+    if (
+      new Set(entries).size !== entries.length ||
+      entries.some((entry) => [...entry].length > 1000)
+    )
+      throw new Error('词条不能重复，且每条不得超过 1000 个字符')
+    return {
+      kind: input.kind,
+      entries,
+      ...(input.rules === undefined ? {} : { rules: parseWordlistRules(input.rules, entries) }),
+      ...(disabled.length ? { disabled_entries: disabled } : {}),
+      expected_version: version,
+    }
+  } catch (cause) {
+    throw new WordlistDraftInputError(cause instanceof Error ? cause.message : '词库草稿格式异常')
+  }
 }
 export function parseWordlistDetail(value: unknown): WordlistDetail {
   const data = reviewRecord(value)

@@ -2,15 +2,13 @@ import { createContentRequest } from './content-request'
 import { parseModerationCase, parseModerationOutcome, parseModerationPage } from './moderation'
 import {
   parseBuiltinEntries,
-  parseWordlistRules,
-  parseDisabledEntries,
+  wordlistDraftPayload,
   parseWordlist,
   parseWordlistDetail,
   parseWordlistPage,
   parseWordlistPreview,
 } from './wordlists'
-import { reviewText, reviewVersion } from './review-boundary'
-import { wordlistKinds } from '@/types/wordlists'
+import { reviewVersion } from './review-boundary'
 import type { ModerationClient, ModerationFilters } from '@/types/moderation'
 import type { WordlistClient } from '@/types/wordlists'
 
@@ -147,34 +145,9 @@ export function createWordlistTransport(
       )
     },
     async create(input, key, signal) {
-      reviewVersion(input.expected_version)
-      if (!wordlistKinds.includes(input.kind) || !Array.isArray(input.entries))
-        throw new Error('词库分类或完整快照格式异常')
-      const entries = input.entries.map(reviewText)
-      const disabled = parseDisabledEntries(input.disabled_entries, entries)
-      if (
-        new Set(entries).size !== entries.length ||
-        entries.some((entry) => [...entry].length > 1000)
-      )
-        throw new Error('词条不能重复，且每条不得超过 1000 个字符')
+      const body = wordlistDraftPayload(input)
       const value = parseWordlist(
-        await request(
-          'wordlists/versions',
-          signal,
-          command(
-            {
-              kind: input.kind,
-              entries,
-              ...(input.rules === undefined
-                ? {}
-                : { rules: parseWordlistRules(input.rules, entries) }),
-              ...(disabled.length ? { disabled_entries: disabled } : {}),
-              expected_version: input.expected_version,
-            },
-            key,
-          ),
-          201,
-        ),
+        await request('wordlists/versions', signal, command(body, key), 201),
       )
       if (value.kind !== input.kind) throw new Error('词库创建响应分类不匹配')
       return value

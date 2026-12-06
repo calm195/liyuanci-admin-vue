@@ -182,6 +182,67 @@ describe('T017 真实内容审核页面交互', () => {
     expect(detail.get('details').text()).toContain('正文 2–4')
     expect(detail.get('mark').text()).toBe('校园')
   })
+  it.each([
+    ['accepted', '已选定应愿人'],
+    ['matching', '应愿中'],
+    ['withdrawn', '已撤回'],
+  ])('首案回执丢失后同键重试取得 %s，下一案件可用新键提交并收到回执', async (state, label) => {
+    const { createModerationTransport } = await vi.importActual<typeof contentService>(
+      '@/services/content-transport',
+    )
+    function receipt(business: string) {
+      return Response.json({
+        code: 0,
+        message: '成功',
+        request_id: 'review',
+        data: { content_decision: 'approved', business_outcome: business, version: 2 },
+      })
+    }
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('首案回执丢失'))
+      .mockResolvedValueOnce(receipt(state))
+      .mockResolvedValueOnce(receipt('published'))
+    const client = createModerationTransport('synthetic', () => true, transport)
+    mocks.decide.mockImplementation((...args: Parameters<typeof client.decide>) =>
+      client.decide(...args),
+    )
+
+    await flushPromises()
+    await open(first.id)
+    await confirm()
+    const pending = useModerationCommands().pending
+    expect(pending?.id).toBe(first.id)
+    expect(pending?.key).toMatch(/\S/u)
+    expect(wrapper?.text()).toContain('审核结果尚未确认')
+
+    await button('原样重试').trigger('click')
+    await flushPromises()
+    expect(wrapper?.get('[aria-label="审核回执"]').text()).toContain('业务结果：' + label)
+    expect(useModerationCommands().pending).toBeNull()
+
+    await open(second.id)
+    await confirm()
+    expect(wrapper?.get('[aria-label="审核回执"]').text()).toContain('业务结果：已公开')
+    expect(useModerationCommands().pending).toBeNull()
+
+    const requests = transport.mock.calls.map(([url, init]) => ({
+      url,
+      key: new Headers(init?.headers).get('Idempotency-Key'),
+      body: init?.body,
+    }))
+    const decision = JSON.stringify({ decision: 'approved', expected_version: 1 })
+    expect(requests.map((request) => request.url)).toEqual([
+      '/api/v1/admin/moderation-tasks/case-a/decision',
+      '/api/v1/admin/moderation-tasks/case-a/decision',
+      '/api/v1/admin/moderation-tasks/case-b/decision',
+    ])
+    expect(requests.map((request) => request.body)).toEqual([decision, decision, decision])
+    expect(requests[0]?.key).toBe(pending?.key)
+    expect(requests[1]?.key).toBe(pending?.key)
+    expect(requests[2]?.key).toMatch(/\S/u)
+    expect(requests[2]?.key).not.toBe(pending?.key)
+  })
   it('内容通过与业务取消分开展示，不能把通过当作公开', async () => {
     await flushPromises()
     await open()

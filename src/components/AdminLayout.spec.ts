@@ -4,6 +4,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import App from '@/App.vue'
 import { router } from '@/router'
 import { useAdminStore } from '@/stores/admin'
+import { restoreAdmin } from '@/services/admin'
 import type * as AdminServices from '@/services/admin'
 vi.mock('@/services/admin', async (original) => {
   const services = await original<typeof AdminServices>()
@@ -43,6 +44,30 @@ function render(attachTo?: HTMLElement) {
   })
   return wrapper
 }
+it('恢复登录重试后保留深链中的案件、内容来源和锚点', async () => {
+  const admin = useAdminStore()
+  admin.initialized = false
+  vi.mocked(restoreAdmin).mockRejectedValueOnce(new Error('临时网络错误'))
+  const target = '/moderation?source=learning-comments&case=case-a#detail'
+  await router.push(target)
+  const view = render()
+  const retry = view.findAll('button').find((button) => button.text() === '重试恢复登录')
+  if (!retry) throw new Error('未显示恢复登录按钮')
+  vi.mocked(restoreAdmin).mockResolvedValueOnce({
+    token: 'synthetic',
+    account: {
+      id: 'a',
+      login_name: '合成运营',
+      version: 1,
+      active: true,
+      roles: ['review_operator'],
+    },
+  })
+  await retry.trigger('click')
+  await flushPromises()
+  expect(view.find('main[aria-label="恢复登录"]').exists()).toBe(false)
+  expect(router.currentRoute.value.fullPath).toBe(target)
+})
 it('REQ-019 登录页提供主题切换，不显示受保护的导航', async () => {
   const view = render()
   expect(view.find('nav[aria-label="管理菜单"]').exists()).toBe(false)
