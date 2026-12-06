@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { shallowRef, watch } from 'vue'
 import { wordlistRuleCategories } from '@/types/wordlists'
 import type { WordlistRule } from '@/types/wordlists'
 const props = defineProps<{ allowHints: boolean }>()
 const rules = defineModel<WordlistRule[]>({ required: true })
+const aliasInput = shallowRef<{ rule: WordlistRule; text: string } | null>(null)
 watch(
   () => props.allowHints,
   (allowed) => {
@@ -23,18 +24,18 @@ function add() {
     },
   ]
 }
-function aliases(index: number, event: Event) {
+function editAliases(rule: WordlistRule, event: Event) {
   if (!(event.target instanceof HTMLInputElement)) return
-  const rule = rules.value[index]
-  if (rule)
-    rule.aliases = [
-      ...new Set(
-        event.target.value
-          .split(/[,，、]/u)
-          .map((value) => value.trim())
-          .filter(Boolean),
-      ),
-    ]
+  const text = event.target.value
+  aliasInput.value = { rule, text }
+  rule.aliases = [
+    ...new Set(
+      text
+        .split(/[,，、]/u)
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ),
+  ]
 }
 </script>
 <template>
@@ -55,8 +56,9 @@ function aliases(index: number, event: Event) {
       >
       <label
         >拼音缩写或变体，逗号分隔<input
-          :value="rule.aliases.join('，')"
-          @input="aliases(index, $event)"
+          :value="aliasInput?.rule === rule ? aliasInput.text : rule.aliases.join('，')"
+          @input="editAliases(rule, $event)"
+          @blur="aliasInput = null"
       /></label>
       <label
         >匹配方式<select v-model="rule.match_mode">

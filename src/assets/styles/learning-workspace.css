@@ -4,6 +4,9 @@
   --study-on-bg: #e1f4ec;
   --study-on-text: #176242;
 }
+.experience-page.study-admin-page {
+  grid-template-columns: minmax(0, 1fr);
+}
 html.dark :is(.study-admin-page, .centered-workspace-dialog) {
   --study-on-bg: #193c31;
   --study-on-text: #abe7c8;

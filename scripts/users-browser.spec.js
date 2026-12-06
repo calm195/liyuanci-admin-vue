@@ -57,6 +57,7 @@ try {
   for (const role of ['super_admin', 'review_operator', 'crisis_operator']) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
     const page = await context.newPage()
+    page.setDefaultTimeout(10000)
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     let fail = false
@@ -215,6 +216,14 @@ try {
       await page.setViewportSize({ width: 1440, height: 1000 })
       await page.getByText(label, { exact: true }).click()
       assert.equal(await page.locator(`input[value="${theme}"]`).isChecked(), true)
+      if (theme === 'dark') {
+        const notice = page.getByRole('status').filter({ hasText: '界面主题已切换' })
+        const [toast, header] = await Promise.all([
+          notice.boundingBox(),
+          page.locator('.workspace-header').boundingBox(),
+        ])
+        assert(toast && header && toast.y >= header.y + header.height, '桌面通知不得覆盖顶栏操作')
+      }
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 1000 })
         await page.screenshot({

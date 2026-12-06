@@ -103,8 +103,33 @@ html:has(.admin-shell) {
   min-height: 0;
   min-width: 0;
 }
+/* 提示跟随视口并留出实际顶栏高度，正文滚动时仍可见。 */
 .workspace-notice-region {
-  display: contents;
+  position: fixed;
+  inset: var(--workspace-header-height) 0 0;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px 16px;
+  overflow-y: auto;
+  pointer-events: none;
+}
+.workspace-notice-region > .floating-notice {
+  position: static;
+  flex: 0 0 auto;
+  max-width: 100%;
+  pointer-events: auto;
+}
+.el-drawer__header:has(> .floating-notice) {
+  flex-wrap: wrap;
+}
+:is(.el-dialog__header, .el-drawer__header) > .floating-notice {
+  position: static;
+  width: 100%;
+  flex-basis: 100%;
+  margin-block-start: 8px;
 }
 .workspace-header {
   position: sticky;
@@ -216,27 +241,8 @@ html:has(.admin-shell) {
   }
 }
 @media (max-width: 760px) {
-  /* 提示跟随视口并留出实际顶栏高度，正文滚动时仍可见。 */
-  .workspace-notice-region {
-    position: fixed;
-    inset: var(--workspace-header-height) 0 0;
-    z-index: 2147483000;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 12px;
-    padding: 12px 16px;
-    overflow-y: auto;
-    pointer-events: none;
-  }
   .admin-shell:has(.workspace-sidebar.is-open) .workspace-notice-region {
     z-index: 6;
-  }
-  .workspace-notice-region > .floating-notice {
-    position: static;
-    flex: 0 0 auto;
-    max-width: 100%;
-    pointer-events: auto;
   }
   .admin-shell {
     flex-direction: column;

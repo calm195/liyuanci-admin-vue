@@ -162,11 +162,15 @@ try {
     await route.fulfill({ json: { code: 0, message: '合成响应', request_id: 'synthetic', data } })
   })
   await page.goto(`${base}/matchmaking`)
-  await page.getByRole('button', { name: /冬日相遇/ }).click()
-  await page.getByRole('button', { name: '报名与配对', exact: true }).click()
+  await page
+    .getByRole('row')
+    .filter({ hasText: activity.title })
+    .getByRole('button', { name: '管理活动', exact: true })
+    .click()
+  await page.getByRole('button', { name: '报名审核', exact: true }).click()
   await page.getByRole('button', { name: '查看与审核', exact: true }).first().click()
   assert.ok((await page.locator('.match-profile').textContent()).includes('个人特质温柔'))
-  await page.getByRole('button', { name: '配对记录', exact: true }).click()
+  await page.getByRole('button', { name: '配对结果', exact: true }).click()
   const launcher = page.getByRole('region', { name: '全员自动分配', exact: true })
   await launcher.getByRole('button', { name: '自动分配', exact: true }).click()
   const panel = page.getByRole('dialog', { name: '全员自动分配', exact: true })
@@ -188,7 +192,7 @@ try {
   assert.ok(
     (await details.locator('.auto-pair').first().textContent()).includes('基础 100 + 标签 20'),
   )
-  await details.getByRole('button', { name: '下一页预览', exact: true }).click()
+  await details.getByRole('button', { name: '下一页', exact: true }).click()
   assert.ok((await details.locator('.auto-pair').first().textContent()).includes('合成参与者41'))
   while (await page.getByRole('button', { name: '关闭提示', exact: true }).count())
     await page.getByRole('button', { name: '关闭提示', exact: true }).first().click()

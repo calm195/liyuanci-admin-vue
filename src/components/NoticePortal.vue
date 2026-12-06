@@ -3,5 +3,5 @@ import { useNoticesStore } from '@/stores/notices'
 const notices = useNoticesStore()
 </script>
 <template>
-  <Teleport :to="notices.workspaceRegion ?? 'body'"><slot /></Teleport>
+  <Teleport :to="notices.dialogHeader ?? notices.workspaceRegion ?? 'body'"><slot /></Teleport>
 </template>

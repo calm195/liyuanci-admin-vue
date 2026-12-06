@@ -1,6 +1,7 @@
 import { learningDirectoryFixture } from './learning-browser-fixture.js'
 import { handleSessionAndDashboard } from './browser-session.js'
 import console from 'node:console'
+import { Buffer } from 'node:buffer'
 import assert from 'node:assert/strict'
 import { readFile, mkdir, writeFile, mkdtemp } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -34,6 +35,7 @@ try {
   for (const role of ['review_operator', 'super_admin', 'crisis_operator']) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
     const page = await context.newPage()
+    page.setDefaultTimeout(10000)
     page.on('dialog', (dialog) => dialog.accept())
     const errors = [],
       writes = [],
@@ -43,6 +45,17 @@ try {
     resource.title = '<img src=x onerror=alert(1)>'
     const category = sample('adminResourceCategoryDetail')
     const directory = learningDirectoryFixture(category)
+    let qrVersion = 0
+    const qrPath = '/api/v1/admin/resource-submission-qr'
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aIOYAAAAASUVORK5CYII=',
+      'base64',
+    )
+    const replacement = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaNgCAAG4ATU39ybJAAAAAElFTkSuQmCC',
+      'base64',
+    )
+    const qrKeys = []
     let failList = false
     const filtersSeen = []
     await page.route('**/api/v1/**', async (route) => {
@@ -50,6 +63,12 @@ try {
       const req = route.request(),
         url = new URL(req.url()),
         method = req.method()
+      if (url.pathname.startsWith('/api/v1/resource-submission-qr/images/')) {
+        assert.equal(req.headers()['authorization'], undefined)
+        assert.equal(url.pathname, '/api/v1/resource-submission-qr/images/' + qrVersion)
+        await route.fulfill({ contentType: 'image/png', body: qrVersion === 1 ? png : replacement })
+        return
+      }
       if (url.pathname.startsWith('/api/v1/admin/learning/')) {
         assert.notEqual(role, 'crisis_operator')
         assert.equal(req.headers()['authorization'], 'Bearer synthetic')
@@ -75,9 +94,29 @@ try {
         reads.push(`${method} ${url.pathname}`)
         if (method !== 'GET') {
           assert.ok(req.headers()['idempotency-key'])
-          writes.push({ method, path: url.pathname, input: req.postDataJSON() })
+          writes.push({
+            method,
+            path: url.pathname,
+            input: url.pathname === qrPath ? '二维码图片' : req.postDataJSON(),
+          })
         }
-        if (url.pathname === '/api/v1/admin/resource-categories') {
+        if (url.pathname === qrPath) {
+          if (method === 'PUT') {
+            assert.equal(req.headers()['content-type'], 'image/png')
+            assert.ok(req.postDataBuffer()?.equals(qrVersion === 0 ? png : replacement))
+            assert.equal(url.searchParams.get('expected_version'), String(qrVersion))
+            qrKeys.push(req.headers()['idempotency-key'])
+            if (qrKeys.length === 2) {
+              await route.abort('failed')
+              return
+            }
+            qrVersion++
+          } else assert.equal(method, 'GET')
+          data = {
+            version: qrVersion,
+            image_url: qrVersion ? '/api/v1/resource-submission-qr/images/' + qrVersion : null,
+          }
+        } else if (url.pathname === '/api/v1/admin/resource-categories') {
           if (method === 'POST') {
             Object.assign(category, req.postDataJSON())
             status = 201
@@ -223,6 +262,30 @@ try {
     await page.getByLabel('管理菜单').getByRole('link', { name: '资料列表', exact: true }).click()
     await page.waitForURL(base + '/resources')
     await page.getByRole('main', { name: '资料列表' }).locator('tbody tr').waitFor()
+    await page.getByRole('button', { name: '投稿二维码', exact: true }).click()
+    const qrDialog = page.getByRole('dialog', { name: '资料投稿二维码', exact: true })
+    await qrDialog.getByText('尚未设置资料投稿二维码。', { exact: true }).waitFor()
+    const qrFile = qrDialog.getByLabel('选择二维码图片')
+    const qrImage = qrDialog.getByAltText('当前资料投稿二维码')
+    const file = { name: '合成二维码.png', mimeType: 'image/png', buffer: png }
+    await qrFile.setInputFiles(file)
+    await qrDialog.getByRole('button', { name: '上传二维码', exact: true }).click()
+    await qrDialog.locator('img[src$="/1"]').waitFor()
+    await qrImage.evaluate((img) => img.decode())
+    await qrFile.setInputFiles({ ...file, buffer: replacement })
+    await qrDialog.getByRole('button', { name: '更换二维码', exact: true }).click()
+    await qrDialog.getByRole('alert').filter({ hasText: '上传结果尚未确认' }).waitFor()
+    assert.equal(await qrImage.getAttribute('src'), '/api/v1/resource-submission-qr/images/1')
+    await qrDialog.getByRole('button', { name: '用原图片重试', exact: true }).click()
+    await qrDialog.locator('img[src$="/2"]').waitFor()
+    assert.notEqual(qrKeys[0], qrKeys[1])
+    assert.equal(qrKeys[1], qrKeys[2])
+    await page.keyboard.press('Escape')
+    await qrDialog.waitFor({ state: 'hidden' })
+    await page.getByRole('button', { name: '投稿二维码', exact: true }).click()
+    await qrDialog.locator('img[src$="/2"]').waitFor()
+    await page.keyboard.press('Escape')
+    await qrDialog.waitFor({ state: 'hidden' })
     const filters = page.locator('#resource-filters')
     await filters.getByRole('combobox', { name: '分类', exact: true }).selectOption(category.id)
     await filters.getByRole('combobox', { name: '状态', exact: true }).selectOption('published')
@@ -277,7 +340,9 @@ try {
     await page.getByRole('dialog').getByRole('button', { name: '上架', exact: true }).click()
     await page.getByRole('button', { name: '下架后编辑', exact: true }).waitFor()
     assert.deepEqual(
-      writes.slice(0, 3).map((item) => item.path.split('/').at(-1)),
+      writes
+        .filter((item) => item.path.startsWith('/api/v1/admin/resources/'))
+        .map((item) => item.path.split('/').at(-1)),
       ['offline', 'content', 'publish'],
     )
     await page.getByRole('button', { name: '关闭', exact: true }).click()

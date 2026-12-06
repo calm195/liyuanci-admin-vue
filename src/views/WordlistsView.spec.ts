@@ -171,6 +171,29 @@ describe('T017 REQ-015/018/019 词库页面', () => {
       expect(transport).toHaveBeenCalledTimes(1)
     },
   )
+  it('逐字输入多个变体保留分隔符，保存时提交独立且不重复的词条', async () => {
+    await button('编辑词单').trigger('click')
+    await button('添加词条规则').trigger('click')
+    const editor = wrapper?.get('[aria-label="词条匹配与处置规则"]')
+    const [entry, aliases] = editor?.findAll('input') ?? []
+    if (!entry || !aliases) throw new Error('未找到词条及变体输入框')
+    await entry.setValue('合成只读词')
+    for (const character of 'abc,def，abc、丙') {
+      await aliases.setValue(aliases.element.value + character)
+    }
+    expect(aliases.element.value).toBe('abc,def，abc、丙')
+    await aliases.trigger('blur')
+    expect(aliases.element.value).toBe('abc，def，丙')
+    await button('保存草稿').trigger('click')
+    await submit()
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rules: [expect.objectContaining({ entry: '合成只读词', aliases: ['abc', 'def', '丙'] })],
+      }),
+      expect.any(String),
+      expect.any(AbortSignal),
+    )
+  })
   it('旧草稿与详情链接进入同一工作区，选库后显式编辑并可取消', async () => {
     expect(wrapper?.find('#wordlist-entries').exists()).toBe(false)
     await go('/wordlists/drafts/new')

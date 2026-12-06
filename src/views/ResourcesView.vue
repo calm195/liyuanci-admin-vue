@@ -5,6 +5,7 @@ import { resourceStatusLabels } from '@/utils/dictionary-labels'
 
 import { computed } from 'vue'
 import ResourceLearningBinding from '@/components/ResourceLearningBinding.vue'
+import ResourceSubmissionQR from '@/components/ResourceSubmissionQR.vue'
 import { materialKinds } from '@/types/learning'
 import { useDictionariesStore } from '@/stores/dictionaries'
 const dictionaries = useDictionariesStore()
@@ -113,6 +114,7 @@ function resizePage(size: number) {
   />
   <main class="experience-page study-admin-page resource-workspace" aria-label="资料列表">
     <WorkspaceHeading title="资料列表" description="维护资料归属、来源及上下架状态。">
+      <ResourceSubmissionQR v-if="workspace.allowed()" />
       <button
         class="business-primary"
         :disabled="writing || !!pending || !!selected"

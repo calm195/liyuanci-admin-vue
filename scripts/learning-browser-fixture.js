@@ -249,6 +249,13 @@ export function learningDirectoryFixture(category) {
       ),
       '窄屏的课程筛选和列表不产生整页横向滚动',
     )
+    const addCourse = await page
+      .getByRole('button', { name: '新增课程', exact: true })
+      .boundingBox()
+    assert(
+      addCourse && addCourse.x >= 0 && addCourse.x + addCourse.width <= 390,
+      '新增课程无需横向滚动即可操作',
+    )
     await page.setViewportSize({ width: 1440, height: 1000 })
     const categoryFilter = page.getByRole('combobox', { name: '通选课学分类别', exact: true })
     const typeFilter = page.getByRole('combobox', { name: '课程类型', exact: true })

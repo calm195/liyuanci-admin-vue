@@ -127,19 +127,21 @@ try {
   // 使用站内路由导航，保留当前内存会话。
   await page.getByRole('button', { name: /包分配/ }).click()
   await page.getByRole('link', { name: '特质标签', exact: true }).click()
-  await page.getByRole('heading', { name: '共 24 个词条' }).waitFor()
+  await page.getByText(/当前筛选匹配 24 个词条/).waitFor()
   await page.getByRole('button', { name: '热度词云' }).click()
-  await page.locator('svg[aria-label^="特质标签"] text').first().waitFor()
-  assert.equal(await page.locator('svg[aria-label^="特质标签"] text').count(), 24)
-  const bounds = await page.locator('svg[aria-label^="特质标签"] text').evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const box = node.getBBox()
-      return { x: box.x, y: box.y, width: box.width, height: box.height }
-    }),
+  const cloud = page.getByRole('list', { name: /^特质标签词云/ })
+  const words = cloud.getByRole('listitem')
+  await words.first().waitFor()
+  assert.equal(await words.count(), 24)
+  const container = await cloud.boundingBox()
+  assert.ok(container)
+  const bounds = await words.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().toJSON()),
   )
   for (let i = 0; i < bounds.length; i++) {
     const a = bounds[i]
-    assert.ok(a.x >= 0 && a.x + a.width <= 1000 && a.y >= 0 && a.y + a.height <= 600)
+    assert.ok(a.left >= container.x && a.right <= container.x + container.width)
+    assert.ok(a.top >= container.y && a.bottom <= container.y + container.height)
     for (let j = i + 1; j < bounds.length; j++) {
       const b = bounds[j]
       assert.ok(
@@ -154,15 +156,23 @@ try {
     }
   }
   await page.screenshot({ path: path.join(output, 'desktop-cloud.png'), fullPage: true })
+  await page.getByText('更多筛选', { exact: true }).click()
   await page.getByLabel('选用者性别').selectOption('female')
-  await page.getByLabel('标签用途').selectOption('personal')
+  await page.getByRole('combobox', { name: /^用途/ }).selectOption('personal')
   await page.getByLabel('最低热度').fill('5')
-  const filteredResponse = page.waitForResponse(
-    (response) =>
-      response.url().includes('/traits/cloud?') && response.url().includes('gender=female'),
+  const filteredResponses = ['/traits', '/traits/cloud'].map((suffix) =>
+    page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return (
+        url.pathname.endsWith(suffix) &&
+        url.searchParams.get('gender') === 'female' &&
+        url.searchParams.get('min_heat') === '5' &&
+        url.searchParams.get('purpose') === 'personal'
+      )
+    }),
   )
   await page.getByRole('button', { name: '查询', exact: true }).click()
-  await filteredResponse
+  await Promise.all(filteredResponses)
   assert.ok(
     queries
       .slice(-2)
@@ -184,7 +194,7 @@ try {
   )
   await page.getByLabel('审核状态').selectOption('pending')
   await page.getByRole('button', { name: '查询', exact: true }).click()
-  await page.getByRole('heading', { name: '共 1 个词条', exact: true }).waitFor()
+  await page.getByText(/当前筛选匹配 1 个词条/).waitFor()
   await page.getByRole('button', { name: '标签列表' }).click()
   await page.getByRole('button', { name: '查看与审核', exact: true }).click()
   await page.getByRole('heading', { name: '词库命中依据' }).waitFor()
@@ -195,7 +205,7 @@ try {
   await page.getByRole('button', { name: '原样重试', exact: true }).waitFor()
   await page.screenshot({ path: path.join(output, 'mobile-review.png'), fullPage: true })
   await page.getByRole('button', { name: '原样重试', exact: true }).click()
-  await page.getByRole('heading', { name: '共 0 个词条', exact: true }).waitFor()
+  await page.getByText(/当前筛选匹配 0 个词条/).waitFor()
   assert.deepEqual(writes[0], writes[1])
   assert.equal(writes.length, 2)
   assert.deepEqual(errors, [])
