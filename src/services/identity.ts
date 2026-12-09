@@ -49,7 +49,7 @@ export function parseIdentityPage(
     const reviewedAt = item['reviewed_at']
     if (status !== 'pending' && status !== 'approved' && status !== 'rejected') return invalid()
     if ((view === 'pending') !== (status === 'pending')) return invalid()
-    if (reviewedAt !== undefined && typeof reviewedAt !== 'string') return invalid()
+    if (reviewedAt != null && typeof reviewedAt !== 'string') return invalid()
     return {
       id: text(item['id']),
       name: text(item['name']),

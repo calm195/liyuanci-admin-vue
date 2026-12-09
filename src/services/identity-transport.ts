@@ -47,10 +47,27 @@ export function createIdentityTransport(
     return data(value)
   }
   return {
-    async list(cursor, signal, view, page = 1) {
+    async list(cursor, signal, view, page = 1, filters) {
+      if (cursor === null) {
+        const body = {
+          view,
+          page,
+          limit: pageSize(),
+          ...(view === 'history' && filters ? filters : {}),
+        }
+        return parseIdentityPage(
+          await json('/api/v1/admin/identity-reviews/query', signal, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            referrerPolicy: 'no-referrer',
+          }),
+          view,
+          true,
+        )
+      }
       const query = new URLSearchParams({ limit: String(pageSize()), view, include: 'created_at' })
-      if (cursor !== null) query.set('cursor', cursor)
-      else query.set('page', String(page))
+      query.set('cursor', cursor)
       return parseIdentityPage(
         await json(`/api/v1/admin/identity-reviews?${query}`, signal),
         view,

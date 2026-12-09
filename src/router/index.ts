@@ -48,6 +48,12 @@ export const menu: MenuItem[] = [
   },
   { path: '/report-types', group: '系统管理', title: '举报类型', role: 'super_admin' },
   { path: '/dictionaries', group: '系统管理', title: '展示字典', role: 'super_admin' },
+  {
+    path: '/content-publishing-policy',
+    group: '系统管理',
+    title: '发布认证限制',
+    role: 'super_admin',
+  },
   { path: '/random-profiles', group: '系统管理', title: '随机资料', role: 'super_admin' },
   { path: '/resources', group: '资料管理', title: '资料列表', roles: resourceRoles },
   { path: '/resource-categories', group: '资料管理', title: '资料分类', roles: resourceRoles },
@@ -58,6 +64,7 @@ export const menu: MenuItem[] = [
   { path: '/module-guide', group: '系统管理', title: '模块使用说明', role: 'super_admin' },
   { path: '/accounts', group: '系统管理', title: '后台账号管理', role: 'super_admin' },
   { path: '/identity', group: '用户管理', title: '身份审核', role: 'review_operator' },
+  { path: '/feedback', group: '用户管理', title: '反馈建议', role: 'review_operator' },
   { path: '/content/wishes', group: '内容管理', title: '心愿管理', role: 'review_operator' },
   { path: '/content/whispers', group: '内容管理', title: '悄悄话管理', role: 'review_operator' },
   { path: '/moderation', group: '内容治理', title: '内容审核', role: 'review_operator' },
@@ -109,6 +116,11 @@ export const router = createRouter({
       meta: { role: 'super_admin' },
     },
     {
+      path: '/content-publishing-policy',
+      component: () => import('@/views/system/ContentPublishingPolicyView.vue'),
+      meta: { role: 'super_admin' },
+    },
+    {
       path: '/random-profiles',
       component: () => import('@/views/system/RandomProfilesView.vue'),
       meta: { role: 'super_admin' },
@@ -143,6 +155,11 @@ export const router = createRouter({
     {
       path: '/identity/history',
       redirect: { path: '/identity', query: { tab: 'processed' } },
+    },
+    {
+      path: '/feedback',
+      component: () => import('@/views/FeedbackView.vue'),
+      meta: { role: 'review_operator' },
     },
     {
       path: '/content/wishes',

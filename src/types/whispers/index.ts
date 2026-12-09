@@ -1,4 +1,5 @@
 import type { WordlistEvidence } from '../wordlists'
+import type { ContentImage } from '@/services/content-images'
 
 /** 来自 whispers/1.0.0 固定契约的后台独立投影。 */
 
@@ -187,6 +188,7 @@ export interface ReviewCommand {
 }
 
 export interface ReviewDetail {
+  images?: ContentImage[]
   wordlist_evidence?: WordlistEvidence
   title?: string
   profile_nickname?: string

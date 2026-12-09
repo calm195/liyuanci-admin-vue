@@ -46,6 +46,7 @@ export function useWhisperReviews() {
   const listError = ref('')
   const selectedId = ref('')
   const detail = ref<ReviewDetail | null>(null)
+  const imagesReady = ref(false)
   const loading = ref(false)
   const error = ref('')
   const notice = ref('')
@@ -82,9 +83,18 @@ export function useWhisperReviews() {
       detail.value?.status === 'pending' &&
       detail.value.allowed_actions.includes('whisperAdminReviewEscalate') === true,
   )
+  const canApprove = computed(() => {
+    const images = detail.value?.images
+    return (
+      !images?.length ||
+      (imagesReady.value && images.every((image) => image.scan_state === 'approved'))
+    )
+  })
   const valid = computed(() => {
     const current = detail.value
     if (!current) return false
+    if (task.value === 'decision' && decision.value === 'approved' && !canApprove.value)
+      return false
     try {
       if (task.value === 'crisis')
         parseReasonCommand({ expected_version: current.version, reason: reason.value })
@@ -117,6 +127,7 @@ export function useWhisperReviews() {
   }
   function clearDetail() {
     detail.value = null
+    imagesReady.value = false
     selectedId.value = ''
     loading.value = false
     error.value = ''
@@ -238,6 +249,7 @@ export function useWhisperReviews() {
       return
     cancelReads()
     resetForm()
+    if (kind === 'decision' && !canApprove.value) decision.value = 'rejected'
     error.value = ''
     task.value = kind
     editorOpen.value = true
@@ -366,6 +378,7 @@ export function useWhisperReviews() {
     listNotice,
     selectedId,
     detail,
+    imagesReady,
     loading,
     error,
     notice,
@@ -380,6 +393,7 @@ export function useWhisperReviews() {
     uncertain,
     workspace,
     canDecide,
+    canApprove,
     canEscalate,
     valid,
     refresh,

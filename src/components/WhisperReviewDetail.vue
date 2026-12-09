@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { whisperStatusLabels } from '@/utils/dictionary-labels'
+import { computed } from 'vue'
 
 import FloatingNotice from '@/components/FloatingNotice.vue'
+import ContentImages from '@/components/ContentImages.vue'
 import WordlistEvidence from '@/components/WordlistEvidence.vue'
 import type { ReviewDetail } from '@/types/whispers'
 import { whisperKindLabels } from '@/composables/useWhisperReviews'
-defineProps<{
+const props = defineProps<{
   detail: ReviewDetail | null
   selectedId: string
   loading: boolean
@@ -14,7 +16,15 @@ defineProps<{
   canDecide: boolean
   canEscalate: boolean
 }>()
-defineEmits<{ retry: []; close: []; process: [task: 'decision' | 'crisis'] }>()
+const visibleImages = computed(
+  () => props.detail?.images?.filter((image) => image.scan_state === 'approved') ?? [],
+)
+defineEmits<{
+  retry: []
+  close: []
+  process: [task: 'decision' | 'crisis']
+  imagesReady: [value: boolean]
+}>()
 </script>
 <template>
   <section aria-label="树洞案件详情" :aria-busy="loading">
@@ -44,6 +54,18 @@ defineEmits<{ retry: []; close: []; process: [task: 'decision' | 'crisis'] }>()
       <h3 v-if="detail.title">{{ detail.title }}</h3>
       <p v-if="detail.profile_nickname">待审核署名 {{ detail.profile_nickname }}</p>
       <blockquote class="workflow-body">{{ detail.body }}</blockquote>
+      <template v-if="detail.images?.length">
+        <h3>帖子配图</h3>
+        <ContentImages
+          v-if="visibleImages.length && !locked"
+          :images="visibleImages"
+          thumbnail="thumbnail"
+          @ready="$emit('imagesReady', $event)"
+        />
+        <p v-if="visibleImages.length !== detail.images.length" class="banner">
+          有图片未通过媒体检测，暂不能通过内容审核。
+        </p>
+      </template>
       <WordlistEvidence
         v-if="detail.wordlist_evidence"
         :evidence="detail.wordlist_evidence"

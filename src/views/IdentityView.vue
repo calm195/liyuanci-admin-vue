@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, reactive, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteUpdate, useRoute } from 'vue-router'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
@@ -9,12 +9,20 @@ import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
 import IdentityCaseDetail from '@/components/IdentityCaseDetail.vue'
 import { useIdentityReview } from '@/composables/useIdentityReview'
-import type { IdentityListView } from '@/types/identity'
+import type { IdentityListFilters, IdentityListView } from '@/types/identity'
 import { displayBeijingTime } from '@/utils/admin-time'
 
 const route = useRoute()
 const history = computed(() => route.query['tab'] === 'processed')
 const view = computed<IdentityListView>(() => (history.value ? 'history' : 'pending'))
+const defaults: IdentityListFilters = {
+  name: '',
+  student_number: '',
+  decision: 'all',
+  sort_by: 'reviewed_at',
+  sort_order: 'desc',
+}
+const draft = reactive({ ...defaults })
 const editor = useTemplateRef<{ close: () => Promise<void> }>('editor')
 const tabs = [
   { title: '待审核', view: 'pending', to: '/identity' },
@@ -24,6 +32,7 @@ const {
   uncertain,
   pageSize,
   pageNumber,
+  filtered,
   total,
   turn,
   editorOpen,
@@ -53,6 +62,7 @@ const {
   clearCase,
   loadList,
   refreshList,
+  search,
   nextPage,
   previousPage,
   openCase,
@@ -73,7 +83,32 @@ const {
   run: runRead,
   reset: resetReadFeedback,
 } = useOperationFeedback(() => Boolean(listError.value))
-watch(view, resetReadFeedback, { flush: 'sync' })
+watch(
+  view,
+  () => {
+    Object.assign(draft, defaults)
+    resetReadFeedback()
+  },
+  { flush: 'sync' },
+)
+watch(
+  allowed,
+  (permitted) => {
+    if (!permitted) Object.assign(draft, defaults)
+  },
+  { flush: 'sync' },
+)
+function submitSearch() {
+  return runRead(
+    () =>
+      search({ ...draft, name: draft.name.trim(), student_number: draft.student_number.trim() }),
+    '查询已完成',
+  )
+}
+function resetSearch() {
+  Object.assign(draft, defaults)
+  return runRead(() => search(), '查询已完成')
+}
 function resizePage(size: number) {
   pageSize.value = size
   return refreshList()
@@ -141,6 +176,52 @@ function resizePage(size: number) {
             刷新列表
           </button>
         </div>
+        <form v-if="history" class="identity-filters" @submit.prevent="submitSearch">
+          <label>
+            姓名
+            <input
+              v-model="draft.name"
+              type="search"
+              autocomplete="off"
+              placeholder="输入姓名片段"
+            />
+          </label>
+          <label>
+            学号
+            <input
+              v-model="draft.student_number"
+              type="search"
+              autocomplete="off"
+              placeholder="输入学号片段"
+            />
+          </label>
+          <label>
+            审核结果
+            <select v-model="draft.decision" aria-label="审核结果">
+              <option value="all">全部</option>
+              <option value="approved">已通过</option>
+              <option value="rejected">已驳回</option>
+            </select>
+          </label>
+          <label>
+            排序字段
+            <select v-model="draft.sort_by" aria-label="排序字段">
+              <option value="reviewed_at">审核时间</option>
+              <option value="created_at">首次申请时间</option>
+            </select>
+          </label>
+          <label>
+            排序方向
+            <select v-model="draft.sort_order" aria-label="排序方向">
+              <option value="desc">从晚到早</option>
+              <option value="asc">从早到晚</option>
+            </select>
+          </label>
+          <div class="business-actions">
+            <button type="submit" class="business-primary">查询</button>
+            <button type="button" @click="resetSearch">重置</button>
+          </div>
+        </form>
         <p v-if="listBusy" role="status">正在加载案件…</p>
         <FloatingNotice v-else-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
@@ -149,7 +230,7 @@ function resizePage(size: number) {
           </button>
         </FloatingNotice>
         <p v-else-if="!items.length" class="experience-empty">
-          {{ history ? '暂无审核历史' : '暂无待审核案件' }}
+          {{ history ? (filtered ? '没有符合条件的审核记录' : '暂无审核历史') : '暂无待审核案件' }}
         </p>
         <div v-else class="business-table">
           <table>
@@ -353,6 +434,20 @@ function resizePage(size: number) {
 </template>
 
 <style scoped>
+.identity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.identity-filters label {
+  display: grid;
+  gap: 6px;
+}
+.identity-filters :is(input, select) {
+  max-width: 100%;
+}
 .identity-tabs {
   display: flex;
   gap: 1.5rem;

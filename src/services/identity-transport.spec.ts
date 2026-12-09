@@ -50,6 +50,46 @@ describe('T012 REQ-002/018/019 最新人工认证协议', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer admin-token')
     expect(new Headers(init?.headers).has('Idempotency-Key')).toBe(false)
   })
+  it('已处理的姓名和学号片段只发送到请求正文，保留学号前导零', async () => {
+    const transport = vi.fn<typeof fetch>().mockResolvedValue(
+      envelope({
+        items: [
+          {
+            id,
+            status: 'approved',
+            name: '测试姓名',
+            student_number: '10027',
+            created_at: '2026-11-05T01:00:00Z',
+          },
+        ],
+        next_cursor: null,
+        page: 1,
+        page_size: 10,
+        total: 1,
+      }),
+    )
+    const filters = {
+      name: '姓名',
+      student_number: '0027',
+      decision: 'approved',
+      sort_by: 'created_at',
+      sort_order: 'asc',
+    } as const
+    const page = await createIdentityTransport('admin-token', () => true, transport).list(
+      null,
+      signal,
+      'history',
+      1,
+      filters,
+    )
+    expect(page.total).toBe(1)
+    const [url, init] = transport.mock.calls[0] ?? []
+    expect(url).toBe('/api/v1/admin/identity-reviews/query')
+    expect(init).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ view: 'history', page: 1, limit: 10, ...filters }),
+    })
+  })
   it('决定沿用申请版本与同一幂等键，通过时剔除多余字段', async () => {
     const transport = vi
       .fn<typeof fetch>()

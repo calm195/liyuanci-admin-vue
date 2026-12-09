@@ -1,8 +1,9 @@
 import { parseNumberedPage } from '../numbered-page'
 import { parseWordlistEvidence } from '../wordlists'
+import { parseContentImages } from '../content-images'
 import type * as T from '@/types/whispers'
 
-import { object, text, integer, boolean, choice, array, empty, literal } from './boundary'
+import { object, text, integer, boolean, choice, array, empty, literal, uuid } from './boundary'
 
 export function parseContentControl(value: unknown): T.ContentControl {
   const data = object(value, ['source', 'version', 'restricted', 'state', 'allowed_actions'])
@@ -387,17 +388,30 @@ export function parseReviewDetail(value: unknown): T.ReviewDetail {
     'privacy_recheck',
     'profile_nickname',
     'wordlist_evidence',
+    'images',
   ])
+  const id = uuid(data['id'])
+  const source = parseContentRef(data['source'])
+  const images = data['images'] === undefined ? undefined : parseContentImages(data['images'])
+  if (
+    images &&
+    (source.kind !== 'whisper_post' ||
+      new Set(images.map((item) => item.id)).size !== images.length ||
+      images.some(
+        (item, index) =>
+          item.position !== index ||
+          item.url !== `/api/v1/admin/whispers/reviews/${id}/images/${uuid(item.id)}`,
+      ))
+  )
+    throw new Error('图片与当前树洞案件不匹配')
   return {
+    ...(images === undefined ? {} : { images }),
     ...(data['wordlist_evidence'] === undefined
       ? {}
       : { wordlist_evidence: parseWordlistEvidence(data['wordlist_evidence']) }),
-    id: text(data['id'], {
-      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
-      format: 'uuid',
-    }),
+    id,
     version: integer(data['version'], 1),
-    source: parseContentRef(data['source']),
+    source,
     status: choice(data['status'], ['pending', 'approved', 'rejected', 'cancelled']),
     created_at: text(data['created_at'], {
       pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$',

@@ -48,9 +48,11 @@ it('T012 默认真实身份审核进入页面即读取后台队列，按需读�
   await router.push('/identity')
   const wrapper = mount(RouterView, { global: { plugins: [pinia, router] } })
   await flushPromises()
-  expect(transport.mock.calls[0]?.[0]).toBe(
-    '/api/v1/admin/identity-reviews?limit=10&view=pending&include=created_at&page=1',
-  )
+  expect(transport.mock.calls[0]?.[0]).toBe('/api/v1/admin/identity-reviews/query')
+  expect(transport.mock.calls[0]?.[1]).toMatchObject({
+    method: 'POST',
+    body: JSON.stringify({ view: 'pending', page: 1, limit: 10 }),
+  })
   expect(wrapper.text()).not.toContain('待接口验收后开放')
   transport.mockResolvedValue(
     Response.json({

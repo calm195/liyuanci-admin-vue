@@ -4,6 +4,13 @@ export interface IdentitySummary {
   status: string
 }
 export type IdentityListView = 'pending' | 'history'
+export interface IdentityListFilters {
+  name: string
+  student_number: string
+  decision: 'all' | 'approved' | 'rejected'
+  sort_by: 'created_at' | 'reviewed_at'
+  sort_order: 'asc' | 'desc'
+}
 export interface IdentityListItem {
   id: string
   name: string
@@ -55,6 +62,7 @@ export interface IdentityReviewClient {
     signal: AbortSignal,
     view: IdentityListView,
     page?: number,
+    filters?: IdentityListFilters,
   ): Promise<IdentityPage>
   detail(id: string, signal: AbortSignal): Promise<IdentityCase>
   history(id: string, signal: AbortSignal): Promise<IdentityHistory>

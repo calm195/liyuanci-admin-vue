@@ -12,6 +12,7 @@ import type {
   IdentityReceipt,
   IdentityListItem,
   IdentityListView,
+  IdentityListFilters,
 } from '@/types/identity'
 
 export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
@@ -29,6 +30,14 @@ export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
   const listBusy = ref(false)
   const pageNumber = ref(1)
   const total = ref<number | null>(null)
+  const filters = ref<IdentityListFilters>()
+  const filtered = computed(() =>
+    Boolean(
+      filters.value?.name ||
+      filters.value?.student_number ||
+      (filters.value && filters.value.decision !== 'all'),
+    ),
+  )
   const listError = ref('')
   const detail = ref<IdentityCase | null>(null)
   const historyDetail = ref<IdentityHistory | null>(null)
@@ -128,6 +137,7 @@ export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
     cursors.value = []
     pageNumber.value = 1
     total.value = null
+    filters.value = undefined
     listError.value = ''
     listBusy.value = false
     notice.value = ''
@@ -156,13 +166,15 @@ export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
     const controller = new AbortController()
     listController = controller
     const generation = ++listGeneration
+    if (cursor === null) pageNumber.value = numbered
     listBusy.value = true
     listError.value = ''
     items.value = []
     nextCursor.value = null
     try {
-      const result =
-        numbered > 1
+      const result = filters.value
+        ? await client.list(cursor, controller.signal, view.value, numbered, filters.value)
+        : numbered > 1
           ? await client.list(cursor, controller.signal, view.value, numbered)
           : await client.list(cursor, controller.signal, view.value)
       if (!active || controller.signal.aborted || generation !== listGeneration || !allowed())
@@ -185,6 +197,10 @@ export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
     currentCursor.value = null
     pageNumber.value = 1
     await loadList(null)
+  }
+  function search(input?: IdentityListFilters) {
+    filters.value = input
+    return refreshList()
   }
   function turn(target: number) {
     if (listBusy.value || editorOpen.value) return
@@ -368,6 +384,7 @@ export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
     uncertain,
     pageSize,
     pageNumber,
+    filtered,
     total,
     turn,
     editorOpen,
@@ -397,6 +414,7 @@ export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
     clearCase,
     loadList,
     refreshList,
+    search,
     nextPage,
     previousPage,
     openCase,

@@ -27,6 +27,7 @@ const {
   listNotice,
   selectedId,
   detail,
+  imagesReady,
   loading,
   error,
   notice,
@@ -41,6 +42,7 @@ const {
   uncertain,
   workspace,
   canDecide,
+  canApprove,
   canEscalate,
   valid,
   refresh,
@@ -179,6 +181,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
           @retry="reread"
           @close="close"
           @process="startProcessing"
+          @images-ready="imagesReady = $event"
         />
         <template #footer
           ><div class="drawer-actions">
@@ -208,6 +211,9 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
             私密胶囊仅供当前命中案件复核；通过不等于立即解锁。
           </p>
           <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
+          <p v-if="task === 'decision' && !canApprove" class="banner">
+            核对已通过媒体检测的全部配图后，才能通过内容审核。
+          </p>
           <form @submit.prevent="check">
             <fieldset :disabled="writing || confirming || uncertain">
               <legend>{{ task === 'crisis' ? '危机升级理由' : '审核决定' }}</legend>
@@ -218,6 +224,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
                     type="radio"
                     name="whisper-decision"
                     value="approved"
+                    :disabled="!canApprove"
                   />通过内容审核</label
                 >
                 <label
