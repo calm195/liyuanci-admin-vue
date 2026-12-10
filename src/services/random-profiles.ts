@@ -8,6 +8,7 @@ import type {
   RandomWordKind,
 } from '@/types/random-profiles'
 import { adminRequest, ApiError } from './admin'
+import { directMediaRequest } from './media-upload'
 
 export const maxRandomAvatarNameLength = 80
 export const maxRandomWordLength = 38
@@ -173,20 +174,38 @@ export async function submitRandomProfile(
     case 'createAvatar': {
       const body = new FormData()
       body.set('name', command.name)
+      const target = `${endpoint}/avatars` as const
       result = avatar(
-        await request(`${endpoint}/avatars`, token, signal, image(body, command.file, key)),
+        await request(
+          target,
+          token,
+          signal,
+          await directMediaRequest(
+            { token, allowed: () => !signal.aborted },
+            { target: '/api/v1' + target, file: command.file, key, value: command.name },
+            signal,
+            image(body, command.file, key),
+          ),
+        ),
       )
       break
     }
     case 'replaceImage': {
       const body = new FormData()
-      body.set('expected_version', String(command.item.version))
+      const value = String(command.item.version)
+      body.set('expected_version', value)
+      const target = `${endpoint}/avatars/${id(command.item.id)}/image` as const
       result = avatar(
         await request(
-          `${endpoint}/avatars/${id(command.item.id)}/image`,
+          target,
           token,
           signal,
-          image(body, command.file, key),
+          await directMediaRequest(
+            { token, allowed: () => !signal.aborted },
+            { target: '/api/v1' + target, file: command.file, key, value },
+            signal,
+            image(body, command.file, key),
+          ),
         ),
       )
       break

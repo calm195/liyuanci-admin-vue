@@ -153,7 +153,7 @@ describe('随机资料管理', () => {
       },
     )
     await row('锦鲤').findAll('button')[1]?.trigger('click')
-    const file = new File(['synthetic'], 'replacement.png', { type: 'image/png' })
+    const file = new File([new Uint8Array(2049)], 'replacement.png', { type: 'image/png' })
     const input = wrapper.get('input[type="file"]')
     Object.defineProperty(input.element, 'files', { value: [file] })
     await input.trigger('change')

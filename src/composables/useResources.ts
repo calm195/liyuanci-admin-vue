@@ -19,6 +19,7 @@ import {
   normalizeResourceText,
   ResourceApiError,
   resourceErrorMessage,
+  resourceUploadFileError,
 } from '@/services/resources'
 import { resourceRoles } from '@/types/resources'
 import type {
@@ -463,8 +464,9 @@ export function useResources() {
     if (!(input instanceof HTMLInputElement)) return
     const file = input.files?.[0]
     if (!file) return
-    if (!file.size || file.size > 20 * 1024 * 1024) {
-      detailError.value = '请选择不超过 20 MiB 的非空资料文件'
+    const failure = resourceUploadFileError(file)
+    if (failure) {
+      detailError.value = failure
       input.value = ''
       return
     }

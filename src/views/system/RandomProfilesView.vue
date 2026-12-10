@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { imageUploadTooSmall, minImageUploadBytes } from '@/utils/image-upload'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -204,11 +205,15 @@ function pickImage(event: Event) {
   if (!selected) return
   if (
     !['image/jpeg', 'image/png'].includes(selected.type) ||
-    selected.size < 1 ||
+    selected.size < minImageUploadBytes ||
     selected.size > maxRandomAvatarBytes
   ) {
     editor.file = null
-    setError('请选择不超过 2 MiB 的 JPG 或 PNG 图片。')
+    setError(
+      selected.size < minImageUploadBytes
+        ? imageUploadTooSmall
+        : '请选择不超过 2 MiB 的 JPG 或 PNG 图片。',
+    )
     event.target.value = ''
     return
   }

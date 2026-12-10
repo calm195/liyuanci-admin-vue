@@ -1,5 +1,7 @@
 import { createContentRequest } from './content-request'
+import { directMediaRequest } from './media-upload'
 import { record } from '@/types/admin'
+import { imageUploadTooSmall, minImageUploadBytes } from '@/utils/image-upload'
 
 export interface SubmissionQR {
   version: number
@@ -24,7 +26,8 @@ function parseQR(value: unknown): SubmissionQR {
 
 export function submissionImageError(file: File): string {
   if (!['image/png', 'image/jpeg'].includes(file.type)) return '请选择 PNG 或 JPEG 图片。'
-  if (!file.size || file.size > 2 * 1024 * 1024) return '图片须大于零且不超过 2 MiB。'
+  if (file.size < minImageUploadBytes) return imageUploadTooSmall
+  if (file.size > 2 * 1024 * 1024) return '图片不能超过 2 MiB。'
   return ''
 }
 
@@ -36,13 +39,18 @@ export function createSubmissionQRClient(token: string, allowed: () => boolean) 
       return parseQR(await request(path, signal))
     },
     async save(version: number, file: File, key: string, signal: AbortSignal) {
-      const result = parseQR(
-        await request(path + '?expected_version=' + version, signal, {
+      const target = path + '?expected_version=' + version
+      const init = await directMediaRequest(
+        { token, allowed },
+        { target: '/api/v1/admin/' + target, file, key },
+        signal,
+        {
           method: 'PUT',
           headers: { 'Content-Type': file.type, 'Idempotency-Key': key },
           body: file,
-        }),
+        },
       )
+      const result = parseQR(await request(target, signal, init))
       if (result.version <= version) throw new Error('二维码保存版本不符合约定')
       return result
     },

@@ -1,9 +1,11 @@
 import { materialKinds } from '@/types/learning'
 import type { MaterialKind } from '@/types/learning'
 import { createSessionTransport } from './session-transport'
+import { directMediaRequest } from './media-upload'
 import { ApiError } from './admin'
 import { record } from '@/types/admin'
 import { resourceStatuses } from '@/types/resources'
+import { imageUploadTooSmall, minImageUploadBytes } from '@/utils/image-upload'
 import type {
   AdminResourceCategory,
   ResourceBase,
@@ -16,6 +18,13 @@ import type {
   ResourceSummary,
   ResourcesClient,
 } from '@/types/resources'
+
+export function resourceUploadFileError(file: File): string {
+  if (/\.(png|jpe?g)$/iu.test(file.name) && file.size < minImageUploadBytes)
+    return imageUploadTooSmall
+  if (file.size < 1 || file.size > 20 * 1024 * 1024) return '请选择不超过 20 MiB 的非空资料文件'
+  return ''
+}
 
 function invalid(): never {
   throw new Error('资料数据不符合契约，请重试或联系管理员')
@@ -567,23 +576,18 @@ export function createResourcesClient(
   }
   return {
     async upload(file, key, signal) {
-      if (file.size < 1 || file.size > 20 * 1024 * 1024)
-        throw new Error('资料文件大小须为 1 字节至 20 MiB')
+      const error = resourceUploadFileError(file)
+      if (error) throw new Error(error)
       if (!/^[\u0021-\u007e]{1,128}$/u.test(key)) return invalid()
       const body = new FormData()
       body.append('file', file)
-      return parseResourceFile(
-        await request(
-          'resource-files',
-          signal,
-          {
-            method: 'POST',
-            headers: { 'Idempotency-Key': key },
-            body,
-          },
-          201,
-        ),
+      const init = await directMediaRequest(
+        { token, allowed, transport },
+        { target: '/api/v1/admin/resource-files', file, key },
+        signal,
+        { method: 'POST', headers: { 'Idempotency-Key': key }, body },
       )
+      return parseResourceFile(await request('resource-files', signal, init, 201))
     },
     async list(filters, cursor, signal, page) {
       const values = normalizeResourceFilters(filters),
