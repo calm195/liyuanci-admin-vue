@@ -5,6 +5,7 @@ import { RouterView } from 'vue-router'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { router, canAccessMenu, menu } from '@/router'
 import { useAdminStore } from '@/stores/admin'
+import { useBannerUploads } from '@/stores/bannerUploads'
 import { createGuideOperationsClient } from '@/services/guide-operations'
 import type { CommunityPermission, Role } from '@/types/admin'
 
@@ -72,6 +73,13 @@ function fieldValue(element: Element) {
   return element.value
 }
 
+async function chooseUploadFile(view: VueWrapper, file: File) {
+  const input = view.get('input[type=file]')
+  Object.defineProperty(input.element, 'files', { configurable: true, value: [file] })
+  await input.trigger('change')
+}
+
+const libraryURL = '/api/v1/admin/home/banner-assets'
 const assetA = {
   asset_id: id,
   image_asset_id: 'pavilion',
@@ -87,6 +95,12 @@ const assetB = {
   preview_url: '/api/v1/admin/home/banner-asset-images/koi',
   title: '素材 B',
 }
+function assetDetail(asset: typeof assetA) {
+  return { ...asset, versions: [], references: [] }
+}
+function newUploadFile(name: string) {
+  return new File([new Uint8Array(4096)], name, { type: 'image/jpeg' })
+}
 
 beforeEach(async () => {
   pinia = createPinia()
@@ -101,6 +115,140 @@ afterEach(() => {
   wrapper = undefined
   vi.unstubAllGlobals()
 })
+
+it('运营权限各自开放菜单和路由，活动处理权随运营身份生效', async () => {
+  login([], ['banner_configuration'])
+  const visible = menu.filter(canAccessMenu).map((entry) => entry.path)
+  expect(visible).toContain('/operations/home-banners')
+  expect(visible).toContain('/operations/submissions')
+  expect(visible).not.toContain('/operations/events')
+  expect(visible).not.toContain('/guides/reviews')
+  await router.push('/operations/events')
+  expect(router.currentRoute.value.path).toBe('/403')
+  await router.push('/operations/home-banners')
+  expect(router.currentRoute.value.path).toBe('/operations/home-banners')
+  login(['crisis_operator'])
+  await router.push('/operations/submissions')
+  expect(router.currentRoute.value.path).toBe('/operations/submissions')
+  await router.push('/operations/home-banners')
+  expect(router.currentRoute.value.path).toBe('/403')
+})
+
+it('核实素材 A 原上传不会切走 B 的抽屉，也不会清空 B 名称和文件', async () => {
+  login([], ['banner_configuration'])
+  const sourceA = newUploadFile('a.jpg')
+  const sourceB = newUploadFile('b.jpg')
+  const resultA = { ...assetA, version: 2 }
+  const writes: RequestInit[] = []
+  let readsA = 0
+  respondWith((input, init = {}) => {
+    if (typeof input !== 'string') return new Response(null, { status: 404 })
+    if (input.startsWith(libraryURL + '?')) return response({ items: [assetA, assetB] })
+    if (input === libraryURL + '/' + assetA.asset_id + '/versions') {
+      writes.push(init)
+      return writes.length === 1 ? new Response(null, { status: 503 }) : response(resultA, 201)
+    }
+    if (input === libraryURL + '/' + assetA.asset_id) {
+      readsA++
+      return response(assetDetail(writes.length < 2 ? assetA : resultA))
+    }
+    if (input === libraryURL + '/' + assetB.asset_id) return response(assetDetail(assetB))
+    return new Response(null, { status: 404 })
+  })
+  const view = await open('/operations/banner-assets')
+  await view.get('.asset-grid li:first-child button').trigger('click')
+  await flushPromises()
+  await chooseUploadFile(view, sourceA)
+  await view.get('form.asset-form:has(input[type=file])').trigger('submit')
+  await flushPromises()
+  expect(useBannerUploads().attempts.get('library')?.uncertain).toBe(true)
+  await view.get('.el-drawer__close-btn').trigger('click')
+  await flushPromises()
+  expect(view.find('input[type=file]').exists()).toBe(false)
+  await view.get('.asset-grid li:nth-child(2) button').trigger('click')
+  await flushPromises()
+  const nameInput = view.get('form.asset-form input:not([type=file])')
+  await nameInput.setValue('素材 B 临时名称')
+  await chooseUploadFile(view, sourceB)
+  const fileInput = view.get('input[type=file]').element
+  await button(view, '核实上次上传').trigger('click')
+  await flushPromises()
+  expect(fieldValue(view.get('form.asset-form input:not([type=file])').element)).toBe(
+    '素材 B 临时名称',
+  )
+  expect(view.get('input[type=file]').element).toBe(fileInput)
+  expect(fileInput instanceof HTMLInputElement && fileInput.files?.[0]).toBe(sourceB)
+  expect(readsA).toBe(1)
+  expect(useBannerUploads().libraryDrafts.size).toBe(1)
+  expect(useBannerUploads().accepted.size).toBe(1)
+  expect(writes).toHaveLength(2)
+  const keys = writes.map((init) => new Headers(init.headers).get('Idempotency-Key'))
+  expect(keys[0]).toBeTruthy()
+  expect(keys[1]).toBe(keys[0])
+  for (const { body } of writes) {
+    if (!(body instanceof FormData)) throw new Error('未使用原上传表单')
+    expect(body.get('file')).toBe(sourceA)
+    expect(body.get('expected_version')).toBe('1')
+  }
+})
+
+it.each([false, true])(
+  '轮播从原表单恢复时仅在目录未变且图片解码后继续选用（目录变化 %s）',
+  async (changed) => {
+    login([], ['banner_configuration'])
+    vi.stubGlobal(
+      'URL',
+      Object.assign(class extends URL {}, {
+        createObjectURL: vi.fn().mockReturnValue('blob:private-banner'),
+        revokeObjectURL: vi.fn(),
+      }),
+    )
+    const uploaded = newUploadFile('rotation.jpg')
+    let writes = 0
+    respondWith((input, init) => {
+      if (typeof input !== 'string') return new Response(null, { status: 404 })
+      if (input.includes('/home/banners')) return response({ items: [] })
+      if (input.includes('/home/banner-events')) return response({ items: [] })
+      if (input.startsWith(libraryURL + '?')) return response({ items: [] })
+      if (input === libraryURL && init?.method === 'POST')
+        return ++writes === 1 ? new Response(null, { status: 503 }) : response(assetA, 201)
+      if (input === libraryURL + '/' + assetA.asset_id)
+        return response(
+          assetDetail(changed ? { ...assetA, title: '他人换图', version: 2 } : assetA),
+        )
+      if (input === assetA.preview_url)
+        return new Response('已授权图片', { headers: { 'Content-Type': 'image/jpeg' } })
+      return new Response(null, { status: 404 })
+    })
+    const view = await open('/operations/home-banners')
+    await button(view, '新增轮播').trigger('click')
+    await flushPromises()
+    await button(view, '上传新素材').trigger('click')
+    await view.get('.asset-upload input:not([type=file])').setValue('原上传标题')
+    await chooseUploadFile(view, uploaded)
+    await view.get('form.asset-upload').trigger('submit')
+    await flushPromises()
+    await view.get('#home-banner-editor input').setValue('继续编辑时保留的文案')
+    await view.get('.el-drawer__close-btn').trigger('click')
+    await flushPromises()
+    await button(view, '核实上次上传').trigger('click')
+    await flushPromises()
+    expect(writes).toBe(2)
+    await button(view, '继续编辑轮播').trigger('click')
+    await flushPromises()
+    expect(fieldValue(view.get('#home-banner-editor input').element)).toBe('继续编辑时保留的文案')
+    expect(view.get('button[form=home-banner-editor]').attributes('disabled')).toBeDefined()
+    await view.get('.asset-picker [hidden] img').trigger('load')
+    await flushPromises()
+    expect(fieldValue(view.get('#home-banner-editor input').element)).toBe('继续编辑时保留的文案')
+    if (changed) expect(view.text()).toContain('素材已有变更，请重新选择')
+    else {
+      await view.get('section[aria-label="首页裁切预览"] img').trigger('load')
+      expect(view.get('button[form=home-banner-editor]').attributes('disabled')).toBeUndefined()
+    }
+    expect(writes).toBe(2)
+  },
+)
 
 it('恢复隐藏筛选中的最后一条内容后关闭详情并刷新为空', async () => {
   login(['review_operator'])
@@ -345,6 +493,119 @@ it('筛选保留全局名次，从可选攻略新增一次人工推荐', async (
   expect(view.get('tbody').text()).toContain('未展示')
 })
 
+it('固定首图仅在运营授权下可发布，恢复默认携带当前版本', async () => {
+  login([], ['banner_configuration'])
+  const hero = {
+    mode: 'custom',
+    version: 3,
+    image_asset_id: 'pavilion',
+    preview_url: '/api/v1/admin/home/banner-asset-images/pavilion',
+    kicker: '运营引导',
+    title: '首图文案',
+    subtitle: '当前首图预览',
+  }
+  transport.mockImplementation((input, init) => {
+    if (typeof input === 'string' && input.endsWith('/home/hero'))
+      return Promise.resolve(
+        init?.method === 'PUT' ? response({ mode: 'default', version: 4 }) : response(hero),
+      )
+    if (typeof input === 'string' && input.includes('banner-assets?'))
+      return Promise.resolve(response({ items: [] }))
+    return Promise.resolve(new Response(null, { status: 404 }))
+  })
+  const view = await open('/operations/home-hero')
+  expect(view.text()).toContain('首图文案')
+  await button(view, '恢复默认').trigger('click')
+  await flushPromises()
+  await button(view, '确认恢复默认').trigger('click')
+  await flushPromises()
+  const update = transport.mock.calls.find((call) => call[1]?.method === 'PUT')
+  expect(readBody(update?.[1])).toEqual({ mode: 'default', expected_version: 3 })
+  expect(view.text()).toContain('当前生效：默认首图')
+})
+
+it.each([false, true])(
+  '删除遇到引用冲突后同步素材卡，保留搜索及已加载页（原请求重试 %s）',
+  async (retryFirst) => {
+    login([], ['banner_configuration'])
+    const assetId = '00000000-0000-4000-8000-000000000002'
+    const imagePath = '/api/v1/admin/home/banner-asset-images/pavilion'
+    const libraryPath = '/api/v1/admin/home/banner-assets'
+    const selected = {
+      asset_id: assetId,
+      image_asset_id: 'pavilion',
+      preview_url: imagePath,
+      title: '水榭二号图',
+      version: 5,
+      reference_count: 0,
+    }
+    const first = { ...selected, asset_id: id, title: '水榭一号图' }
+    const deleteKeys: (string | null)[] = []
+    let directoryReads = 0
+    let conflicting = false
+    transport.mockImplementation((input, init) => {
+      if (typeof input !== 'string') return Promise.resolve(new Response(null, { status: 404 }))
+      if (input.startsWith(libraryPath + '?')) {
+        directoryReads++
+        const filter = new URL(input, 'http://127.0.0.1').searchParams
+        if (filter.has('cursor'))
+          return Promise.resolve(response({ items: [selected], next_cursor: 'third-page' }))
+        return Promise.resolve(response({ items: [first], next_cursor: 'second-page' }))
+      }
+      if (input === `${libraryPath}/${assetId}`) {
+        if (init?.method === 'DELETE') {
+          expect(readBody(init)).toEqual({ expected_version: 5 })
+          deleteKeys.push(new Headers(init.headers).get('Idempotency-Key'))
+          if (retryFirst && deleteKeys.length === 1)
+            return Promise.resolve(new Response(null, { status: 503 }))
+          conflicting = true
+          return Promise.resolve(new Response(null, { status: 409 }))
+        }
+        const references = conflicting
+          ? [{ kind: 'hero', id, title: '固定首图', online: true, image_asset_id: 'pavilion' }]
+          : []
+        return Promise.resolve(
+          response({
+            ...selected,
+            reference_count: references.length,
+            references,
+            versions: [],
+          }),
+        )
+      }
+      return Promise.resolve(new Response(null, { status: 404 }))
+    })
+
+    const view = await open('/operations/banner-assets')
+    const filter = view.get('form.experience-filters')
+    await filter.get('input').setValue('水榭')
+    await filter.trigger('submit')
+    await flushPromises()
+    await button(view, '加载更多素材').trigger('click')
+    await flushPromises()
+    const grid = view.get('.asset-grid')
+    const selectedCard = grid.get('li:nth-child(2)')
+    expect(selectedCard.text()).toContain('0 处使用')
+    await selectedCard.get('button').trigger('click')
+    await flushPromises()
+    await button(view, '删除素材').trigger('click')
+    await button(view, '确认删除素材').trigger('click')
+    await flushPromises()
+    if (retryFirst) {
+      await button(view, '核实上次操作').trigger('click')
+      await flushPromises()
+      expect(deleteKeys).toEqual([deleteKeys[0], deleteKeys[0]])
+    }
+    expect(deleteKeys[0]).toBeTruthy()
+    expect(view.get('section[aria-label="素材引用"]').text()).toContain('固定首图')
+    expect(selectedCard.text()).toContain('1 处使用')
+    expect(grid.text()).toContain('水榭一号图')
+    expect(filter.get('input').element.value).toBe('水榭')
+    expect(directoryReads).toBe(3)
+    expect(button(view, '加载更多素材').exists()).toBe(true)
+  },
+)
+
 it('首次操作限流可再次提交，原结果未知后的限流保留原请求', async () => {
   login([], ['guide_recommendations'])
   const guide = {
@@ -561,6 +822,90 @@ it('推荐候选旧页变更后沿当时筛选重查首批，旧游标和候选�
   expect(view.text()).not.toContain(row.title)
 })
 
+it('选图器在搜索条件变动及失败期间不能选用旧的已加载图片', async () => {
+  login([], ['banner_configuration'])
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, {
+      createObjectURL: vi.fn().mockReturnValue('blob:private-search-result'),
+      revokeObjectURL: vi.fn(),
+    }),
+  )
+  respondWith((input) => {
+    if (typeof input !== 'string') return new Response(null, { status: 404 })
+    if (input.endsWith('/home/hero')) return response({ mode: 'default', version: 1 })
+    if (input.startsWith(libraryURL + '?'))
+      return input.includes('keyword=')
+        ? new Response(null, { status: 503 })
+        : response({ items: [assetA], next_cursor: 'old' })
+    if (input === assetA.preview_url)
+      return new Response('已授权图片', { headers: { 'Content-Type': 'image/jpeg' } })
+    return new Response(null, { status: 404 })
+  })
+  const view = await open('/operations/home-hero')
+  await button(view, '更换背景图').trigger('click')
+  await flushPromises()
+  await view.get('.asset-option img').trigger('load')
+  expect(view.get('.asset-option').attributes('disabled')).toBeUndefined()
+  await view.get('.asset-picker input').setValue('其他图')
+  expect(view.get('.asset-option').attributes('disabled')).toBeDefined()
+  expect(button(view, '加载更多素材').attributes('disabled')).toBeDefined()
+  await view.get('.asset-option').trigger('click')
+  expect(view.text()).toContain('请选择一张已审素材后发布')
+  await view.get('.asset-picker form.experience-filters').trigger('submit')
+  await flushPromises()
+  expect(view.find('.asset-option').exists()).toBe(false)
+  expect(view.text()).not.toContain('加载更多素材')
+})
+
+it('轮播正式文章保存使用可预览的规范值，控件保留原串内的换行供拒绝', async () => {
+  login([], ['banner_configuration'])
+  const shortURL = 'https://mp.weixin.qq.com/s/ABcd_12'
+  const banner = {
+    id,
+    title: '文章轮播',
+    image_asset_id: 'pavilion',
+    image_url: '/api/v1/home/banner-assets/pavilion',
+    preview_url: assetA.preview_url,
+    position: 2,
+    online: false,
+    target: { kind: 'article', article_url: shortURL },
+    version: 3,
+  }
+  const writes: RequestInit[] = []
+  respondWith((input, init = {}) => {
+    if (typeof input !== 'string') return new Response(null, { status: 404 })
+    if (input.includes('/home/banner-events') || input.startsWith(libraryURL + '?'))
+      return response({ items: [] })
+    if (input.includes('/home/banners?')) return response({ items: [banner] })
+    if (input.endsWith('/home/banners/' + id) && init.method === 'PATCH') {
+      writes.push(init)
+      return response({ ...banner, version: 4 })
+    }
+    return new Response(null, { status: 404 })
+  })
+  const view = await open('/operations/home-banners')
+  await button(view, '编辑轮播').trigger('click')
+  await flushPromises()
+  const article = view.get('#home-banner-editor textarea')
+  const input = 'https://mp.weixin.qq.com/s/AB\ncd_12'
+  await article.setValue(input)
+  expect(fieldValue(article.element)).toBe(input)
+  expect(article.attributes('aria-invalid')).toBe('true')
+  expect(view.find('#home-banner-editor a').exists()).toBe(false)
+  await view.get('#home-banner-editor').trigger('submit')
+  expect(writes).toHaveLength(0)
+  await article.setValue('\u3000\uFEFF' + shortURL + '\u3000')
+  expect(view.get('#home-banner-editor a').attributes('href')).toBe(shortURL)
+  await view.get('#home-banner-editor').trigger('submit')
+  await flushPromises()
+  expect(writes).toHaveLength(1)
+  expect(readBody(writes[0])).toMatchObject({
+    target: { kind: 'article', article_url: shortURL },
+    expected_version: 3,
+  })
+})
+
 it.each([undefined, id])('评论治理只显示自身隐藏位，根评论关联值 %s', async (rootId) => {
   login(['crisis_operator'])
   const row = {
@@ -596,6 +941,47 @@ it.each([undefined, id])('评论治理只显示自身隐藏位，根评论关联
   expect(view.text()).not.toContain('可公开')
 })
 
+it('原键恢复默认后查询到新版时提示当前首图，原键和原版本不变', async () => {
+  login([], ['banner_configuration'])
+  const hero = {
+    mode: 'custom',
+    version: 6,
+    image_asset_id: 'pavilion',
+    preview_url: '/api/v1/admin/home/banner-asset-images/pavilion',
+    kicker: '初始引导',
+    title: '首图第六版',
+    subtitle: '当前首图预览',
+  }
+  let updates = 0
+  transport.mockImplementation((input, init) => {
+    if (typeof input === 'string' && input.endsWith('/home/hero')) {
+      if (init?.method !== 'PUT') return Promise.resolve(response(hero))
+      return ++updates === 1
+        ? Promise.resolve(new Response(null, { status: 503 }))
+        : Promise.resolve(response({ ...hero, version: 8, title: '首图第八版' }))
+    }
+    if (typeof input === 'string' && input.includes('banner-assets?'))
+      return Promise.resolve(response({ items: [] }))
+    return Promise.resolve(new Response(null, { status: 404 }))
+  })
+  const view = await open('/operations/home-hero')
+  await button(view, '恢复默认').trigger('click')
+  await flushPromises()
+  await button(view, '确认恢复默认').trigger('click')
+  await flushPromises()
+  await button(view, '核实上次操作').trigger('click')
+  await flushPromises()
+  const calls = transport.mock.calls.filter(([, init]) => init?.method === 'PUT')
+  expect(calls).toHaveLength(2)
+  expect(calls[1]?.[1]?.body).toBe(calls[0]?.[1]?.body)
+  expect(new Headers(calls[1]?.[1]?.headers).get('Idempotency-Key')).toBe(
+    new Headers(calls[0]?.[1]?.headers).get('Idempotency-Key'),
+  )
+  expect(view.text()).toContain('原操作已受理，之后已有更新。当前为自定义首图第 8 版。')
+  expect(view.text()).toContain('首图第八版')
+  expect(view.text()).not.toContain('固定首图已恢复默认')
+})
+
 it('主动查询和直接打开已读评论均不提示查询完成', async () => {
   login(['crisis_operator'])
   const comment = {
@@ -621,6 +1007,137 @@ it('主动查询和直接打开已读评论均不提示查询完成', async () =
   expect(view.text()).toContain('已读评论')
   expect(view.text()).not.toContain('查询已完成')
   expect(transport).toHaveBeenCalledTimes(2)
+})
+
+it('固定首图预览与保存同时规范空白、控制字符、换行和码点', async () => {
+  login([], ['banner_configuration'])
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, {
+      createObjectURL: vi.fn().mockReturnValue('blob:hero-preview'),
+      revokeObjectURL: vi.fn(),
+    }),
+  )
+  const original = {
+    mode: 'custom',
+    version: 4,
+    image_asset_id: 'pavilion',
+    preview_url: '/api/v1/admin/home/banner-asset-images/pavilion',
+    kicker: '首图引导',
+    title: '仍在生效的首图',
+    subtitle: '首图副标题',
+  }
+  const multiline = '甲🐟'.repeat(59) + '\n乙'
+  transport.mockImplementation((input, init) => {
+    if (input === original.preview_url)
+      return Promise.resolve(
+        new Response('有效文件响应', {
+          headers: { 'Content-Type': 'image/jpeg' },
+        }),
+      )
+    if (typeof input === 'string' && input.includes('banner-assets?'))
+      return Promise.resolve(response({ items: [] }))
+    if (init?.method === 'PUT')
+      return Promise.resolve(response({ ...original, version: 5, title: multiline }))
+    return Promise.resolve(response(original))
+  })
+  const view = await open('/operations/home-hero')
+  await view.get('img[src="blob:hero-preview"]').trigger('load')
+  const form = view.get('form.experience-editor')
+  const kicker = form.get('input')
+  const title = form.get('textarea')
+  await kicker.setValue('\uFEFF\u0085\uFEFF')
+  expect(view.get('.banner-preview figcaption span').text()).toBe('')
+  await form.trigger('submit')
+  expect(view.text()).toContain('引导文案须填写 1–80 个字符。')
+  await kicker.setValue('首图引导')
+  for (const control of ['\u0000', '\t', '\u007f', '\u0085']) {
+    await title.setValue(`甲${control}乙`)
+    await form.trigger('submit')
+    expect(view.text()).toContain('主标题包含不可用字符')
+  }
+  await title.setValue('🐟'.repeat(121))
+  await form.trigger('submit')
+  expect(view.text()).toContain('主标题须填写 1–120 个字符。')
+  expect(transport.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  await title.setValue(`\uFEFF\u0085 \r\n${multiline.replace('\n', '\r')}\uFEFF`)
+  expect(view.get('.banner-preview figcaption strong').text()).toBe(multiline)
+  await form.trigger('submit')
+  await flushPromises()
+  const update = transport.mock.calls.find(([, init]) => init?.method === 'PUT')
+  expect(readBody(update?.[1])).toEqual({
+    mode: 'custom',
+    image_asset_id: 'pavilion',
+    kicker: '首图引导',
+    title: multiline,
+    subtitle: '首图副标题',
+    crop: { x: 50, y: 50, scale: 1 },
+    expected_version: 4,
+  })
+})
+
+it('从裁切预览打开素材库并将手动裁切保存为首图版本', async () => {
+  login([], ['banner_configuration'])
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, {
+      createObjectURL: vi.fn().mockReturnValue('blob:approved-hero'),
+      revokeObjectURL: vi.fn(),
+    }),
+  )
+  const original = {
+    ...assetB,
+    title: '原始首图',
+    image_asset_id: 'home-hero-original',
+    preview_url: '/api/v1/admin/home/banner-asset-images/home-hero-original',
+    protected: true,
+  }
+  let published: unknown = {
+    mode: 'default',
+    version: 1,
+    image_asset_id: original.image_asset_id,
+    preview_url: original.preview_url,
+  }
+  respondWith((input, init) => {
+    if (input === original.preview_url || input === assetA.preview_url)
+      return new Response('已审图片', { headers: { 'Content-Type': 'image/jpeg' } })
+    if (typeof input === 'string' && input.includes('banner-assets?'))
+      return response({ items: [original, assetA] })
+    if (init?.method === 'PUT') {
+      const settings = readBody(init)
+      if (!settings || typeof settings !== 'object') throw new Error('缺少首图设置')
+      published = { ...settings, version: 2, preview_url: assetA.preview_url }
+    }
+    return response(published)
+  })
+  const view = await open('/operations/home-hero')
+  expect(view.find('section.asset-picker').exists()).toBe(false)
+  await button(view, '更换背景图').trigger('click')
+  await flushPromises()
+  expect(view.get('section.asset-picker').text()).toContain('原始首图')
+  const options = view.findAll('button.asset-option')
+  const asset = options.find((option) => option.text().includes('素材 A'))
+  if (!asset) throw new Error('缺少已审素材')
+  await asset.get('img').trigger('load')
+  await asset.trigger('click')
+  await flushPromises()
+  expect(view.find('section.asset-picker').exists()).toBe(false)
+  await view.get('section[aria-label="首图预览"] img').trigger('load')
+  const controls = view.findAll('.hero-crop-controls input[type="range"]')
+  expect(controls).toHaveLength(3)
+  await controls[0]?.setValue('1.72')
+  await controls[1]?.setValue('18')
+  await controls[2]?.setValue('73')
+  expect(view.get('.banner-preview').attributes('style')).toContain('--banner-position: 18% 73%')
+  await view.get('form.experience-editor').trigger('submit')
+  await flushPromises()
+  const update = transport.mock.calls.find(([, init]) => init?.method === 'PUT')
+  expect(readBody(update?.[1])).toMatchObject({
+    image_asset_id: 'pavilion',
+    crop: { x: 18, y: 73, scale: 1.72 },
+    expected_version: 1,
+  })
+  expect(view.text()).toContain('当前生效：自定义首图 · 第 2 版')
 })
 
 it('活动删除在独立弹窗二次确认，成功后自动更新活动列表', async () => {
@@ -657,6 +1174,177 @@ it('活动删除在独立弹窗二次确认，成功后自动更新活动列表'
   expect(transport.mock.calls[2]?.[0]).toBe('/api/v1/admin/events?limit=20')
   expect(view.text()).toContain('暂无征集活动')
   expect(view.text()).not.toContain(event.title)
+})
+
+function enableBannerImages() {
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, {
+      createObjectURL: vi.fn().mockReturnValue('blob:approved-hero'),
+      revokeObjectURL: vi.fn(),
+    }),
+  )
+}
+function fixtureHero(asset: typeof assetA = assetA) {
+  return {
+    mode: 'default',
+    version: 1,
+    image_asset_id: asset.image_asset_id,
+    preview_url: asset.preview_url,
+  }
+}
+
+it('关闭首图选图弹窗后在主页核实，正式发布携带新受理的图片', async () => {
+  login([], ['banner_configuration'])
+  enableBannerImages()
+  const writes: RequestInit[] = []
+  let updates = 0
+  let hero: unknown = fixtureHero()
+  respondWith((input, init = {}) => {
+    if (input === libraryURL && init.method === 'POST') {
+      writes.push(init)
+      return writes.length === 1 ? new Response(null, { status: 503 }) : response(assetB, 201)
+    }
+    if (input === libraryURL + '/' + assetB.asset_id) return response(assetDetail(assetB))
+    if (typeof input === 'string' && input.startsWith(libraryURL + '?'))
+      return response({ items: [assetA] })
+    if (input === assetA.preview_url || input === assetB.preview_url)
+      return new Response('授权图片', { headers: { 'Content-Type': 'image/jpeg' } })
+    if (init.method === 'PUT') {
+      const settings = readBody(init)
+      expect(settings).toMatchObject({
+        image_asset_id: assetB.image_asset_id,
+        title: '更换后的首图',
+      })
+      if (settings && typeof settings === 'object')
+        hero = { ...settings, version: 2, preview_url: assetB.preview_url }
+      updates++
+    }
+    return response(hero)
+  })
+  const view = await open('/operations/home-hero')
+  await view.get('.hero-crop-surface img').trigger('load')
+  await view.get('form.experience-editor textarea').setValue('更换后的首图')
+  await button(view, '更换背景图').trigger('click')
+  await flushPromises()
+  await button(view, '上传新素材').trigger('click')
+  await view.get('.asset-upload input:not([type=file])').setValue('核实后用作背景')
+  await chooseUploadFile(view, newUploadFile('hero.jpg'))
+  await view.get('form.asset-upload').trigger('submit')
+  await flushPromises()
+  await button(view, '关闭').trigger('click')
+  await flushPromises()
+  expect(view.find('.asset-picker').exists()).toBe(false)
+  await button(view, '核实上次上传').trigger('click')
+  await flushPromises()
+  expect(writes).toHaveLength(2)
+  const keys = writes.map((init) => new Headers(init.headers).get('Idempotency-Key'))
+  expect(keys[1]).toBe(keys[0])
+  expect(button(view, '保存并发布').attributes('disabled')).toBeDefined()
+  await view.get('main [hidden] img').trigger('load')
+  await flushPromises()
+  await view.get('.hero-crop-surface img').trigger('load')
+  expect(button(view, '保存并发布').attributes('disabled')).toBeUndefined()
+  await view.get('form.experience-editor').trigger('submit')
+  await flushPromises()
+  expect(updates).toBe(1)
+})
+
+it('收起首图上传保留文件，预览失败后重选同一张图可以恢复', async () => {
+  login([], ['banner_configuration'])
+  enableBannerImages()
+  let reads = 0
+  respondWith((input) => {
+    if (input === assetA.preview_url)
+      return ++reads === 1
+        ? new Response(null, { status: 503 })
+        : new Response('授权图片', { headers: { 'Content-Type': 'image/jpeg' } })
+    if (typeof input === 'string' && input.startsWith(libraryURL + '?'))
+      return response({ items: [assetA] })
+    return response(fixtureHero())
+  })
+  const view = await open('/operations/home-hero')
+  expect(view.get('.hero-crop-surface').text()).toContain('预览不可用')
+  await view.get('form.experience-editor textarea').setValue('保留正在编辑的文案')
+  await button(view, '更换背景图').trigger('click')
+  await flushPromises()
+  await view.get('.asset-option img').trigger('load')
+  await button(view, '上传新素材').trigger('click')
+  await view.get('.asset-upload input:not([type=file])').setValue('尚未提交的名称')
+  const file = newUploadFile('guard.jpg')
+  await chooseUploadFile(view, file)
+  await button(view, '收起上传').trigger('click')
+  const beforeLeave = new Event('beforeunload', { cancelable: true })
+  globalThis.dispatchEvent(beforeLeave)
+  expect(beforeLeave.defaultPrevented).toBe(true)
+  await button(view, '上传新素材').trigger('click')
+  expect(fieldValue(view.get('.asset-upload input:not([type=file])').element)).toBe(
+    '尚未提交的名称',
+  )
+  expect(view.get<HTMLInputElement>('input[type=file]').element.files?.[0]).toBe(file)
+  const { ElMessageBox } = await import('element-plus')
+  const confirm = vi.spyOn(ElMessageBox, 'confirm')
+  try {
+    confirm.mockRejectedValueOnce('cancel')
+    await view.get('.asset-option').trigger('click')
+    await flushPromises()
+    expect(view.get<HTMLInputElement>('input[type=file]').element.files?.[0]).toBe(file)
+    confirm.mockImplementationOnce(() =>
+      Promise.resolve('confirm' as Awaited<ReturnType<typeof ElMessageBox.confirm>>),
+    )
+    await view.get('.asset-option').trigger('click')
+    await flushPromises()
+    expect(view.find('.asset-picker').exists()).toBe(false)
+    expect(reads).toBe(3)
+    await view.get('.hero-crop-surface img').trigger('load')
+    expect(button(view, '保存并发布').attributes('disabled')).toBeUndefined()
+    expect(fieldValue(view.get('form.experience-editor textarea').element)).toBe(
+      '保留正在编辑的文案',
+    )
+  } finally {
+    confirm.mockRestore()
+  }
+})
+
+it('轮播删除已受理后列表失败，关闭删除弹窗且恢复只读', async () => {
+  login([], ['banner_configuration'])
+  const banner = {
+    id,
+    title: '待删轮播',
+    image_asset_id: assetA.image_asset_id,
+    preview_url: assetA.preview_url,
+    image_url: '/api/v1/home/banner-assets/pavilion',
+    position: 0,
+    online: false,
+    target: { kind: 'article', article_url: 'https://mp.weixin.qq.com/s/ABcd_12' },
+    version: 1,
+  }
+  let reads = 0
+  let deletes = 0
+  respondWith((input, init) => {
+    if (init?.method === 'DELETE') {
+      deletes++
+      return response({ id, version: 2, deleted: true })
+    }
+    if (typeof input === 'string' && input.includes('/home/banners?')) {
+      reads++
+      if (reads === 1) return response({ items: [banner] })
+      if (reads === 2) return new Response(null, { status: 503 })
+      return response({ items: [] })
+    }
+    return response({ items: [] })
+  })
+  const view = await open('/operations/home-banners')
+  await button(view, '删除轮播').trigger('click')
+  await button(view, '确认删除轮播').trigger('click')
+  await flushPromises()
+  expect(view.find('.el-dialog').exists()).toBe(false)
+  expect(view.text()).not.toContain('待删轮播')
+  expect(view.text()).toContain('轮播已删除，列表暂时未更新')
+  await button(view, '重试读取轮播列表').trigger('click')
+  await flushPromises()
+  expect(reads).toBe(3)
+  expect(deletes).toBe(1)
 })
 
 it('征集设置已追加活动时自动刷新不回退首批', async () => {

@@ -81,6 +81,24 @@ export const menu: MenuItem[] = [
     permission: 'guide_recommendations',
   },
   {
+    path: '/operations/home-hero',
+    group: '活动运营',
+    title: '固定首图',
+    permission: 'banner_configuration',
+  },
+  {
+    path: '/operations/home-banners',
+    group: '活动运营',
+    title: '首页轮播',
+    permission: 'banner_configuration',
+  },
+  {
+    path: '/operations/banner-assets',
+    group: '活动运营',
+    title: '轮播素材',
+    permission: 'banner_configuration',
+  },
+  {
     path: '/operations/events',
     group: '活动运营',
     title: '征集活动',
@@ -173,6 +191,18 @@ export const router = createRouter({
     {
       path: '/guides/recommendations',
       component: () => import('@/views/community/GuideRecommendationsView.vue'),
+    },
+    {
+      path: '/operations/home-hero',
+      component: () => import('@/views/community/HomeHeroView.vue'),
+    },
+    {
+      path: '/operations/home-banners',
+      component: () => import('@/views/community/HomeBannersView.vue'),
+    },
+    {
+      path: '/operations/banner-assets',
+      component: () => import('@/views/community/BannerAssetsView.vue'),
     },
     {
       path: '/operations/events',
