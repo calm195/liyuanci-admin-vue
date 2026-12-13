@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, reactive, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteUpdate, useRoute } from 'vue-router'
 import NumberedPagination from '@/components/NumberedPagination.vue'
@@ -99,20 +100,28 @@ watch(
   { flush: 'sync' },
 )
 function submitSearch() {
-  return runRead(
-    () =>
-      search({ ...draft, name: draft.name.trim(), student_number: draft.student_number.trim() }),
-    '查询已完成',
+  return runRead(() =>
+    search({ ...draft, name: draft.name.trim(), student_number: draft.student_number.trim() }),
   )
 }
 function resetSearch() {
   Object.assign(draft, defaults)
-  return runRead(() => search(), '查询已完成')
+  return runRead(() => search())
 }
 function resizePage(size: number) {
   pageSize.value = size
   return refreshList()
 }
+useAutomaticRefresh(
+  () => refreshList(),
+  () =>
+    allowed() &&
+    !listBusy.value &&
+    !selected.value &&
+    !editorOpen.value &&
+    !uncertain.value &&
+    pageNumber.value === 1,
+)
 </script>
 
 <template>
@@ -168,13 +177,6 @@ function resizePage(size: number) {
           <h2 id="case-list-title" class="experience-list-title">
             {{ history ? '已处理案件' : '待审核案件' }}
           </h2>
-
-          <button
-            :disabled="listBusy || editorOpen"
-            @click="runRead(() => refreshList(), '查询已完成')"
-          >
-            刷新列表
-          </button>
         </div>
         <form v-if="history" class="identity-filters" @submit.prevent="submitSearch">
           <label>
@@ -225,9 +227,7 @@ function resizePage(size: number) {
         <p v-if="listBusy" role="status">正在加载案件…</p>
         <FloatingNotice v-else-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
-          <button :disabled="editorOpen" @click="runRead(() => loadList(), '查询已完成')">
-            重试列表
-          </button>
+          <button :disabled="editorOpen" @click="runRead(() => loadList())">重试列表</button>
         </FloatingNotice>
         <p v-else-if="!items.length" class="experience-empty">
           {{ history ? (filtered ? '没有符合条件的审核记录' : '暂无审核历史') : '暂无待审核案件' }}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import PageSizeSelect from '@/components/PageSizeSelect.vue'
 import { useAutoSearch } from '@/composables/useAutoSearch'
@@ -84,6 +85,15 @@ function resizePage(size: number) {
   draft.limit = size
   return search()
 }
+useAutomaticRefresh(
+  () => search(),
+  () =>
+    workspace.allowed() &&
+    !busy.value &&
+    !dirty.value &&
+    !selectedUser.value &&
+    pageNumber.value === 1,
+)
 </script>
 <template>
   <FloatingNotice
@@ -104,7 +114,7 @@ function resizePage(size: number) {
           @compositionstart="automaticSearch.start"
           @compositionend="automaticSearch.end"
           @submit="automaticSearch.cancel"
-          @submit.prevent="runRead(() => search(), '查询已完成')"
+          @submit.prevent="runRead(() => search())"
         >
           <label>昵称关键词<input v-model="draft.nickname" autocomplete="off" /></label>
           <label
@@ -123,7 +133,6 @@ function resizePage(size: number) {
               </option>
             </select></label
           >
-          <button type="submit" :disabled="busy">刷新</button>
         </form>
         <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
         <FloatingNotice v-if="notice" :message="notice" tone="info">{{ notice }}</FloatingNotice>

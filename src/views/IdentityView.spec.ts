@@ -148,7 +148,7 @@ describe('T012 身份审核页面业务', () => {
     await processing()
     await wrapper?.get('form').trigger('submit')
     await button('确认提交').trigger('click')
-    expect(button('刷新列表').attributes('disabled')).toBeDefined()
+    expect(wrapper?.findAll('button').some((item) => item.text() === '刷新列表')).toBe(false)
     wrapper?.unmount()
     const pinia = getActivePinia()
     if (!pinia) throw new Error('缺少会话')
@@ -298,7 +298,8 @@ describe('T012 身份审核页面业务', () => {
     await flushPromises()
     await open()
     mocks.list.mockRejectedValueOnce(new Error('offline'))
-    await button('刷新列表').trigger('click')
+    await button('关闭案件').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(dialogText()).not.toContain('合成甲')
     mocks.list.mockResolvedValueOnce({ items: [], next_cursor: null })
@@ -309,7 +310,7 @@ describe('T012 身份审核页面业务', () => {
       items: [first],
       next_cursor: 'page-two',
     })
-    await button('刷新列表').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     await open()
     mocks.list.mockResolvedValueOnce({ items: [], next_cursor: null })
@@ -372,13 +373,13 @@ it('T012 读卡冲突时清除旧图片和决定，重读新版本后人工复�
 it('T012 刷新回到待审队列首页，避免沿用旧游标遗漏新增案件', async () => {
   await flushPromises()
   mocks.list.mockResolvedValueOnce({ items: [], next_cursor: 'next' })
-  await button('刷新列表').trigger('click')
+  globalThis.dispatchEvent(new Event('focus'))
   await flushPromises()
   mocks.list.mockResolvedValueOnce({ items: [], next_cursor: null })
   await button('下一页').trigger('click')
   await flushPromises()
   expect(mocks.list).toHaveBeenLastCalledWith('next', expect.any(AbortSignal), 'pending')
-  await button('刷新列表').trigger('click')
+  await button('上一页').trigger('click')
   await flushPromises()
   expect(mocks.list).toHaveBeenLastCalledWith(null, expect.any(AbortSignal), 'pending')
   expect(button('上一页').attributes('disabled')).toBeDefined()
@@ -585,13 +586,13 @@ it('切换到已处理时中止未完成的读卡，返回待审核后清除历�
   expect(dialogText()).toBe('')
 })
 
-it('切换标签时中止原列表，晚到的手动刷新结果和提示不进入已处理', async () => {
+it('切换标签时中止原列表，晚到的自动读取结果和提示不进入已处理', async () => {
   await flushPromises()
   const pendingList = deferred<Awaited<ReturnType<IdentityReviewClient['list']>>>()
   mocks.list.mockReturnValueOnce(pendingList.promise)
-  await button('刷新列表').trigger('click')
+  globalThis.dispatchEvent(new Event('focus'))
   const pendingSignal: unknown = mocks.list.mock.calls[1]?.[1]
-  expect(wrapper?.text()).toContain('正在处理，请稍候')
+  expect(wrapper?.text()).not.toContain('查询已完成')
 
   mocks.list.mockResolvedValueOnce({
     items: [{ ...second, status: 'approved', reviewed_at: '2026-11-05T01:30:00Z' }],

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import DashboardHotList from '@/components/DashboardHotList.vue'
@@ -93,7 +94,11 @@ function dateLabel(date?: string) {
   return date ? (data.value?.range === 'year' ? date.slice(0, 7) : date.slice(5)) : ''
 }
 onMounted(load)
-const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Boolean(error.value))
+const { feedback: readFeedback } = useOperationFeedback(() => Boolean(error.value))
+useAutomaticRefresh(
+  () => refresh(),
+  () => workspace.allowed() && !busy.value,
+)
 </script>
 <template>
   <FloatingNotice
@@ -103,11 +108,10 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
     :revision="readFeedback.revision"
   />
   <main class="experience-page dashboard" aria-label="首页">
-    <WorkspaceHeading title="数据总览" description="看见每一份心愿，照顾每一次相遇。"
-      ><button class="business-primary" :disabled="busy" @click="runRead(refresh, '查询已完成')">
-        刷新数据
-      </button></WorkspaceHeading
-    >
+    <WorkspaceHeading
+      title="数据总览"
+      description="看见每一份心愿，照顾每一次相遇。"
+    ></WorkspaceHeading>
     <FloatingNotice v-if="error" :message="error" tone="error" />
     <p v-if="busy" role="status">正在读取统计…</p>
     <template v-if="data">
@@ -132,7 +136,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
                 {{ chartMode === 'users' ? '用户增长趋势' : dashboardMetrics[chartMode] + '趋势' }}
               </h2>
               <p class="experience-muted">
-                北京时间 · {{ chartMode === 'new_users' ? '各期新增数量' : '期末累计数量' }}
+                {{ chartMode === 'new_users' ? '各期新增数量' : '期末累计数量' }}
               </p>
             </div>
             <div class="dashboard-ranges" role="group" aria-label="时间范围">

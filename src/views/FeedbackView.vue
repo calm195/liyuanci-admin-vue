@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, ref } from 'vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import NumberedPagination from '@/components/NumberedPagination.vue'
@@ -36,7 +37,7 @@ const revision = ref(0)
 let attempt: { id: string; reply: string; version: number; key: string } | null = null
 const workspace = useAdminWorkspace(clearAll)
 const client = createFeedbackClient(admin.session?.token ?? '', workspace.allowed)
-const { feedback, run } = useOperationFeedback(() => Boolean(listError.value))
+const { feedback } = useOperationFeedback(() => Boolean(listError.value))
 const replyLength = computed(() => [...reply.value.trim()].length)
 const replyValid = computed(() => replyLength.value >= 1 && replyLength.value <= 500)
 
@@ -172,6 +173,11 @@ async function submit() {
 onMounted(() => {
   void loadList()
 })
+useAutomaticRefresh(
+  () => loadList(),
+  () =>
+    workspace.allowed() && !listBusy.value && !selected.value && !writing.value && !uncertain.value,
+)
 </script>
 
 <template>
@@ -202,9 +208,6 @@ onMounted(() => {
               {{ tab.title }}
             </button>
           </div>
-          <button type="button" :disabled="listBusy" @click="run(() => loadList())">
-            刷新列表
-          </button>
         </div>
         <p v-if="listBusy" role="status">正在读取反馈…</p>
         <p v-else-if="listError" role="alert">{{ listError }}</p>
