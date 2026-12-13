@@ -126,7 +126,7 @@ try {
   assert.equal(await page.getByLabel('首日任务开始（北京时间）').inputValue(), '2026-12-07T09:00')
   await page.getByLabel('活动名称', { exact: true }).fill('一起度过冬天')
   await page.getByRole('button', { name: '保存活动草稿', exact: true }).click()
-  await page.getByRole('button', { name: '原样重试', exact: true }).waitFor()
+  await page.getByRole('button', { name: '核实本次操作', exact: true }).waitFor()
   assert.equal(await page.getByLabel('活动名称', { exact: true }).isDisabled(), true)
   // 路由离开只清展示，返回后继续保留原始命令与输入快照。
   await page
@@ -137,10 +137,10 @@ try {
   if (!(await activities.isVisible()))
     await menu.getByRole('button', { name: '包分配', exact: true }).click()
   await activities.click()
-  await page.getByRole('button', { name: '原样重试', exact: true }).waitFor()
+  await page.getByRole('button', { name: '核实本次操作', exact: true }).waitFor()
   assert.equal(await page.getByLabel('活动名称', { exact: true }).inputValue(), '一起度过冬天')
   assert.equal(await page.getByRole('button', { name: '返回活动列表' }).isDisabled(), true)
-  await page.getByRole('button', { name: '原样重试', exact: true }).click()
+  await page.getByRole('button', { name: '核实本次操作', exact: true }).click()
   await page.getByRole('heading', { name: '一起度过冬天', exact: true }).waitFor()
   assert.equal(commands.length, 2)
   assert.deepEqual(commands[0], commands[1])

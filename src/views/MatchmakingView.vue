@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
 import type { LibraryTask } from '@/types/matchmaking'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
@@ -28,7 +29,12 @@ const {
   ending,
   form,
   templates,
-  reason,
+  reviewReason,
+  cancelReason,
+  endReason,
+  reviewPending,
+  closeReview,
+  closeEnd,
   busy,
   writing,
   pending,
@@ -74,6 +80,8 @@ const {
   addTemplate,
   saveTemplates,
 } = useMatchmaking(libraryOnly)
+const reviewRetry = ref<HTMLButtonElement | null>(null)
+watch(reviewRetry, (button) => button?.focus(), { flush: 'post' })
 const libraryEditorOpen = ref(false)
 function openLibraryEditor(task?: LibraryTask) {
   if (locked.value) return
@@ -117,6 +125,16 @@ function time(value: string) {
     hour12: false,
   }).format(new Date(value))
 }
+useAutomaticRefresh(
+  () => refresh(),
+  () =>
+    workspace.allowed() &&
+    !locked.value &&
+    !selected.value &&
+    !libraryEditorOpen.value &&
+    (!libraryOpen.value || libraryOnly) &&
+    !conflict.value,
+)
 </script>
 <template>
   <main
@@ -166,11 +184,8 @@ function time(value: string) {
         >
           新建任务
         </button>
-        <button v-else :disabled="locked" @click="runRead(refresh, '页面数据已刷新')">
-          重新读取
-        </button>
       </WorkspaceHeading>
-      <FloatingNotice v-if="error" :message="error" tone="error" />
+      <FloatingNotice v-if="error" :message="error" :tone="pending ? 'uncertain' : 'error'" />
       <FloatingNotice v-if="notice" :message="notice" tone="success" />
       <FloatingNotice
         v-if="feedback.message"
@@ -179,17 +194,20 @@ function time(value: string) {
         :revision="feedback.revision"
       />
       <section v-if="autoPending && libraryOnly" class="match-alert" aria-label="待确认自动分配">
-        <p>有自动分配操作结果尚未确认，请返回活动维护核实原请求。</p>
+        <p>自动分配暂待核实，请返回活动维护查看。</p>
         <RouterLink to="/matchmaking">返回活动维护</RouterLink>
       </section>
-      <section v-if="pending" class="match-alert" aria-label="待确认操作">
+      <section v-if="pending && !reviewPending" class="match-alert" aria-label="待确认操作">
         <p>
-          {{ pending.title }}的结果尚未确认，表单已锁定。重试会使用同一份内容，不会创建另一项操作。
+          {{ error || `未收到「${pending.title}」的有效回复。请先核实本次操作。` }}
         </p>
         <RouterLink v-if="pendingOnOtherPage" :to="pendingOnOtherPage">前往原页面核实</RouterLink>
-        <button v-else :disabled="writing || busy" @click="runPending">原样重试</button>
+        <button v-else :disabled="writing || busy" @click="runPending">核实本次操作</button>
       </section>
-      <p v-if="conflict" role="alert">当前数据已变化，请点击“重新读取”，核对后再操作。</p>
+      <p v-if="conflict" role="alert">
+        当前数据已变化，请核对最新版本后再操作。
+        <button type="button" :disabled="locked" @click="runRead(refresh)">核对最新版本</button>
+      </p>
       <p v-if="busy || writing" role="status">
         {{ writing ? '正在提交，请稍候…' : '正在读取数据…' }}
       </p>
@@ -205,8 +223,7 @@ function time(value: string) {
           </button>
         </div>
         <div v-if="libraryOnly" class="experience-toolbar">
-          <button :disabled="locked" @click="runRead(refresh, '页面数据已刷新')">刷新任务</button
-          ><span class="experience-muted">共 {{ libraryTotal }} 项任务</span>
+          <span class="experience-muted">共 {{ libraryTotal }} 项任务</span>
         </div>
         <WorkspaceDrawer
           presentation="dialog"
@@ -255,7 +272,7 @@ function time(value: string) {
                 :disabled="writing || busy"
                 @click="runPending"
               >
-                原样重试</button
+                核实本次操作</button
               ><button
                 v-else
                 class="business-primary"
@@ -337,7 +354,6 @@ function time(value: string) {
                 全部活动 <span class="experience-muted">{{ total }}</span>
               </h2>
             </div>
-            <button :disabled="locked" @click="runRead(refresh, '页面数据已刷新')">刷新列表</button>
           </div>
           <div v-if="activities.length" class="business-table">
             <table>
@@ -367,7 +383,7 @@ function time(value: string) {
                     <button
                       class="match-activity"
                       :disabled="locked"
-                      @click="runRead(() => open(activity.id), '活动详情已读取')"
+                      @click="runRead(() => open(activity.id))"
                     >
                       管理活动
                     </button>
@@ -407,7 +423,7 @@ function time(value: string) {
               aria-label="活动设置"
             >
               <h2>{{ selected === 'new' ? '新建活动草稿' : '活动设置' }}</h2>
-              <p>所有时间均为北京时间。活动发布后，名称、说明和时间安排将冻结。</p>
+              <p>活动发布后，名称、说明和时间安排将冻结。</p>
               <form
                 v-if="selected === 'new' || detail?.activity.status === 'draft'"
                 @submit.prevent="saveActivity"
@@ -438,7 +454,8 @@ function time(value: string) {
                   </label>
                   <div class="match-form-grid">
                     <label v-for="field in activityDateFields" :key="field.key"
-                      >{{ field.label }}（北京时间）<input
+                      >{{ field.label
+                      }}<input
                         v-model="form[field.key]"
                         :name="field.key"
                         type="datetime-local"
@@ -487,7 +504,7 @@ function time(value: string) {
                 <template v-if="detail.activity.status !== 'cancelled'">
                   <label
                     >取消原因<input
-                      v-model="reason"
+                      v-model="cancelReason"
                       :disabled="locked"
                       maxlength="200"
                       placeholder="说明取消活动的原因"
@@ -528,7 +545,7 @@ function time(value: string) {
                           :disabled="
                             locked || !canPair || row.status !== 'approved' || !row.eligible
                           "
-                          @click="runRead(() => recommend(row), '候选已更新')"
+                          @click="runRead(() => recommend(row))"
                         >
                           推荐候选
                         </button>
@@ -538,37 +555,60 @@ function time(value: string) {
                 </table>
               </div>
               <p v-if="!detail.enrollments.length">本页暂无报名记录。</p>
-              <section v-if="review" class="match-card" aria-label="报名审核详情">
-                <h3>{{ review.profile?.name ?? '报名资料' }}</h3>
-                <MatchmakingProfile v-if="review.profile" :profile="review.profile" />
-                <p v-if="review.reason">当前说明：{{ review.reason }}</p>
-                <label
-                  >审核说明<input
-                    v-model="reason"
-                    :disabled="locked"
-                    maxlength="200"
-                    placeholder="驳回时必填，说明需要修改的内容"
-                /></label>
-                <div class="match-actions">
-                  <button
-                    :disabled="
-                      locked ||
-                      conflict ||
-                      !canReview ||
-                      review.status !== 'pending' ||
-                      !review.profile
-                    "
-                    @click="decide('approved')"
-                  >
-                    通过报名</button
-                  ><button
-                    :disabled="locked || conflict || !canReview || review.status !== 'pending'"
-                    @click="decide('rejected')"
-                  >
-                    驳回报名</button
-                  ><button :disabled="locked" @click="review = null">关闭详情</button>
-                </div>
-              </section>
+              <WorkspaceDrawer
+                :open="review !== null"
+                :title="review?.profile?.name ? '审核报名 · ' + review.profile.name : '审核报名'"
+                :busy="locked"
+                presentation="dialog"
+                centered
+                :dirty="!reviewPending && !!reviewReason"
+                @close="closeReview"
+              >
+                <template v-if="review">
+                  <MatchmakingProfile v-if="review.profile" :profile="review.profile" />
+                  <p v-if="review.reason">当前说明：{{ review.reason }}</p>
+                  <label
+                    >审核说明<input
+                      v-model="reviewReason"
+                      :disabled="locked"
+                      maxlength="200"
+                      placeholder="驳回时必填，说明需要修改的内容"
+                  /></label>
+                  <p v-if="error" role="alert">{{ error }}</p>
+                  <div v-if="reviewPending" class="match-actions">
+                    <button
+                      v-if="!writing"
+                      ref="reviewRetry"
+                      class="business-primary"
+                      type="button"
+                      :disabled="busy"
+                      @click="runPending"
+                    >
+                      核实本次审核
+                    </button>
+                    <p v-else role="status">正在提交审核…</p>
+                  </div>
+                  <div v-else class="match-actions">
+                    <button
+                      :disabled="
+                        locked ||
+                        conflict ||
+                        !canReview ||
+                        review.status !== 'pending' ||
+                        !review.profile
+                      "
+                      @click="decide('approved')"
+                    >
+                      通过报名</button
+                    ><button
+                      :disabled="locked || conflict || !canReview || review.status !== 'pending'"
+                      @click="decide('rejected')"
+                    >
+                      驳回报名</button
+                    ><button type="button" data-overlay-close :disabled="locked">关闭详情</button>
+                  </div>
+                </template>
+              </WorkspaceDrawer>
               <section v-if="source" class="match-section" aria-label="推荐候选">
                 <h3>为 {{ source.profile?.name ?? '所选报名者' }} 推荐</h3>
                 <p>分数用于运营参考。配对结果发布且到活动开始时间后，用户才会看到对方资料。</p>
@@ -650,14 +690,12 @@ function time(value: string) {
                 </button>
                 <form v-if="ending?.id === row.id" class="match-section" @submit.prevent="endPair">
                   <label
-                    >解除原因<input v-model="reason" :disabled="locked" required maxlength="200"
+                    >解除原因<input v-model="endReason" :disabled="locked" required maxlength="200"
                   /></label>
                   <p>解除后双方将无法继续查看对方资料和任务。</p>
                   <div class="match-actions">
                     <button type="submit" :disabled="locked || conflict">确认解除</button
-                    ><button type="button" :disabled="locked" @click="ending = null">
-                      保留配对
-                    </button>
+                    ><button type="button" :disabled="locked" @click="closeEnd">保留配对</button>
                   </div>
                 </form>
               </article>

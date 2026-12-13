@@ -1,3 +1,4 @@
+import { describeUnconfirmedOperation } from '@/services/operation-result'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useAdminStore } from '@/stores/admin'
 import { useTraitCommands } from '@/stores/matchmaking-traits'
@@ -63,7 +64,7 @@ export function useMatchmakingTraits() {
     error.value = ''
     notice.value = ''
   }
-  async function load() {
+  async function load(background = false) {
     busy.value = true
     error.value = ''
     // 列表和词云共用已应用的筛选快照，编辑筛选表单不会悄悄改变翻页口径。
@@ -86,10 +87,12 @@ export function useMatchmakingTraits() {
         cloudTotal.value = result.cloud.total
       },
       (cause) => {
-        rows.value = []
-        cloud.value = []
-        total.value = 0
-        cloudTotal.value = 0
+        if (!background) {
+          rows.value = []
+          cloud.value = []
+          total.value = 0
+          cloudTotal.value = 0
+        }
         error.value = matchmakingErrorMessage(cause)
       },
       () => {
@@ -160,7 +163,7 @@ export function useMatchmakingTraits() {
           detail.value = null
           editorOpen.value = false
           error.value = matchmakingErrorMessage(cause)
-        } else error.value = '操作结果尚未确认，原请求已保留，请原样重试。'
+        } else error.value = describeUnconfirmedOperation(cause, '处理特质词条')
       },
       () => {
         writing.value = false
@@ -261,6 +264,7 @@ export function useMatchmakingTraits() {
     workspace,
     locked,
     search,
+    refresh: () => load(true),
     turn,
     inspect,
     retry,

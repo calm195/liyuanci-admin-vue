@@ -9,6 +9,8 @@ import {
   MatchmakingError,
   matchmakingErrorMessage,
 } from '@/services/matchmaking'
+import { useUnsavedChanges } from './useUnsavedChanges'
+import { describeUnconfirmedOperation, InvalidOperationReceipt } from '@/services/operation-result'
 import { matchmakingRoles } from '@/types/matchmaking'
 import type {
   Activity,
@@ -88,7 +90,9 @@ export function useMatchmaking(libraryOnly = false) {
     ending = ref<Pair | null>(null)
   const form = reactive(emptyForm()),
     templates = ref<TaskTemplate[]>([]),
-    reason = ref('')
+    reviewReason = ref(''),
+    cancelReason = ref(''),
+    endReason = ref('')
   const busy = ref(false),
     writing = ref(false)
   const commands = useMatchmakingCommands()
@@ -113,6 +117,23 @@ export function useMatchmaking(libraryOnly = false) {
     () =>
       busy.value || writing.value || !!pending.value || autoWriting.value || !!autoPending.value,
   )
+  const reviewPending = computed(
+    () => !!review.value && pending.value?.path.endsWith(`/enrollments/${review.value.id}/review`),
+  )
+  const formBaseline = ref(JSON.stringify(form))
+  const confirmDiscardActivity = useUnsavedChanges(
+    () => !!selected.value && !pending.value && JSON.stringify(form) !== formBaseline.value,
+    '离开将放弃尚未保存的活动设置。',
+    { guardRoute: () => !libraryOnly },
+  )
+  function closeReview() {
+    review.value = null
+    reviewReason.value = ''
+  }
+  function closeEnd() {
+    ending.value = null
+    endReason.value = ''
+  }
   const detailTotal = computed(() =>
     Math.max(detail.value?.total ?? 0, detail.value?.pair_total ?? 0),
   )
@@ -135,11 +156,12 @@ export function useMatchmaking(libraryOnly = false) {
     selected.value = ''
     candidates.value = []
     source.value = null
-    review.value = null
-    ending.value = null
+    closeReview()
+    closeEnd()
     templates.value = []
-    reason.value = ''
+    cancelReason.value = ''
     Object.assign(form, emptyForm())
+    formBaseline.value = JSON.stringify(form)
   }
   function clear() {
     clearDetail()
@@ -169,9 +191,10 @@ export function useMatchmaking(libraryOnly = false) {
     templates.value = value.templates.map((item) => ({ ...item }))
     candidates.value = []
     source.value = null
-    review.value = null
-    ending.value = null
-    reason.value = ''
+    closeReview()
+    closeEnd()
+    cancelReason.value = ''
+    formBaseline.value = JSON.stringify(form)
     conflict.value = false
   }
   async function loadActivities() {
@@ -336,8 +359,8 @@ export function useMatchmaking(libraryOnly = false) {
       error.value = '页面地址更新失败，请重试或刷新页面。'
     }
   }
-  function showList() {
-    if (locked.value) return
+  async function showList() {
+    if (locked.value || !(await confirmDiscardActivity())) return
     clearDetail()
     libraryOpen.value = false
     void rememberLocation()
@@ -379,14 +402,22 @@ export function useMatchmaking(libraryOnly = false) {
   }
   async function runPending() {
     const command = pending.value
-    if (!command || pendingOnOtherPage.value || writing.value || busy.value) return
+    if (!command || pendingOnOtherPage.value || writing.value || busy.value || !workspace.allowed())
+      return
+    const reviewTarget = /\/enrollments\/([^/]+)\/review$/u.exec(command.path)?.[1]
     writing.value = true
     error.value = ''
     notice.value = ''
     await workspace.run(
-      (signal) => client.execute(command, signal),
+      async (signal) => {
+        const receipt = await client.execute(command, signal)
+        if (reviewTarget && receipt.id !== reviewTarget) throw new InvalidOperationReceipt()
+        return receipt
+      },
       async (receipt) => {
         commands.clear()
+        if (reviewTarget) closeReview()
+        if ('title' in command.body) formBaseline.value = JSON.stringify(form)
         if (command.path.startsWith(libraryPath)) {
           libraryEditID.value = ''
           Object.assign(libraryForm, emptyLibraryTask())
@@ -422,7 +453,10 @@ export function useMatchmaking(libraryOnly = false) {
           commands.clear()
           conflict.value = cause.status === 409
         } else {
-          error.value = '操作结果尚未确认，已保留原请求，请原样重试。'
+          error.value = describeUnconfirmedOperation(
+            cause,
+            reviewTarget ? '审核报名' : command.title,
+          )
         }
       },
       () => {
@@ -484,7 +518,7 @@ export function useMatchmaking(libraryOnly = false) {
       const lastUnlock =
         input.days === 1 ? Date.parse(input.starts_at) : firstDay + (input.days - 1) * 86400000
       if (lastUnlock >= Date.parse(input.ends_at))
-        throw new Error('活动结束时间必须晚于最后一天任务的解锁时间（北京时间零点）。')
+        throw new Error('活动结束时间必须晚于最后一天任务的解锁时间（零点）。')
       await submit('', selected.value === 'new' ? 'POST' : 'PUT', input, '保存活动')
     } catch (cause) {
       error.value = matchmakingErrorMessage(cause)
@@ -500,7 +534,7 @@ export function useMatchmaking(libraryOnly = false) {
     )
       return
     const titles = { publish: '发布活动', cancel: '取消活动', 'results/publish': '发布配对结果' }
-    if (action === 'cancel' && !reason.value.trim()) {
+    if (action === 'cancel' && !cancelReason.value.trim()) {
       error.value = '请填写取消原因。'
       return
     }
@@ -524,28 +558,32 @@ export function useMatchmaking(libraryOnly = false) {
     await submit(
       `/${action}`,
       'POST',
-      { expected_version: activity.version, reason: reason.value.trim() },
+      {
+        expected_version: activity.version,
+        reason: action === 'cancel' ? cancelReason.value.trim() : '',
+      },
       titles[action],
     )
   }
   function inspect(enrollment: Enrollment) {
     if (locked.value) return
     review.value = enrollment
-    reason.value = ''
+    reviewReason.value = ''
+    error.value = ''
     source.value = null
     candidates.value = []
   }
   async function decide(decision: 'approved' | 'rejected') {
     const row = review.value
     if (!row || !canReview.value || row.status !== 'pending') return
-    if (decision === 'rejected' && !reason.value.trim()) {
+    if (decision === 'rejected' && !reviewReason.value.trim()) {
       error.value = '请填写驳回原因。'
       return
     }
     await submit(
       `/enrollments/${row.id}/review`,
       'POST',
-      { expected_version: row.version, decision, reason: reason.value.trim() },
+      { expected_version: row.version, decision, reason: reviewReason.value.trim() },
       decision === 'approved' ? '通过报名' : '驳回报名',
     )
   }
@@ -589,19 +627,19 @@ export function useMatchmaking(libraryOnly = false) {
   function prepareEnd(row: Pair) {
     if (locked.value) return
     ending.value = row
-    reason.value = ''
+    endReason.value = ''
   }
   async function endPair() {
     const row = ending.value
     if (!row) return
-    if (!reason.value.trim()) {
+    if (!endReason.value.trim()) {
       error.value = '请填写解除原因。'
       return
     }
     await submit(
       `/pairs/${row.id}/end`,
       'POST',
-      { expected_version: row.version, reason: reason.value.trim() },
+      { expected_version: row.version, reason: endReason.value.trim() },
       '解除配对',
     )
   }
@@ -641,14 +679,15 @@ export function useMatchmaking(libraryOnly = false) {
     () =>
       !writing.value &&
       !autoWriting.value &&
+      !reviewPending.value &&
       (!pending.value ||
-        window.confirm(
-          '操作结果尚未确认。原请求将保留在当前会话内存，返回后可原样重试。确认离开？',
-        )),
+        window.confirm('这项操作还需核实。离开后，可在本次登录期间返回继续核实。确认离开？')),
   )
-  onBeforeRouteUpdate(
-    () => !writing.value && !autoWriting.value && !pending.value && !autoPending.value,
-  )
+  onBeforeRouteUpdate((to, from) => {
+    if (writing.value || autoWriting.value || pending.value || autoPending.value) return false
+    if (to.query['activity'] !== from.query['activity']) return confirmDiscardActivity()
+    return true
+  })
   watch(
     () => route.query['activity'],
     async (value) => {
@@ -711,7 +750,12 @@ export function useMatchmaking(libraryOnly = false) {
     ending,
     form,
     templates,
-    reason,
+    reviewReason,
+    cancelReason,
+    endReason,
+    reviewPending,
+    closeReview,
+    closeEnd,
     busy,
     writing,
     pending,

@@ -138,10 +138,10 @@ describe('包分配工作台', () => {
     await wrapper.get('input[name="title"]').setValue('保留原始标题')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.text()).toContain('结果尚未确认')
+    expect(wrapper.text()).toContain('请核实本次操作')
     expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined()
     const first = writes()[0]
-    await button('原样重试').trigger('click')
+    await button('核实本次操作').trigger('click')
     await flushPromises()
     expect(writes()[1]?.[1]?.body).toBe(first?.[1]?.body)
     expect(writes()[1]?.[1]?.headers).toEqual(first?.[1]?.headers)
@@ -150,7 +150,7 @@ describe('包分配工作台', () => {
   it('待审核报名不具备配对资格时仍可审核，提交报名版本', async () => {
     transport.mockImplementation((input, init) =>
       init?.method === 'POST'
-        ? response(fixture.receipt)
+        ? response({ ...fixture.receipt, data: { id: fixture.workspace.data.enrollments[0]?.id } })
         : requestURL(input).includes(`${fixture.workspace.data.activity.id}?`)
           ? response({
               ...fixture.workspace,
@@ -179,6 +179,92 @@ describe('包分配工作台', () => {
       decision: 'approved',
       reason: '',
     })
+  })
+  it.each([
+    ['通过报名', 'approved', ''],
+    ['驳回报名', 'rejected', '报名条件未满足'],
+  ])('报名弹窗可核实中断的%s，沿用原决定及请求键', async (label, decision, reason) => {
+    const data = fixture.workspace.data
+    let posts = 0
+    transport.mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        posts++
+        if (posts === 1) return Promise.reject(new TypeError('模拟连接中断'))
+        if (posts === 2) return Promise.resolve(new Response(null, { status: 429 }))
+        return response({ ...fixture.receipt, data: { id: data.enrollments[0]?.id } })
+      }
+      return requestURL(input).includes(data.activity.id + '?')
+        ? response({
+            ...fixture.workspace,
+            data: {
+              ...data,
+              activity: { ...data.activity, status: 'published', phase: 'registration' },
+            },
+          })
+        : response(fixture.list)
+    })
+    await openActivity()
+    await button('报名审核').trigger('click')
+    await button('查看与审核').trigger('click')
+    await wrapper.get('.el-dialog input').setValue(reason)
+    await button(label).trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.el-dialog').text()).toContain('连接异常')
+    expect(wrapper.get('.el-dialog button.business-primary').text()).toBe('核实本次审核')
+    expect(wrapper.get('.el-dialog input').attributes('disabled')).toBeDefined()
+    await button('核实本次审核').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.el-dialog').text()).toContain('过于频繁')
+    await button('核实本次审核').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.el-dialog').exists()).toBe(false)
+    expect(writes()).toHaveLength(3)
+    expect(
+      new Set(writes().map(([, init]) => new Headers(init?.headers).get('Idempotency-Key'))).size,
+    ).toBe(1)
+    for (const [, init] of writes())
+      expect(requestBody(init?.body)).toMatchObject({ decision, reason })
+  })
+
+  it('放弃报名说明后，取消活动仍使用单独填写的原因', async () => {
+    const data = fixture.workspace.data
+    transport.mockImplementation((input, init) =>
+      init?.method === 'POST'
+        ? response(fixture.receipt)
+        : requestURL(input).includes(data.activity.id + '?')
+          ? response({
+              ...fixture.workspace,
+              data: {
+                ...data,
+                activity: { ...data.activity, status: 'published', phase: 'registration' },
+              },
+            })
+          : response(fixture.list),
+    )
+    const { ElMessageBox } = await import('element-plus')
+    const discard = vi
+      .spyOn(ElMessageBox, 'confirm')
+      .mockImplementation(() =>
+        Promise.resolve('confirm' as Awaited<ReturnType<typeof ElMessageBox.confirm>>),
+      )
+    try {
+      await openActivity()
+      await button('报名审核').trigger('click')
+      await button('查看与审核').trigger('click')
+      await wrapper.get('.el-dialog input').setValue('报名专用说明')
+      await button('关闭详情').trigger('click')
+      await flushPromises()
+      expect(discard).toHaveBeenCalledOnce()
+      await button('活动设置').trigger('click')
+      const input = wrapper.get('input[placeholder="说明取消活动的原因"]')
+      expect(input.element).toHaveProperty('value', '')
+      await input.setValue('活动取消专用说明')
+      await button('取消活动').trigger('click')
+      await flushPromises()
+      expect(requestBody(writes()[0]?.[1]?.body)['reason']).toBe('活动取消专用说明')
+    } finally {
+      discard.mockRestore()
+    }
   })
   it('模板已发布后冻结编辑，换号后清除敏感资料', async () => {
     transport.mockImplementation((input) =>
@@ -311,7 +397,7 @@ describe('包分配工作台', () => {
     expect(wrapper.get('input[name="title"]').element).toHaveProperty('value', '待确认的新活动')
     expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined()
     expect(button('← 返回活动列表').attributes('disabled')).toBeDefined()
-    await button('原样重试').trigger('click')
+    await button('核实本次操作').trigger('click')
     await flushPromises()
     expect(writes()).toHaveLength(2)
     expect(writes()[1]?.[1]?.body).toBe(original?.[1]?.body)

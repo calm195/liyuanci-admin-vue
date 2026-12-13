@@ -90,7 +90,7 @@ function writes() {
   return transport.mock.calls.filter((call) => call[1]?.method === 'POST')
 }
 describe('特质管理', () => {
-  it('新增在抽屉中填写分类与理由，结果未知时关闭抽屉仍能原样重试', async () => {
+  it('新增在抽屉中填写分类与理由，结果未知时关闭抽屉仍能核实词条操作', async () => {
     await button('新增词条').trigger('click')
     await wrapper.get('#trait-editor input').setValue('摄影')
     await wrapper.get('#trait-editor select').setValue('interest')
@@ -102,11 +102,11 @@ describe('特质管理', () => {
     expect(writes()[0]?.[1]?.body).toBe(
       JSON.stringify({ name: '摄影', category: 'interest', reason: '补充兴趣分类' }),
     )
-    expect(wrapper.text()).toContain('原样重试')
+    expect(wrapper.text()).toContain('核实词条操作')
     await button('关闭详情').trigger('click')
     await flushPromises()
     expect(wrapper.find('#trait-editor').exists()).toBe(false)
-    await button('原样重试').trigger('click')
+    await button('核实词条操作').trigger('click')
     await flushPromises()
     expect(writes()).toHaveLength(2)
     expect(writes()[1]?.[1]?.headers).toEqual(writes()[0]?.[1]?.headers)
@@ -157,6 +157,8 @@ describe('特质管理', () => {
   it('驳回必填原因，未知结果离页后保留原请求重试', async () => {
     await button('查看与审核').trigger('click')
     await flushPromises()
+    await button('处理审核').trigger('click')
+    await flushPromises()
     await button('驳回词条').trigger('click')
     await flushPromises()
     expect(writes()).toHaveLength(0)
@@ -164,17 +166,17 @@ describe('特质管理', () => {
     transport.mockRejectedValueOnce(new TypeError('network'))
     await button('驳回词条').trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('尚未确认')
+    expect(wrapper.text()).toContain('核实词条操作')
     await router.push('/other')
     await flushPromises()
     await router.push('/matchmaking/traits')
     await flushPromises()
-    await button('原样重试').trigger('click')
+    await button('核实词条操作').trigger('click')
     await flushPromises()
     expect(writes()).toHaveLength(2)
     expect(writes()[0]?.[1]?.body).toBe(writes()[1]?.[1]?.body)
     expect(writes()[0]?.[1]?.headers).toEqual(writes()[1]?.[1]?.headers)
-    expect(wrapper.text()).not.toContain('原样重试')
+    expect(wrapper.text()).not.toContain('核实词条操作')
   })
   it('版本冲突关闭旧详情，必须重新读取后审核', async () => {
     await button('查看与审核').trigger('click')
@@ -182,6 +184,8 @@ describe('特质管理', () => {
     transport.mockResolvedValueOnce(
       new Response(JSON.stringify({ error_code: 'VERSION_CONFLICT' }), { status: 409 }),
     )
+    await button('处理审核').trigger('click')
+    await flushPromises()
     await button('通过审核').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('数据版本已变化')

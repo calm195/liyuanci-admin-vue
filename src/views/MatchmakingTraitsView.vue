@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import NumberedPagination from '@/components/NumberedPagination.vue'
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { useAutoSearch } from '@/composables/useAutoSearch'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import TraitWordCloud from '@/components/TraitWordCloud.vue'
@@ -27,6 +29,7 @@ const {
   workspace,
   locked,
   search,
+  refresh,
   turn,
   inspect,
   retry,
@@ -39,7 +42,20 @@ const {
   save,
 } = useMatchmakingTraits()
 const { feedback, run } = useOperationFeedback(() => !!error.value)
-const automaticSearch = useAutoSearch(search, () => !editorOpen.value)
+const reviewing = ref(false)
+const automaticSearch = useAutoSearch(search, () => !editorOpen.value && !reviewing.value)
+useAutomaticRefresh(
+  refresh,
+  () =>
+    workspace.allowed() && !locked.value && !detail.value && !reviewing.value && !editorOpen.value,
+)
+watch(detail, (item) => {
+  if (item?.status !== 'pending') reviewing.value = false
+})
+function closeReview() {
+  reviewing.value = false
+  reason.value = ''
+}
 </script>
 
 <template>
@@ -61,8 +77,8 @@ const automaticSearch = useAutoSearch(search, () => !editorOpen.value)
         class="experience-panel"
         aria-label="待确认操作"
       >
-        <p>操作结果尚未确认。原请求已保留，重试不会创建另一项操作。</p>
-        <button :disabled="busy || writing" @click="retry">原样重试</button>
+        <p>{{ error || '未收到本次词条操作的有效回复，请先核实。' }}</p>
+        <button :disabled="busy || writing" @click="retry">核实词条操作</button>
       </section>
       <section class="experience-panel experience-table-panel" aria-label="特质统计">
         <form
@@ -71,7 +87,7 @@ const automaticSearch = useAutoSearch(search, () => !editorOpen.value)
           @compositionstart="automaticSearch.start"
           @compositionend="automaticSearch.end"
           @submit="automaticSearch.cancel"
-          @submit.prevent="run(search, '筛选结果已更新')"
+          @submit.prevent="run(search)"
         >
           <fieldset class="experience-filters" :disabled="locked">
             <label class="trait-search"
@@ -188,10 +204,7 @@ const automaticSearch = useAutoSearch(search, () => !editorOpen.value)
                   </td>
                   <td>{{ row.heat }} 人</td>
                   <td>
-                    <button
-                      :disabled="locked"
-                      @click="run(() => inspect(row.id), '词条详情已读取')"
-                    >
+                    <button :disabled="locked" @click="run(() => inspect(row.id))">
                       {{ row.status === 'pending' ? '查看与审核' : '查看详情' }}
                     </button>
                   </td>
@@ -229,7 +242,7 @@ const automaticSearch = useAutoSearch(search, () => !editorOpen.value)
         </p>
       </section>
       <WorkspaceDrawer
-        :open="!!detail || editorOpen"
+        :open="(!!detail || editorOpen) && !reviewing"
         :title="editorOpen ? (detail ? '维护特质' : '新增词条') : (detail?.name ?? '特质详情')"
         :busy="writing"
         :dirty="pending ? false : undefined"
@@ -237,8 +250,8 @@ const automaticSearch = useAutoSearch(search, () => !editorOpen.value)
       >
         <p v-if="error" role="alert" class="experience-inline-error">{{ error }}</p>
         <section v-if="pending" aria-label="待确认操作" class="trait-pending">
-          <p>操作结果尚未确认，原请求已保留。</p>
-          <button :disabled="busy || writing" @click="retry">原样重试</button>
+          <p>{{ error || '请核实本次词条操作是否已生效。' }}</p>
+          <button :disabled="busy || writing" @click="retry">核实词条操作</button>
         </section>
         <form v-if="editorOpen" id="trait-editor" class="trait-editor" @submit.prevent="save">
           <fieldset :disabled="locked">
@@ -311,16 +324,6 @@ const automaticSearch = useAutoSearch(search, () => !editorOpen.value)
               命中记录较多，此处显示部分依据。
             </p>
           </section>
-          <section v-if="detail.status === 'pending'" class="experience-section">
-            <label class="trait-reason"
-              >审核说明（驳回必填）<textarea
-                v-model="reason"
-                maxlength="500"
-                rows="4"
-                :disabled="locked"
-              />
-            </label>
-          </section>
         </template>
         <template #footer
           ><div class="drawer-actions">
@@ -342,15 +345,57 @@ const automaticSearch = useAutoSearch(search, () => !editorOpen.value)
                 @click="edit"
               >
                 维护词条</button
-              ><template v-if="detail.status === 'pending'"
-                ><button :disabled="locked" @click="decide('rejected')">驳回词条</button
-                ><button class="business-primary" :disabled="locked" @click="decide('approved')">
-                  通过审核
-                </button></template
-              ></template
+              ><button
+                v-if="detail.status === 'pending'"
+                class="business-primary"
+                :disabled="locked"
+                @click="reviewing = true"
+              >
+                处理审核
+              </button></template
             >
           </div></template
         >
+      </WorkspaceDrawer>
+      <WorkspaceDrawer
+        :open="reviewing"
+        :busy="writing"
+        :dirty="pending ? false : undefined"
+        title="审核特质词条"
+        presentation="dialog"
+        centered
+        @close="closeReview"
+      >
+        <p>{{ detail?.name }}</p>
+        <label class="trait-reason">
+          审核说明（驳回必填）
+          <textarea v-model="reason" maxlength="500" rows="4" :disabled="locked" />
+        </label>
+        <p v-if="error" role="alert">{{ error }}</p>
+        <button v-if="pending" type="button" :disabled="writing" @click="retry">
+          核实词条操作
+        </button>
+        <template #footer>
+          <div class="drawer-actions">
+            <button type="button" data-overlay-close :disabled="writing">取消</button>
+            <button
+              type="button"
+              class="business-danger"
+              :disabled="locked"
+              @click="decide('rejected')"
+            >
+              驳回词条
+            </button>
+            <button
+              type="button"
+              class="business-primary"
+              :disabled="locked"
+              @click="decide('approved')"
+            >
+              通过审核
+            </button>
+          </div>
+        </template>
       </WorkspaceDrawer>
     </template>
     <p v-else role="alert">当前会话无权查看特质，请重新登录或联系管理员。</p>

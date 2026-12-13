@@ -52,7 +52,7 @@ async function openGenerate() {
 }
 async function openLatest() {
   opened.value = true
-  await run(refresh, '最近分配方案已读取')
+  await run(refresh)
 }
 const tab = ref<'pairs' | 'unmatched' | 'excluded'>('pairs'),
   page = ref(1)
@@ -116,12 +116,6 @@ function time(value: string) {
             <h2>全员自动分配</h2>
             <p>覆盖本活动全部报名者，保留已有配对，为未占用的合格报名者生成分配预览。</p>
           </div>
-          <button
-            :disabled="reading || writing || !!pending"
-            @click="run(refresh, '分配进度已刷新')"
-          >
-            刷新分配进度
-          </button>
         </div>
         <p>优先让更多人完成配对，再优化总分；同分方案随机选择。重新生成可能得到不同方案。</p>
         <FloatingNotice v-if="error" :message="error" tone="error" />

@@ -1,4 +1,6 @@
 import { ApiError } from './admin'
+import { createSessionTransport } from './session-transport'
+import { InvalidOperationReceipt } from './operation-result'
 import { record } from '@/types/admin'
 import {
   activityPhases,
@@ -21,7 +23,7 @@ import type {
   Workspace,
 } from '@/types/matchmaking'
 
-const invalid = () => new Error('包分配响应格式异常，请刷新或联系维护人员')
+const invalid = () => new InvalidOperationReceipt('包分配响应格式异常，请重新读取')
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
 function object(value: unknown) {
   if (!record(value)) throw invalid()
@@ -363,6 +365,7 @@ export function createMatchmakingClient(
   allowed: () => boolean,
   transport: typeof fetch = fetch,
 ) {
+  const { guard, request: send } = createSessionTransport(token, allowed, transport)
   async function request(
     path: string,
     signal: AbortSignal,
@@ -377,23 +380,15 @@ export function createMatchmakingClient(
     )
       throw new Error('无效包分配路径')
     const query = page === undefined ? '' : `?page=${integer(page, 1)}&limit=20`
-    const response = await transport(`/api/v1${path}${query}`, {
+    const response = await send(`/api/v1${path}${query}`, signal, {
       method: command?.method ?? 'GET',
-      signal,
-      cache: 'no-store',
-      credentials: 'omit',
-      redirect: 'error',
       headers: {
-        Authorization: `Bearer ${token}`,
         ...(command ? { 'Content-Type': 'application/json', 'Idempotency-Key': command.key } : {}),
       },
       ...(command ? { body: JSON.stringify(command.body) } : {}),
     })
-    signal.throwIfAborted()
-    if (!allowed()) throw new ApiError(403)
     const raw: unknown = await response.json().catch(() => undefined)
-    signal.throwIfAborted()
-    if (!allowed()) throw new ApiError(403)
+    guard(signal)
     if (!response.ok)
       throw new MatchmakingError(
         response.status,
