@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import { whisperStatusLabels } from '@/utils/dictionary-labels'
@@ -56,8 +57,28 @@ const {
   submit,
   reread,
 } = useWhisperReviews()
-const { feedback: readFeedback, run: runRead } = useOperationFeedback(
+const { feedback: readFeedback } = useOperationFeedback(
   () => Boolean(error.value) || Boolean(listError.value),
+)
+useAutomaticRefresh(
+  () => refresh(),
+  () =>
+    workspace.allowed() &&
+    !listBusy.value &&
+    !selectedId.value &&
+    !editorOpen.value &&
+    !uncertain.value &&
+    currentPage.value === 1,
+)
+useAutomaticRefresh(
+  reread,
+  () =>
+    workspace.allowed() &&
+    !!selectedId.value &&
+    !loading.value &&
+    !writing.value &&
+    !editorOpen.value &&
+    !uncertain.value,
 )
 </script>
 <template>
@@ -67,9 +88,9 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
     :tone="readFeedback.tone"
     :revision="readFeedback.revision"
   />
-  <main class="experience-page workflow" aria-label="树洞审核">
+  <main class="experience-page workflow" aria-label="悄悄话审核">
     <WorkspaceHeading
-      title="树洞审核"
+      title="悄悄话审核"
       description="按当前授权案件读取命中版本；匿名身份与私密胶囊保持独立边界。"
     />
     <template v-if="workspace.allowed()">
@@ -82,7 +103,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
         :message="`审核决定已确认：${whisperOutcomeLabels[outcome.business_outcome]}`"
         tone="success"
       />
-      <section v-if="outcome" class="workflow-box" aria-label="树洞审核回执">
+      <section v-if="outcome" class="workflow-box" aria-label="悄悄话审核回执">
         <h2>审核回执</h2>
         <p>内容判定：{{ outcome.content_decision === 'approved' ? '通过' : '驳回' }}</p>
         <p>业务结果：{{ whisperOutcomeLabels[outcome.business_outcome] }}</p>
@@ -92,23 +113,24 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
 
       <section
         class="experience-panel experience-table-panel"
-        aria-label="树洞案件列表"
+        aria-label="悄悄话案件列表"
         :aria-busy="listBusy"
       >
         <div class="experience-toolbar">
           <h2 class="experience-list-title">审核案件</h2>
-
-          <button
-            :disabled="listBusy || editorOpen"
-            @click="runRead(() => refresh(), '查询已完成')"
-          >
-            刷新列表
-          </button>
         </div>
         <p v-if="listBusy" role="status">正在加载案件…</p>
-        <FloatingNotice v-if="listError" :message="listError" tone="error"
-          >{{ listError }} 请刷新列表或重试加载。</FloatingNotice
-        >
+        <FloatingNotice v-if="listError" :message="listError" tone="error">
+          {{ listError }}
+          <button
+            v-if="!nextCursor && total === null"
+            type="button"
+            :disabled="listBusy || editorOpen"
+            @click="refresh"
+          >
+            重试加载
+          </button>
+        </FloatingNotice>
         <FloatingNotice v-if="listNotice" :message="listNotice" tone="info">{{
           listNotice
         }}</FloatingNotice>
@@ -124,7 +146,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
                 <th scope="col">状态</th>
                 <th scope="col">案件版本</th>
                 <th scope="col">正文版本</th>
-                <th scope="col">创建时间（北京时间）</th>
+                <th scope="col">创建时间</th>
                 <th scope="col">操作</th>
               </tr>
             </thead>
@@ -169,7 +191,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
           </button>
         </div>
       </section>
-      <WorkspaceDrawer :open="!!selectedId && !editorOpen" title="树洞案件详情" @close="close">
+      <WorkspaceDrawer :open="!!selectedId && !editorOpen" title="悄悄话案件详情" @close="close">
         <WhisperReviewDetail
           :detail="detail"
           :selected-id="selectedId"
@@ -188,7 +210,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
             <button data-overlay-close @click="close">关闭案件</button
             ><button v-if="canEscalate" @click="startProcessing('crisis')">升级危机</button
             ><button v-if="canDecide" class="business-primary" @click="startProcessing('decision')">
-              处理树洞审核
+              处理悄悄话审核
             </button>
           </div></template
         >
@@ -198,7 +220,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
         presentation="dialog"
         :open="editorOpen"
         :busy="writing || uncertain"
-        :title="task === 'crisis' ? '升级树洞危机' : '处理树洞审核'"
+        :title="task === 'crisis' ? '升级悄悄话危机' : '处理悄悄话审核'"
         class="business-dialog workflow"
         @close="cancelProcessing"
       >
@@ -250,7 +272,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
               <button type="submit" :disabled="!valid">核对操作</button>
             </fieldset>
           </form>
-          <section v-if="confirming" class="workflow-box" aria-label="树洞操作确认">
+          <section v-if="confirming" class="workflow-box" aria-label="悄悄话操作确认">
             <h3>确认操作</h3>
             <p>
               案件版本 {{ detail.version }} · 正文版本

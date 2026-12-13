@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
@@ -57,8 +58,28 @@ const timelineActions: Readonly<Record<string, string>> = {
 function timelineActionLabel(action: string) {
   return timelineActions[action] ?? '其他服务端动作'
 }
-const { feedback: readFeedback, run: runRead } = useOperationFeedback(
+const { feedback: readFeedback } = useOperationFeedback(
   () => Boolean(error.value) || Boolean(listError.value),
+)
+useAutomaticRefresh(
+  () => refresh(),
+  () =>
+    workspace.allowed() &&
+    !listBusy.value &&
+    !selectedId.value &&
+    !editorOpen.value &&
+    !uncertain.value &&
+    currentPage.value === 1,
+)
+useAutomaticRefresh(
+  () => openCase(selectedId.value),
+  () =>
+    workspace.allowed() &&
+    !!selectedId.value &&
+    !loading.value &&
+    !writing.value &&
+    !editorOpen.value &&
+    !uncertain.value,
 )
 </script>
 <template>
@@ -68,9 +89,9 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
     :tone="readFeedback.tone"
     :revision="readFeedback.revision"
   />
-  <main class="experience-page workflow" aria-label="树洞危机">
+  <main class="experience-page workflow" aria-label="悄悄话危机">
     <WorkspaceHeading
-      title="树洞危机"
+      title="悄悄话危机"
       description="核对匿名危机案件、投递和处置记录；不提供学生卡或匿名身份反查。"
       ><button v-if="selectedId" :disabled="editorOpen || writing" @click="close">
         返回案件列表并清除材料
@@ -91,23 +112,24 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
       <section
         v-if="!selectedId"
         class="experience-panel experience-table-panel"
-        aria-label="树洞危机列表"
+        aria-label="悄悄话危机列表"
         :aria-busy="listBusy"
       >
         <div class="experience-toolbar">
           <h2 class="experience-list-title">危机案件</h2>
-
-          <button
-            :disabled="listBusy || editorOpen"
-            @click="runRead(() => refresh(), '查询已完成')"
-          >
-            刷新列表
-          </button>
         </div>
         <p v-if="listBusy" role="status">正在读取危机…</p>
-        <FloatingNotice v-if="listError" :message="listError" tone="error"
-          >{{ listError }} 请刷新列表或重试加载。</FloatingNotice
-        >
+        <FloatingNotice v-if="listError" :message="listError" tone="error">
+          {{ listError }}
+          <button
+            v-if="!nextCursor && total === null"
+            type="button"
+            :disabled="listBusy || editorOpen"
+            @click="refresh"
+          >
+            重试加载
+          </button>
+        </FloatingNotice>
         <FloatingNotice v-if="listNotice" :message="listNotice" tone="info">{{
           listNotice
         }}</FloatingNotice>
@@ -123,7 +145,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
                 <th scope="col">状态</th>
                 <th scope="col">案件版本</th>
                 <th scope="col">正文版本</th>
-                <th scope="col">交接时间（北京时间）</th>
+                <th scope="col">交接时间</th>
                 <th scope="col">操作</th>
               </tr>
             </thead>
@@ -169,12 +191,12 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
         </div>
       </section>
       <section v-if="selectedId && !editorOpen" class="experience-panel crisis-case-workspace">
-        <section aria-label="树洞危机详情" :aria-busy="loading">
+        <section aria-label="悄悄话危机详情" :aria-busy="loading">
           <h2>危机详情（只读）</h2>
           <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
           <p v-if="loading" role="status">正在读取限定正文…</p>
           <button
-            v-if="selectedId && !loading"
+            v-if="error && selectedId && !loading"
             :disabled="editorOpen"
             @click="openCase(selectedId)"
           >
@@ -189,7 +211,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
             <p>
               {{ whisperKindLabels[detail.source.kind] }} · 正文版本
               {{ detail.source.content_version }} · 交接时间
-              {{ displayBeijingTime(detail.handoff_at) }}（北京时间）
+              {{ displayBeijingTime(detail.handoff_at) }}
             </p>
             <p v-if="detail.identity_status === 'verified' && detail.student_number !== null">
               已认证学号：{{ detail.student_number }}
@@ -242,7 +264,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
                 :disabled="privacyPending"
                 @click="openPrivacy({ path: '/whispers/evidence', id: detail.evidence_scope_id })"
               >
-                前往树洞证据删除与进度查询
+                前往悄悄话证据删除与进度查询
               </button>
               <FloatingNotice v-if="privacyError" :message="privacyError" tone="error">{{
                 privacyError
@@ -281,7 +303,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
               <button type="submit" :disabled="!valid">核对操作</button>
             </fieldset>
           </form>
-          <section v-if="confirming" class="workflow-box" aria-label="树洞危机操作确认">
+          <section v-if="confirming" class="workflow-box" aria-label="悄悄话危机操作确认">
             <h3>确认操作</h3>
             <p>{{ whisperCrisisActions[task] }} · 案件版本 {{ detail.version }}</p>
             <p class="workflow-body">理由：{{ reason }}</p>

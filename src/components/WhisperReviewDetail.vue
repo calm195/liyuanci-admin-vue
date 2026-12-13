@@ -27,10 +27,10 @@ defineEmits<{
 }>()
 </script>
 <template>
-  <section aria-label="树洞案件详情" :aria-busy="loading">
+  <section aria-label="悄悄话案件详情" :aria-busy="loading">
     <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
     <p v-if="loading" role="status">正在读取案件…</p>
-    <button v-if="selectedId && !loading" :disabled="locked" @click="$emit('retry')">
+    <button v-if="error && selectedId && !loading" :disabled="locked" @click="$emit('retry')">
       重新读取案件
     </button>
     <template v-if="detail">

@@ -118,8 +118,8 @@ async function confirm() {
   await button('确认提交').trigger('click')
   await flushPromises()
 }
-it('仅超管能从树洞危机详情交接所选案件证据范围', async () => {
-  const label = '前往树洞证据删除与进度查询'
+it('仅超管能从悄悄话危机详情交接所选案件证据范围', async () => {
+  const label = '前往悄悄话证据删除与进度查询'
   await flushPromises()
   await open()
   expect(hasButton(label)).toBe(false)
@@ -187,7 +187,7 @@ afterEach(() => {
   wrapper = undefined
 })
 
-describe('WA-04 REQ-017/018/019 树洞危机', () => {
+describe('WA-04 REQ-017/018/019 悄悄话危机', () => {
   it('未认证身份即使出现学号也不展示，空时间线和取消投递有明确反馈', async () => {
     await flushPromises()
     mocks.whisperAdminCrisisGet.mockResolvedValueOnce({
@@ -230,7 +230,7 @@ describe('WA-04 REQ-017/018/019 树洞危机', () => {
     await open()
     expect(view().text()).toContain('已认证学号：SYNTHETIC')
     expect(view().text()).not.toContain(first.evidence_scope_id)
-    expect(hasButton('前往树洞证据删除与进度查询')).toBe(true)
+    expect(hasButton('前往悄悄话证据删除与进度查询')).toBe(true)
     expect(view().find('blockquote script').exists()).toBe(false)
     expect(view().find('[aria-label="危机时间线"] img').exists()).toBe(false)
     expect(view().findAll('input')).toHaveLength(0)
@@ -290,7 +290,7 @@ describe('WA-04 REQ-017/018/019 树洞危机', () => {
     expect(hasButton('接手危机')).toBe(false)
     expect(hasButton('标记误报')).toBe(true)
     mocks.whisperAdminCrisisGet.mockResolvedValueOnce({ ...first, allowed_actions: [] })
-    await button('重新读取危机').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(hasButton('标记误报')).toBe(false)
     expect(view().text()).toContain('当前没有可执行的处理动作')
@@ -321,7 +321,7 @@ describe('WA-04 REQ-017/018/019 树洞危机', () => {
     expect(view().find('form').exists()).toBe(false)
     expect(mocks.whisperAdminCrisisGet).toHaveBeenCalledTimes(1)
     mocks.whisperAdminCrisisGet.mockResolvedValueOnce({ ...first, version: 19 })
-    await button('重新读取危机').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     await process()
     await confirm()
@@ -380,7 +380,7 @@ describe('WA-04 REQ-017/018/019 树洞危机', () => {
       .mockResolvedValueOnce({ items: [], next_cursor: 'a' })
       .mockRejectedValueOnce(new ApiError(503))
       .mockResolvedValueOnce({ items: [summary(first), summary(first)], next_cursor: 'a' })
-    await button('刷新列表').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(view().text()).toContain('当前页暂无危机')
     await button('加载更多危机').trigger('click')
@@ -408,7 +408,7 @@ describe('WA-04 REQ-017/018/019 树洞危机', () => {
       items: [summary(first)],
       next_cursor: 'a',
     })
-    await button('刷新列表').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     await open()
     expect(

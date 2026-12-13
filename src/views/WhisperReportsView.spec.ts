@@ -148,7 +148,7 @@ afterEach(() => {
   wrapper = undefined
   vi.restoreAllMocks()
 })
-describe('WA-03 树洞举报与治理', () => {
+describe('WA-03 悄悄话举报与治理', () => {
   it('列表不预读正文，按举报来源获取治理对象，不要求手填身份或版本', async () => {
     await flushPromises()
     expect(view().text()).not.toContain(first.body)
@@ -221,7 +221,7 @@ describe('WA-03 树洞举报与治理', () => {
       expect.any(String),
       expect.any(AbortSignal),
     )
-    expect(view().get('[aria-label="树洞处罚回执"]').text()).toContain(label)
+    expect(view().get('[aria-label="悄悄话处罚回执"]').text()).toContain(label)
     expect(view().find('blockquote').exists()).toBe(false)
   })
   it.each([false, true])('普通限制当前为%s，发送明确目标状态与治理版本', async (restricted) => {
@@ -334,7 +334,7 @@ describe('WA-03 树洞举报与治理', () => {
       version: 19,
     })
     mocks.whisperAdminContentGet.mockResolvedValueOnce({ ...control, version: 48 })
-    await button('重新读取举报').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     await processing('给予处罚')
     await confirm()
@@ -371,7 +371,7 @@ describe('WA-03 树洞举报与治理', () => {
       .mockResolvedValueOnce({ items: [], next_cursor: 'a' })
       .mockRejectedValueOnce(new ApiError(503))
       .mockResolvedValueOnce({ items: [summary(first), summary(first)], next_cursor: 'a' })
-    await button('刷新列表').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(view().text()).toContain('当前页暂无举报')
     await button('加载更多举报').trigger('click')
@@ -400,7 +400,7 @@ describe('WA-03 树洞举报与治理', () => {
       items: [summary(first)],
       next_cursor: 'a',
     })
-    await button('刷新列表').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     await open()
     const pending = deferred<{ items: ReportSummary[]; next_cursor: string | null }>()
@@ -439,7 +439,7 @@ describe('WA-03 树洞举报与治理', () => {
     await flushPromises()
     expect(view().find('form').exists()).toBe(false)
     expect(view().find('blockquote').exists()).toBe(false)
-    expect(view().find('[aria-label="树洞处罚回执"]').exists()).toBe(false)
+    expect(view().find('[aria-label="悄悄话处罚回执"]').exists()).toBe(false)
   })
   it('离页取消读取，关闭处理后不保留旧理由', async () => {
     await flushPromises()

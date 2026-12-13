@@ -30,7 +30,7 @@ function pageQuery(cursor: string | null, pageSize: () => number, page?: number)
 function command(method: string, input: unknown, key: string): RequestInit {
   const body = JSON.stringify(input)
   if (body === undefined || new TextEncoder().encode(body).length > 16384)
-    throw new Error('树洞请求超过允许大小')
+    throw new Error('悄悄话请求超过允许大小')
   return {
     method,
     body,
@@ -71,7 +71,7 @@ export function createWhispersClient(
     })
     guard(scope, signal)
     if (response.status !== status) {
-      if (response.ok) throw new Error('树洞响应状态码不符合契约')
+      if (response.ok) throw new Error('悄悄话响应状态码不符合契约')
       let error: T.Error | undefined
       try {
         error = P.parseError(await response.json())
@@ -92,12 +92,12 @@ export function createWhispersClient(
     try {
       value = await response.json()
     } catch {
-      throw new Error('树洞响应封装不符合契约')
+      throw new Error('悄悄话响应封装不符合契约')
     }
     guard(scope, signal)
     const envelope = object(value, ['code', 'message', 'request_id', 'data'])
     if (envelope['code'] !== 0 || !Object.hasOwn(envelope, 'data'))
-      throw new Error('树洞响应封装不符合契约')
+      throw new Error('悄悄话响应封装不符合契约')
     text(envelope['message'])
     text(envelope['request_id'])
     return envelope['data']
@@ -113,7 +113,7 @@ export function createWhispersClient(
       const result = P.parseReviewDetail(
         await request(`reviews/${uuid(review_id)}`, 'admin-review', signal, 200),
       )
-      if (result.id !== review_id) throw new Error('树洞资源回执不匹配')
+      if (result.id !== review_id) throw new Error('悄悄话资源回执不匹配')
       return result
     },
     async whisperAdminReviewDecide(
@@ -131,7 +131,7 @@ export function createWhispersClient(
           command('POST', P.parseReviewCommand(input), key),
         ),
       )
-      if (result.id !== review_id) throw new Error('树洞资源回执不匹配')
+      if (result.id !== review_id) throw new Error('悄悄话资源回执不匹配')
       return result
     },
     async whisperAdminReviewEscalate(
@@ -165,7 +165,7 @@ export function createWhispersClient(
         ),
       )
       if (result.source.id !== content_id || result.source.kind !== kind)
-        throw new Error('树洞治理来源不匹配')
+        throw new Error('悄悄话治理来源不匹配')
       return result
     },
     async whisperAdminRestrictionSet(
@@ -185,7 +185,7 @@ export function createWhispersClient(
         ),
       )
       if (result.source.id !== content_id || result.source.kind !== kind)
-        throw new Error('树洞治理来源不匹配')
+        throw new Error('悄悄话治理来源不匹配')
       return result
     },
     async whisperAdminPenaltyCreate(
@@ -216,7 +216,7 @@ export function createWhispersClient(
       const result = P.parseReportDetail(
         await request(`reports/${uuid(report_id)}`, 'admin-safety', signal, 200),
       )
-      if (result.id !== report_id) throw new Error('树洞资源回执不匹配')
+      if (result.id !== report_id) throw new Error('悄悄话资源回执不匹配')
       return result
     },
     async whisperAdminReportDecide(
@@ -234,7 +234,7 @@ export function createWhispersClient(
           command('POST', P.parseReportDecision(input), key),
         ),
       )
-      if (result.id !== report_id) throw new Error('树洞资源回执不匹配')
+      if (result.id !== report_id) throw new Error('悄悄话资源回执不匹配')
       return result
     },
     async whisperAdminReportEscalate(
@@ -264,7 +264,7 @@ export function createWhispersClient(
       const result = P.parseCrisisDetail(
         await request(`crises/${uuid(crisis_id)}`, 'admin-crisis', signal, 200),
       )
-      if (result.id !== crisis_id) throw new Error('树洞资源回执不匹配')
+      if (result.id !== crisis_id) throw new Error('悄悄话资源回执不匹配')
       return result
     },
     async whisperAdminCrisisAct(
@@ -282,7 +282,7 @@ export function createWhispersClient(
           command('POST', P.parseCrisisCommand(input), key),
         ),
       )
-      if (result.id !== crisis_id) throw new Error('树洞资源回执不匹配')
+      if (result.id !== crisis_id) throw new Error('悄悄话资源回执不匹配')
       return result
     },
     async whisperAdminCrisisFalsePositive(
@@ -300,14 +300,14 @@ export function createWhispersClient(
           command('POST', P.parseReasonCommand(input), key),
         ),
       )
-      if (result.id !== crisis_id) throw new Error('树洞资源回执不匹配')
+      if (result.id !== crisis_id) throw new Error('悄悄话资源回执不匹配')
       return result
     },
     async whisperAdminEvidenceGet(evidence_id: string, signal: AbortSignal) {
       const result = P.parseEvidenceScope(
         await request(`evidence/${uuid(evidence_id)}`, 'admin-super', signal, 200),
       )
-      if (result.id !== evidence_id) throw new Error('树洞资源回执不匹配')
+      if (result.id !== evidence_id) throw new Error('悄悄话资源回执不匹配')
       return result
     },
     async whisperAdminEvidenceDelete(
@@ -331,7 +331,7 @@ export function createWhispersClient(
       const result = P.parseDeletionJob(
         await request(`deletions/${uuid(job_id)}`, 'admin-super', signal, 200),
       )
-      if (result.id !== job_id) throw new Error('树洞资源回执不匹配')
+      if (result.id !== job_id) throw new Error('悄悄话资源回执不匹配')
       return result
     },
   }

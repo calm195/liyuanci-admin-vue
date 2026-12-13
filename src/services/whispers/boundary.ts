@@ -1,7 +1,7 @@
 import { record } from '@/types/admin'
 
 function invalid(): never {
-  throw new Error('树洞数据不符合契约')
+  throw new Error('悄悄话数据不符合契约')
 }
 export function object(value: unknown, keys: readonly string[]): Record<string, unknown> {
   if (!record(value) || Object.keys(value).some((key) => !keys.includes(key))) invalid()

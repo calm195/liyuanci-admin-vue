@@ -29,7 +29,7 @@ const first: ReviewDetail = {
   status: 'pending',
   created_at: '2026-10-27T00:00:00Z',
   allowed_actions: ['whisperAdminReviewDecide', 'whisperAdminReviewEscalate'],
-  body: '合成树洞命中正文',
+  body: '合成悄悄话命中正文',
   school_related: true,
   privacy_recheck: false,
 }
@@ -94,7 +94,7 @@ async function open(id = first.id) {
   await flushPromises()
 }
 async function processing() {
-  await button('处理树洞审核').trigger('click')
+  await button('处理悄悄话审核').trigger('click')
   await flushPromises()
 }
 async function confirm() {
@@ -125,7 +125,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('WA-02 树洞审核页面', () => {
+describe('WA-02 悄悄话审核页面', () => {
   it('列表仅元数据，详情显示来源、双版本和涉校提示，正文按文本呈现', async () => {
     await flushPromises()
     expect(view().text()).not.toContain(first.body)
@@ -143,7 +143,7 @@ describe('WA-02 树洞审核页面', () => {
     expect(view().find('form').exists()).toBe(false)
     expect(view().find('input[type="search"]').exists()).toBe(false)
   })
-  it('已通过的树洞案件只读保留原版本的涉校依据', async () => {
+  it('已通过的悄悄话案件只读保留原版本的涉校依据', async () => {
     await flushPromises()
     mocks.whisperAdminReviewGet.mockResolvedValueOnce({
       ...first,
@@ -169,7 +169,7 @@ describe('WA-02 树洞审核页面', () => {
       },
     })
     await open()
-    const detail = view().get('[aria-label="树洞案件详情"]')
+    const detail = view().get('[aria-label="悄悄话案件详情"]')
     expect(detail.text()).toContain('当前案件只读')
     expect(detail.get('.banner').text()).toBe('本版本命中涉校审核规则。')
     expect(detail.get('details').text()).toContain('涉校 6')
@@ -199,10 +199,10 @@ describe('WA-02 树洞审核页面', () => {
     expect(
       view()
         .findAll('button')
-        .some((item) => item.text() === '处理树洞审核'),
+        .some((item) => item.text() === '处理悄悄话审核'),
     ).toBe(false)
     mocks.whisperAdminReviewGet.mockResolvedValueOnce({ ...first, status: 'cancelled' })
-    await button('重新读取案件').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(view().find('blockquote').exists()).toBe(false)
     expect(view().text()).toContain('案件已取消')
@@ -249,7 +249,7 @@ describe('WA-02 树洞审核页面', () => {
     await processing()
     mocks.whisperAdminReviewDecide.mockResolvedValueOnce({ ...receipt, business_outcome })
     await confirm()
-    expect(view().get('[aria-label="树洞审核回执"]').text()).toContain(`业务结果：${label}`)
+    expect(view().get('[aria-label="悄悄话审核回执"]').text()).toContain(`业务结果：${label}`)
     expect(view().text()).toContain('内容判定：通过')
     expect(view().find('blockquote').exists()).toBe(false)
     expect(view().find('form').exists()).toBe(false)
@@ -270,7 +270,7 @@ describe('WA-02 树洞审核页面', () => {
     expect(mocks.whisperAdminReviewsList).toHaveBeenLastCalledWith(null, expect.any(AbortSignal), 1)
     expect(view().get('tbody').text()).toContain('approved')
     expect(view().get('[aria-label="列表分页"]').text()).toContain('共 1 条')
-    expect(view().find('[aria-label="树洞审核回执"]').exists()).toBe(true)
+    expect(view().find('[aria-label="悄悄话审核回执"]').exists()).toBe(true)
   })
   it.each([404, 409])('%s清除正文及表单，不自动重提，需手工重新读取', async (status) => {
     await flushPromises()
@@ -287,7 +287,7 @@ describe('WA-02 树洞审核页面', () => {
       source: { ...first.source, content_version: 9 },
       body: '重新读取后的合成正文',
     })
-    await button('重新读取案件').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(view().text()).toContain('案件版本 8 · 正文版本 9')
     await processing()
@@ -311,7 +311,7 @@ describe('WA-02 树洞审核页面', () => {
       expect(mocks.whisperAdminReviewDecide).toHaveBeenCalledTimes(1)
       pending.resolve(receipt)
       await flushPromises()
-      await button('刷新列表').trigger('click')
+      globalThis.dispatchEvent(new Event('focus'))
       await flushPromises()
       await open()
       await processing()
@@ -331,7 +331,7 @@ describe('WA-02 树洞审核页面', () => {
       .mockResolvedValueOnce({ items: [], next_cursor: 'opaque-a' })
       .mockResolvedValueOnce({ items: [summary(first), summary(first)], next_cursor: 'opaque-b' })
       .mockResolvedValueOnce({ items: [summary(first), summary(second)], next_cursor: 'opaque-a' })
-    await button('刷新列表').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(view().text()).toContain('当前页暂无审核案件')
     await button('加载更多案件').trigger('click')
@@ -350,11 +350,11 @@ describe('WA-02 树洞审核页面', () => {
   it('空列表、列表失败和重试均有明确反馈', async () => {
     await flushPromises()
     mocks.whisperAdminReviewsList.mockRejectedValueOnce(new ApiError(503))
-    await button('刷新列表').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(view().text()).toContain('服务暂不可用')
     mocks.whisperAdminReviewsList.mockResolvedValueOnce({ items: [], next_cursor: null })
-    await button('刷新列表').trigger('click')
+    await button('重试加载').trigger('click')
     await flushPromises()
     expect(view().text()).toContain('当前页暂无审核案件')
     expect(view().text()).not.toContain('服务暂不可用')
@@ -365,7 +365,7 @@ describe('WA-02 树洞审核页面', () => {
       items: [summary(first)],
       next_cursor: 'next',
     })
-    await button('刷新列表').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     await open()
     mocks.whisperAdminReviewsList.mockResolvedValueOnce({
@@ -418,7 +418,7 @@ describe('WA-02 树洞审核页面', () => {
     await flushPromises()
     expect(view().find('blockquote').exists()).toBe(false)
     expect(view().find('form').exists()).toBe(false)
-    expect(view().find('[aria-label="树洞审核回执"]').exists()).toBe(false)
+    expect(view().find('[aria-label="悄悄话审核回执"]').exists()).toBe(false)
   })
   it('普通审核和双岗位没有升级入口，超管仍需服务端允许动作', async () => {
     await flushPromises()
@@ -457,7 +457,7 @@ describe('WA-02 树洞审核页面', () => {
       items: [summary(first)],
       next_cursor: 'next',
     })
-    await button('刷新列表').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     await open()
     const pending = deferred<{ items: ReviewSummary[]; next_cursor: string | null }>()

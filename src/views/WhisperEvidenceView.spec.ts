@@ -63,7 +63,7 @@ const crisisView = defineComponent({
       h(
         'button',
         { onClick: () => open({ path: '/whispers/evidence', id: scope.id }) },
-        '选择树洞证据',
+        '选择悄悄话证据',
       )
   },
 })
@@ -88,7 +88,7 @@ async function load() {
     await router.push('/whispers/crises')
     await flushPromises()
   }
-  await button('选择树洞证据').trigger('click')
+  await button('选择悄悄话证据').trigger('click')
   await flushPromises()
 }
 async function process() {
@@ -151,7 +151,7 @@ afterEach(() => {
   wrapper = undefined
 })
 
-describe('WA-04 REQ-018/019 树洞证据范围', () => {
+describe('WA-04 REQ-018/019 悄悄话证据范围', () => {
   it('即使受理回执写completed也须独立查询后才显示完成', async () => {
     mocks.whisperAdminEvidenceDelete.mockResolvedValueOnce({ ...job, status: 'completed' })
     await load()
@@ -172,7 +172,7 @@ describe('WA-04 REQ-018/019 树洞证据范围', () => {
     await router.push('/whispers/evidence?id=untrusted')
     await flushPromises()
     expect(view().find('#whisper-evidence-id').exists()).toBe(false)
-    expect(view().get('a[href="/whispers/crises"]').text()).toBe('前往树洞危机')
+    expect(view().get('a[href="/whispers/crises"]').text()).toBe('前往悄悄话危机')
     expect(mocks.whisperAdminEvidenceGet).not.toHaveBeenCalled()
     await load()
     expect(mocks.whisperAdminEvidenceGet).toHaveBeenCalledWith(scope.id, expect.any(AbortSignal))

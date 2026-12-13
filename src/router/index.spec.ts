@@ -281,7 +281,7 @@ it.each(['review_operator', 'crisis_operator', 'super_admin'] as const)(
 it.each([
   ['/deletion-receipts', '删除任务与回执', true],
   ['/evidence-deletion', '证据删除', false],
-  ['/whispers/evidence', '树洞证据', false],
+  ['/whispers/evidence', '悄悄话证据', false],
 ] as const)('%s仅超管可进入，证据处理从案件关联进入', async (path, title, hasMenu) => {
   await router.push(path)
   expect(router.currentRoute.value.path).toBe('/login')

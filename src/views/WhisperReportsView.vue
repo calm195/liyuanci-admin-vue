@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import { whisperReportStatuses } from '@/utils/dictionary-labels'
@@ -55,8 +56,28 @@ const {
   back,
   submit,
 } = useWhisperReports()
-const { feedback: readFeedback, run: runRead } = useOperationFeedback(
+const { feedback: readFeedback } = useOperationFeedback(
   () => Boolean(error.value) || Boolean(listError.value),
+)
+useAutomaticRefresh(
+  () => refresh(),
+  () =>
+    workspace.allowed() &&
+    !listBusy.value &&
+    !selectedId.value &&
+    !editorOpen.value &&
+    !uncertain.value &&
+    currentPage.value === 1,
+)
+useAutomaticRefresh(
+  () => openCase(selectedId.value),
+  () =>
+    workspace.allowed() &&
+    !!selectedId.value &&
+    !loading.value &&
+    !writing.value &&
+    !editorOpen.value &&
+    !uncertain.value,
 )
 </script>
 <template>
@@ -66,9 +87,9 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
     :tone="readFeedback.tone"
     :revision="readFeedback.revision"
   />
-  <main class="experience-page workflow" aria-label="树洞举报">
+  <main class="experience-page workflow" aria-label="悄悄话举报">
     <WorkspaceHeading
-      title="树洞举报"
+      title="悄悄话举报"
       description="按授权案件核对匿名正文与举报依据；普通限制、处罚和危机升级分别核对。"
     />
     <p>仅处理当前授权举报及其来源，不提供匿名作者身份查询。</p>
@@ -77,7 +98,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
       <FloatingNotice v-if="error && !selectedId && !editorOpen" :message="error" tone="error">{{
         error
       }}</FloatingNotice>
-      <section v-if="penaltyReceipt" class="workflow-box" aria-label="树洞处罚回执">
+      <section v-if="penaltyReceipt" class="workflow-box" aria-label="悄悄话处罚回执">
         <h2>处罚回执</h2>
         <p>
           {{ { warning: '警告', mute: '禁言', ban: '封禁' }[penaltyReceipt.kind] }}
@@ -88,23 +109,24 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
 
       <section
         class="experience-panel experience-table-panel"
-        aria-label="树洞举报列表"
+        aria-label="悄悄话举报列表"
         :aria-busy="listBusy"
       >
         <div class="experience-toolbar">
           <h2 class="experience-list-title">举报案件</h2>
-
-          <button
-            :disabled="listBusy || editorOpen"
-            @click="runRead(() => refresh(), '查询已完成')"
-          >
-            刷新列表
-          </button>
         </div>
         <p v-if="listBusy" role="status">正在读取举报…</p>
-        <FloatingNotice v-if="listError" :message="listError" tone="error"
-          >{{ listError }} 请刷新列表或重试加载。</FloatingNotice
-        >
+        <FloatingNotice v-if="listError" :message="listError" tone="error">
+          {{ listError }}
+          <button
+            v-if="!nextCursor && total === null"
+            type="button"
+            :disabled="listBusy || editorOpen"
+            @click="refresh"
+          >
+            重试加载
+          </button>
+        </FloatingNotice>
         <FloatingNotice v-if="listNotice" :message="listNotice" tone="info">{{
           listNotice
         }}</FloatingNotice>
@@ -120,7 +142,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
                 <th scope="col">状态</th>
                 <th scope="col">举报版本</th>
                 <th scope="col">正文版本</th>
-                <th scope="col">创建时间（北京时间）</th>
+                <th scope="col">创建时间</th>
                 <th scope="col">操作</th>
               </tr>
             </thead>
@@ -167,15 +189,15 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
       </section>
       <WorkspaceDrawer
         :open="!!selectedId && !editorOpen"
-        title="树洞举报详情"
+        title="悄悄话举报详情"
         :busy="writing"
         @close="close"
       >
-        <section aria-label="树洞举报详情" :aria-busy="loading">
+        <section aria-label="悄悄话举报详情" :aria-busy="loading">
           <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
           <p v-if="loading" role="status">正在读取举报和治理状态…</p>
           <button
-            v-if="selectedId && !loading"
+            v-if="(error || controlError || !matching) && selectedId && !loading"
             :disabled="editorOpen"
             @click="openCase(selectedId)"
           >
@@ -290,7 +312,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
               <button type="submit" :disabled="!valid">核对操作</button>
             </fieldset>
           </form>
-          <section v-if="confirming" class="workflow-box" aria-label="树洞举报操作确认">
+          <section v-if="confirming" class="workflow-box" aria-label="悄悄话举报操作确认">
             <h3>确认操作</h3>
             <p>举报版本 {{ detail.version }}</p>
             <p>

@@ -1,6 +1,7 @@
 import { useCursorProgress } from './useCursorProgress'
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError } from '@/services/admin'
+import { describeUnconfirmedOperation } from '@/services/operation-result'
 import { createWhispersClient } from '@/services/whispers'
 import { parseReasonCommand, parseReviewCommand } from '@/services/whispers/parsers'
 import { reviewErrorMessage, useAdminWorkspace } from '@/composables/useAdminWorkspace'
@@ -344,7 +345,7 @@ export function useWhisperReviews() {
           error.value = reviewErrorMessage(cause)
         } else {
           uncertain.value = true
-          error.value = '写入结果尚未确认，请恢复连接后使用原请求重试。'
+          error.value = describeUnconfirmedOperation(cause, '审核悄悄话')
         }
       },
       () => {

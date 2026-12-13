@@ -48,10 +48,10 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
     :tone="readFeedback.tone"
     :revision="readFeedback.revision"
   />
-  <main class="experience-page workflow privacy-workspace" aria-label="树洞证据">
+  <main class="experience-page workflow privacy-workspace" aria-label="悄悄话证据">
     <WorkspaceHeading
-      title="树洞证据"
-      description="从树洞危机案件选中证据后核对删除范围与当前版本。"
+      title="悄悄话证据"
+      description="从悄悄话危机案件选中证据后核对删除范围与当前版本。"
     />
     <template v-if="workspace.allowed()">
       <p class="banner">
@@ -60,18 +60,18 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
       <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
       <FloatingNotice v-if="notice" :message="notice" tone="info">{{ notice }}</FloatingNotice>
       <p v-if="busy" role="status">正在处理请求…</p>
-      <section class="experience-panel" aria-label="树洞证据范围">
+      <section class="experience-panel" aria-label="悄悄话证据范围">
         <h2>读取证据范围</h2>
         <button
           v-if="canReload"
           :disabled="busy || editorOpen"
-          @click="runRead(() => loadTarget(), '证据范围已读取')"
+          @click="runRead(() => loadTarget())"
         >
           重新读取证据范围
         </button>
         <template v-else-if="!acceptedId">
-          <p>请从树洞危机案件详情点选证据。</p>
-          <RouterLink to="/whispers/crises">前往树洞危机</RouterLink>
+          <p>请从悄悄话危机案件详情点选证据。</p>
+          <RouterLink to="/whispers/crises">前往悄悄话危机</RouterLink>
         </template>
         <div v-if="target" class="business-table">
           <table>
@@ -85,7 +85,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
             </thead>
             <tbody>
               <tr>
-                <td>树洞限定证据</td>
+                <td>悄悄话限定证据</td>
                 <td>{{ target.state === 'retained' ? '证据保留中' : '证据范围正在删除' }}</td>
                 <td>范围版本 {{ target.version }}</td>
                 <td>
@@ -120,12 +120,12 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
         presentation="dialog"
         :open="editorOpen"
         :busy="busy || uncertain"
-        title="处理树洞证据删除"
+        title="处理悄悄话证据删除"
         class="business-dialog workflow"
         @close="cancelProcessing"
       >
         <template v-if="target"
-          ><p>树洞限定证据 · 范围版本 {{ target.version }}</p>
+          ><p>悄悄话限定证据 · 范围版本 {{ target.version }}</p>
           <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
           <form class="experience-editor" @submit.prevent="check">
             <fieldset :disabled="busy || confirming || uncertain">
@@ -144,9 +144,9 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
               <button type="submit" :disabled="!valid">核对删除范围</button>
             </fieldset>
           </form>
-          <section v-if="confirming" class="workflow-box" aria-label="树洞证据最终确认">
+          <section v-if="confirming" class="workflow-box" aria-label="悄悄话证据最终确认">
             <h3>确认删除整个证据范围</h3>
-            <p>树洞限定证据 · 范围版本 {{ target.version }}</p>
+            <p>悄悄话限定证据 · 范围版本 {{ target.version }}</p>
             <p class="workflow-body">理由：{{ reason }}</p>
             <p>将停止该范围读取并进入异步清理，不能撤回，不会解除危机或隐私屏障。</p>
             <button :disabled="busy || !canDelete" @click="submit">

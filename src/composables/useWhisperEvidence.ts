@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { ApiError } from '@/services/admin'
+import { describeUnconfirmedOperation } from '@/services/operation-result'
 import { createWhispersClient } from '@/services/whispers'
 import { uuid } from '@/services/whispers/boundary'
 import { parseEvidenceDelete } from '@/services/whispers/parsers'
@@ -148,7 +149,7 @@ export function useWhisperEvidence() {
           error.value = reviewErrorMessage(cause)
         } else {
           uncertain.value = true
-          error.value = '删除受理结果尚未确认，请恢复连接后使用原请求重试。'
+          error.value = describeUnconfirmedOperation(cause, '申请删除证据')
         }
       },
       () => {

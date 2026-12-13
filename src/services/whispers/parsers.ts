@@ -403,7 +403,7 @@ export function parseReviewDetail(value: unknown): T.ReviewDetail {
           item.url !== `/api/v1/admin/whispers/reviews/${id}/images/${uuid(item.id)}`,
       ))
   )
-    throw new Error('图片与当前树洞案件不匹配')
+    throw new Error('图片与当前悄悄话案件不匹配')
   return {
     ...(images === undefined ? {} : { images }),
     ...(data['wordlist_evidence'] === undefined

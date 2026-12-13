@@ -113,9 +113,9 @@ const metadata = (data) => {
   return { ...rest, allowed_actions: [] }
 }
 const routes = [
-  { path: '/whispers/reviews', group: '内容治理', title: '树洞审核', button: '处理树洞审核' },
-  { path: '/whispers/reports', group: '安全治理', title: '树洞举报', button: '判定举报' },
-  { path: '/whispers/crises', group: '安全治理', title: '树洞危机', button: '接手危机' },
+  { path: '/whispers/reviews', group: '内容治理', title: '悄悄话审核', button: '处理悄悄话审核' },
+  { path: '/whispers/reports', group: '安全治理', title: '悄悄话举报', button: '判定举报' },
+  { path: '/whispers/crises', group: '安全治理', title: '悄悄话危机', button: '接手危机' },
 ]
 const results = []
 const failures = []
@@ -291,14 +291,14 @@ try {
     if (role !== 'super_admin') {
       // 通过应用导航访问已授权页面，不刷新内存会话。
       const item = routes.find(
-        ({ title }) => title === (role === 'review_operator' ? '树洞审核' : '树洞危机'),
+        ({ title }) => title === (role === 'review_operator' ? '悄悄话审核' : '悄悄话危机'),
       )
       assert.ok(item)
       await openMenuPage(item)
       await page.locator('.business-table tbody button').first().click()
       await page.locator('blockquote').waitFor()
       if (role === 'crisis_operator') {
-        assert.equal(await page.getByRole('button', { name: /前往树洞证据删除/ }).count(), 0)
+        assert.equal(await page.getByRole('button', { name: /前往悄悄话证据删除/ }).count(), 0)
         assert.equal(
           requests.some(({ path }) => path.startsWith('/whispers/evidence')),
           false,
@@ -396,17 +396,17 @@ try {
         }
       }
     }
-    const crisisRoute = routes.find(({ title }) => title === '树洞危机')
+    const crisisRoute = routes.find(({ title }) => title === '悄悄话危机')
     assert.ok(crisisRoute)
     await nav.getByRole('link', { name: '首页', exact: true }).click()
     await openMenuPage(crisisRoute)
     await page.locator('.business-table tbody button').first().click()
     const evidenceLink = page.getByRole('button', {
-      name: '前往树洞证据删除与进度查询',
+      name: '前往悄悄话证据删除与进度查询',
       exact: true,
     })
     await evidenceLink.waitFor()
-    const crisisDetail = page.getByRole('region', { name: '树洞危机详情' })
+    const crisisDetail = page.getByRole('region', { name: '悄悄话危机详情' })
     assert.ok(!(await crisisDetail.innerText()).includes(id))
     await evidenceLink.click()
     await page.waitForURL(`${base}/whispers/evidence`)
@@ -452,7 +452,7 @@ try {
     assert.equal(await tasks.locator('tbody tr').count(), 2)
     await tasks.getByRole('button', { name: '上一页', exact: true }).click()
     await tasks.getByText('第 1 / 2 页', { exact: false }).waitFor()
-    const whisperRow = tasks.getByRole('row').filter({ hasText: '树洞证据' })
+    const whisperRow = tasks.getByRole('row').filter({ hasText: '悄悄话证据' })
     await whisperRow.getByRole('button', { name: '查看进度', exact: true }).click()
     await page.getByText('正在清理，尚未全部完成；请稍后手动刷新查询。', { exact: true }).waitFor()
     completed = true
@@ -511,7 +511,7 @@ try {
     ) + '\n',
   )
   process.stdout.write(
-    `浏览器回归通过：树洞治理、普通和树洞证据点选、分页任务及匿名回执，三类岗位和窄屏。证据目录：${output}\n`,
+    `浏览器回归通过：悄悄话治理、普通和悄悄话证据点选、分页任务及匿名回执，三类岗位和窄屏。证据目录：${output}\n`,
   )
 } finally {
   await browser.close()
