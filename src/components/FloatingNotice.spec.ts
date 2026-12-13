@@ -82,7 +82,11 @@ describe('悬浮操作提示', () => {
     if (!first) throw new Error('缺少提示')
     store.measure(first.id, 120)
     await nextTick()
-    expect(elements()[1]?.style.top).toBe('152px')
+    expect(elements()[1]?.style.top).toBe('148px')
+    store.headerHeight = 76
+    await nextTick()
+    expect(elements()[0]?.style.top).toBe('92px')
+    expect(elements()[1]?.style.top).toBe('224px')
     show('第二条')
     await nextTick()
     expect(elements()).toHaveLength(3)

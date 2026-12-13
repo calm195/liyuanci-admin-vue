@@ -2,8 +2,8 @@ import { onBeforeUnmount, reactive, watch } from 'vue'
 import { useAdminStore } from '@/stores/admin'
 import type { NoticeTone } from '@/stores/notices'
 
-/** 仅包装用户主动读取；初次加载与后台刷新不弹成功提示，旧会话完成后不回填。 */
-export function useOperationFeedback(hasFailure: () => boolean) {
+/** 仅包装用户主动读取；查询不提示成功，旧会话完成后不回填。 */
+export function useOperationFeedback(hasFailure: () => boolean, failureMessage = () => '') {
   const admin = useAdminStore()
   const feedback = reactive<{ message: string; tone: NoticeTone; revision: number }>({
     message: '',
@@ -21,7 +21,7 @@ export function useOperationFeedback(hasFailure: () => boolean) {
     generation++
   })
   watch(() => [admin.session, admin.forbidden], reset, { flush: 'sync' })
-  async function run(task: () => unknown, success = '查询已完成') {
+  async function run(task: () => unknown, success = '') {
     const current = ++generation
     const owner = admin.session
     feedback.message = '正在处理，请稍候…'
@@ -30,8 +30,9 @@ export function useOperationFeedback(hasFailure: () => boolean) {
     try {
       await task()
       if (!active || current !== generation || admin.session !== owner) return
-      feedback.message = hasFailure() ? '' : success
-      feedback.tone = 'success'
+      const failed = hasFailure()
+      feedback.message = failed ? failureMessage() : success
+      feedback.tone = failed ? 'error' : 'success'
     } catch {
       if (!active || current !== generation || admin.session !== owner) return
       feedback.message = '操作未完成，请重试'

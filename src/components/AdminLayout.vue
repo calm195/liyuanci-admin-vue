@@ -12,7 +12,6 @@ import ThemeSwitcher from './ThemeSwitcher.vue'
 
 const admin = useAdminStore()
 const notices = useNoticesStore()
-const noticeRegion = useTemplateRef<HTMLDivElement>('noticeRegion')
 const header = useTemplateRef<HTMLElement>('header')
 const content = useTemplateRef<HTMLElement>('content')
 const headerHeight = ref(76)
@@ -22,22 +21,17 @@ watch(
     if (!element) return
     const measure = () => {
       if (element.offsetHeight > 0) headerHeight.value = element.offsetHeight
+      notices.headerHeight = headerHeight.value
     }
     measure()
-    if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(measure)
-      observer.observe(element)
-      cleanup(() => observer.disconnect())
-    }
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(element)
+    cleanup(() => {
+      observer?.disconnect()
+      notices.headerHeight = 0
+    })
   },
   { flush: 'post' },
-)
-watch(
-  noticeRegion,
-  (region) => {
-    notices.workspaceRegion = region
-  },
-  { flush: 'sync' },
 )
 const route = useRoute()
 const router = useRouter()
@@ -214,7 +208,6 @@ async function logout() {
       </header>
       <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
       <div class="workspace-main-pane">
-        <div ref="noticeRegion" class="workspace-notice-region"></div>
         <div id="workspace-content" ref="content" class="workspace-content" tabindex="-1">
           <slot />
         </div>

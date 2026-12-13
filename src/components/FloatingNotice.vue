@@ -4,8 +4,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useNoticesStore } from '@/stores/notices'
 import type { NoticeTone } from '@/stores/notices'
 const props = withDefaults(
-  defineProps<{ message: string; tone?: NoticeTone; revision?: number }>(),
-  { tone: 'info', revision: 0 },
+  defineProps<{ message: string; tone?: NoticeTone; revision?: number; retain?: boolean }>(),
+  { tone: 'info', revision: 0, retain: true },
 )
 const notices = useNoticesStore()
 const id = notices.allocate()
@@ -16,6 +16,7 @@ const effectiveTone = computed(() =>
     : props.tone,
 )
 const visible = computed(() => notices.items.some((item) => item.id === id))
+const glyphs = { error: '×', success: '✓', info: 'i', warning: '!', uncertain: '?', pending: '' }
 let timer: ReturnType<typeof globalThis.setTimeout> | undefined
 let remaining = 0
 let started = 0
@@ -73,30 +74,47 @@ watch(
   },
   { immediate: true },
 )
-let observer: ResizeObserver | undefined
 watch(
   element,
-  (value) => {
-    observer?.disconnect()
+  (value, _, cleanup) => {
     if (!value) return
     const measure = () => notices.measure(id, value.getBoundingClientRect().height || 76)
-    measure()
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(measure)
-      observer.observe(value)
+    // 提示文案允许点击透传，用指针位置判断悬停。关闭键及提示内的操作仍可点击。
+    const track = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return
+      const { left, right, top, bottom } = value.getBoundingClientRect()
+      pointer(
+        event.clientX >= left &&
+          event.clientX <= right &&
+          event.clientY >= top &&
+          event.clientY <= bottom,
+      )
     }
+    const leaveWindow = (event: PointerEvent) => {
+      if (!event.relatedTarget) pointer(false)
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(value)
+    globalThis.addEventListener('pointermove', track, { passive: true })
+    globalThis.addEventListener('pointerout', leaveWindow)
+    cleanup(() => {
+      observer?.disconnect()
+      globalThis.removeEventListener('pointermove', track)
+      globalThis.removeEventListener('pointerout', leaveWindow)
+    })
   },
   { flush: 'post' },
 )
 onBeforeUnmount(() => {
   stopTimer()
-  observer?.disconnect()
   notices.remove(id)
 })
 </script>
 <template>
   <div
     v-if="
+      retain &&
       !visible &&
       message &&
       (tone === 'error' || tone === 'warning' || effectiveTone === 'uncertain')
@@ -111,7 +129,7 @@ onBeforeUnmount(() => {
       ref="element"
       class="floating-notice"
       :class="`floating-notice--${effectiveTone}`"
-      :style="{ top: `${notices.offsets.get(id) ?? 20}px`, order: notices.offsets.get(id) }"
+      :style="{ top: `${notices.offsets.get(id) ?? 16}px` }"
       :role="tone === 'error' ? 'alert' : 'status'"
       :aria-live="tone === 'error' ? 'assertive' : 'polite'"
       aria-atomic="true"
@@ -120,9 +138,7 @@ onBeforeUnmount(() => {
       @focusin="focus(true)"
       @focusout="focus(false)"
     >
-      <span class="floating-notice-icon" aria-hidden="true">{{
-        effectiveTone === 'error' ? '!' : effectiveTone === 'success' ? '✓' : 'i'
-      }}</span>
+      <span class="floating-notice-icon" aria-hidden="true">{{ glyphs[effectiveTone] }}</span>
       <div class="floating-notice-content">
         <slot>{{ message }}</slot>
       </div>
@@ -136,20 +152,23 @@ onBeforeUnmount(() => {
 .floating-notice {
   position: fixed;
   z-index: 2147483000;
-  right: 20px;
-  width: min(440px, calc(100vw - 40px));
-  max-height: calc((100dvh - 80px) / 3);
+  left: 50vw;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(420px, calc(100vw - 80px));
+  max-height: max(56px, calc((100dvh - 160px) / 3));
   overflow-y: auto;
+  pointer-events: none;
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 8px;
+  padding: 8px 12px;
   border: 1px solid var(--border-color);
   border-left: 4px solid var(--accent-color);
   border-radius: 10px;
   background: var(--surface);
   color: var(--text-primary);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 16%);
   font-size: 14px;
   line-height: 1.6;
   box-sizing: border-box;
@@ -177,12 +196,36 @@ onBeforeUnmount(() => {
 .floating-notice-content :deep(p) {
   margin: 0;
 }
+.floating-notice-content :deep(:is(button, a, input, select, textarea)) {
+  pointer-events: auto;
+}
 .floating-notice-icon {
   flex: 0 0 20px;
   text-align: center;
   font-weight: 700;
 }
+.floating-notice--pending .floating-notice-icon::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  aspect-ratio: 1;
+  border: 2px solid var(--accent-color);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: notice-spin 0.8s linear infinite;
+}
+@keyframes notice-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-notice--pending .floating-notice-icon::before {
+    animation: none;
+  }
+}
 button.floating-notice-close {
+  pointer-events: auto;
   flex: 0 0 28px;
   min-width: 28px;
   min-height: 28px;

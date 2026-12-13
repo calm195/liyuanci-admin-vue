@@ -43,7 +43,7 @@ describe('用户主动操作反馈', () => {
     failed = false
     await feedback.run(() => undefined)
     const revision = feedback.feedback.revision
-    expect(feedback.feedback.message).toBe('查询已完成')
+    expect(feedback.feedback.message).toBe('')
     await feedback.run(() => undefined)
     expect(feedback.feedback.revision).toBe(revision + 1)
     wrapper.unmount()
@@ -57,13 +57,13 @@ describe('用户主动操作反馈', () => {
     })
     const wrapper = mount(Harness, { global: { plugins: [pinia] } })
     if (!feedback) throw new Error('未初始化反馈')
-    const previous = feedback.run(() => pending, '旧查询已完成')
+    const previous = feedback.run(() => pending, '旧操作已保存')
     feedback.reset()
     expect(feedback.feedback.message).toBe('')
-    await feedback.run(() => undefined, '新查询已完成')
+    await feedback.run(() => undefined, '新操作已保存')
     finish?.()
     await previous
-    expect(feedback.feedback.message).toBe('新查询已完成')
+    expect(feedback.feedback.message).toBe('新操作已保存')
     wrapper.unmount()
   })
 })
