@@ -1,10 +1,34 @@
 import { reviewRecord, reviewText } from './review-boundary'
+import { ApiError } from './admin'
+import { validateImagePath } from './admin-path'
 
 export interface ContentImage {
   id: string
   url: string
   position: number
   scan_state: string
+  originalUrl?: string
+}
+
+/** 读取已授权的同源图片。调用方在使用结果前仍需检查当前会话和读取批次。 */
+export async function readContentImage(url: string, token: string, signal: AbortSignal) {
+  signal.throwIfAborted()
+  validateImagePath(url)
+  const response = await globalThis.fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal,
+    credentials: 'omit',
+    cache: 'no-store',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+  })
+  signal.throwIfAborted()
+  if (!response.ok) throw new ApiError(response.status)
+  const blob = await response.blob()
+  signal.throwIfAborted()
+  if (!['image/png', 'image/jpeg'].includes(blob.type) || !blob.size || blob.size > 4 * 1024 * 1024)
+    throw new Error('图片格式或大小异常')
+  return blob
 }
 
 /** 图片仅接受服务端授权的同源路径或 HTTPS 地址。 */

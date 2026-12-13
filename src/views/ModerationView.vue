@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { useTemplateRef } from 'vue'
 import { onBeforeRouteUpdate } from 'vue-router'
 import NumberedPagination from '@/components/NumberedPagination.vue'
@@ -80,6 +81,15 @@ function resizePage(size: number) {
   pageSize.value = size
   return refresh()
 }
+useAutomaticRefresh(
+  () => loadList(),
+  () =>
+    workspace.allowed() &&
+    !listBusy.value &&
+    !selectedId.value &&
+    !editorOpen.value &&
+    !pending.value,
+)
 </script>
 <template>
   <FloatingNotice
@@ -125,19 +135,12 @@ function resizePage(size: number) {
       <section class="experience-panel" aria-label="案件列表" :aria-busy="listBusy">
         <BusinessToolbar label="内容审核操作栏">
           <h2>审核案件</h2>
-          <template #tools>
-            <button
-              :disabled="listBusy || writing || editorOpen"
-              @click="runRead(() => refresh(), '查询已完成')"
-            >
-              刷新列表
-            </button>
-          </template>
+          <template #tools> </template>
         </BusinessToolbar>
         <form
           class="moderation-filters"
           aria-label="审核案件筛选"
-          @change="runRead(search, '筛选结果已更新')"
+          @change="runRead(search)"
           @submit.prevent
         >
           <fieldset
@@ -162,9 +165,7 @@ function resizePage(size: number) {
                 <option value="wish_comment">心愿评论与补充</option>
               </select></label
             >
-            <button type="button" @click="runRead(resetFilters, '已恢复需要审核的案件')">
-              重置筛选
-            </button>
+            <button type="button" @click="runRead(resetFilters)">重置筛选</button>
           </fieldset>
         </form>
         <p class="moderation-query-note">
@@ -173,10 +174,7 @@ function resizePage(size: number) {
         <p v-if="listBusy" role="status">正在加载案件…</p>
         <FloatingNotice v-else-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
-          <button
-            :disabled="writing || editorOpen"
-            @click="runRead(() => loadList(), '查询已完成')"
-          >
+          <button :disabled="writing || editorOpen" @click="runRead(() => loadList())">
             重试列表
           </button>
         </FloatingNotice>

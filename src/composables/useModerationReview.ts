@@ -2,6 +2,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { CrisisSummary } from '@/types/crisis'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ApiError } from '@/services/admin'
+import { describeUnconfirmedOperation } from '@/services/operation-result'
 import { createModerationTransport, validModerationFeedback } from '@/services/content-transport'
 import { useAdminStore } from '@/stores/admin'
 import { useModerationCommands } from '@/stores/moderation-commands'
@@ -291,7 +292,7 @@ export function useModerationReview() {
             resetDecision()
             error.value = reviewErrorMessage(cause)
           }
-        } else error.value = '审核结果尚未确认，原请求已保留，请原样重试核实。'
+        } else error.value = describeUnconfirmedOperation(cause, '审核内容')
       },
       () => {
         writing.value = false

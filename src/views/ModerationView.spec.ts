@@ -328,7 +328,7 @@ describe('T017 真实内容审核页面交互', () => {
     await processing()
     await wrapper?.get('form[aria-label="审核决定"]').trigger('submit')
     await button('确认提交').trigger('click')
-    expect(button('刷新列表').attributes('disabled')).toBeDefined()
+    expect(wrapper?.findAll('button').some((item) => item.text() === '刷新列表')).toBe(false)
     wrapper?.unmount()
     const pinia = getActivePinia()
     if (!pinia) throw new Error('缺少会话')
@@ -395,7 +395,7 @@ describe('T017 真实内容审核页面交互', () => {
     const original = mocks.decide.mock.calls[0]
     await button('取消处理').trigger('click')
     await button('关闭案件').trigger('click')
-    await button('刷新列表').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     wrapper?.unmount()
     const pinia = getActivePinia()
@@ -465,7 +465,8 @@ describe('T017 真实内容审核页面交互', () => {
     await flushPromises()
     await open()
     mocks.list.mockRejectedValueOnce(new Error('offline'))
-    await button('刷新列表').trigger('click')
+    await button('关闭案件').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(wrapper?.find('blockquote').exists()).toBe(false)
     mocks.list.mockResolvedValueOnce({ items: [], next_cursor: null })
@@ -476,7 +477,7 @@ describe('T017 真实内容审核页面交互', () => {
       items: [{ id: first.id, version: 1, status: 'human_required' }],
       next_cursor: 'next',
     })
-    await button('刷新列表').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     await open()
     await button('下一页').trigger('click')

@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useAdminStore } from '@/stores/admin'
+import { ApiError } from '@/services/admin'
+import { readContentImage } from '@/services/content-images'
 import type { ContentImage } from '@/services/content-images'
-import { validateImagePath } from '@/services/admin-path'
-const props = defineProps<{ images: ContentImage[]; thumbnail?: 'thumbnail' }>()
+const props = defineProps<{
+  images: ContentImage[]
+  thumbnail?: 'thumbnail'
+  guideGovernance?: boolean
+}>()
 const emit = defineEmits<{ ready: [value: boolean] }>()
 const admin = useAdminStore()
 const session = admin.session
@@ -15,7 +20,12 @@ const original = ref(false)
 let generation = 0
 let controller: AbortController | undefined
 let urls: string[] = []
-const authorization = () => [admin.session, admin.can('review_operator'), admin.forbidden] as const
+const authorization = () =>
+  [
+    admin.session,
+    admin.can(props.guideGovernance ? 'crisis_operator' : 'review_operator'),
+    admin.forbidden,
+  ] as const
 function clear() {
   generation++
   controller?.abort()
@@ -43,43 +53,16 @@ watch(
     controller = abort
     try {
       for (const image of images) {
-        let url = image.url
+        let url = original.value ? (image.originalUrl ?? image.url) : image.url
         if (url.startsWith('/api/v1/')) {
-          validateImagePath(url)
           // 审核列表先读取有相同权限约束的展示图，需要核对细节时再取原图。
-          if (!original.value) {
+          if (!original.value && !image.originalUrl) {
             const variant =
               props.thumbnail ??
               (url.startsWith('/api/v1/admin/wish-images/') ? 'preview' : undefined)
             if (variant) url += `${url.includes('?') ? '&' : '?'}variant=${variant}`
           }
-          const response = await globalThis.fetch(url, {
-            headers: { Authorization: `Bearer ${token}` },
-            signal: abort.signal,
-            credentials: 'omit',
-            cache: 'no-store',
-            redirect: 'error',
-            referrerPolicy: 'no-referrer',
-          })
-          if (current !== generation) return
-          if (!response.ok) {
-            // 图片端点同样参与撤权，不能让前几张已读取的敏感预览继续留在页面。
-            if (response.status === 401 || response.status === 403) {
-              clear()
-              if (admin.session === owner && admin.forbidden === forbidden) {
-                if (response.status === 401) admin.clear('登录已失效，请重新登录')
-                else admin.forbidden++
-              }
-            }
-            throw new Error('图片读取失败，请刷新案件权限后重试')
-          }
-          const blob = await response.blob()
-          if (
-            !['image/png', 'image/jpeg'].includes(blob.type) ||
-            !blob.size ||
-            blob.size > 4 * 1024 * 1024
-          )
-            throw new Error('图片格式或大小异常')
+          const blob = await readContentImage(url, token, abort.signal)
           if (current !== generation) return
           url = URL.createObjectURL(blob)
           urls.push(url)
@@ -95,11 +78,24 @@ watch(
       if (current === generation) emit('ready', true)
     } catch (cause) {
       if (current === generation && !abort.signal.aborted) {
+        if (cause instanceof ApiError && [401, 403].includes(cause.status)) {
+          clear()
+          if (admin.session === owner && admin.forbidden === forbidden) {
+            if (cause.status === 401) admin.clear('登录已失效，请重新登录')
+            else admin.forbidden++
+          }
+          return
+        }
         // 404也可能表示内容屏障，失败后不能继续保留先前已加载的同组图片。
         for (const url of urls) URL.revokeObjectURL(url)
         urls = []
         previews.value = []
-        error.value = cause instanceof Error ? cause.message : '图片读取失败'
+        error.value =
+          cause instanceof ApiError
+            ? '图片读取失败，请刷新案件权限后重试'
+            : cause instanceof Error
+              ? cause.message
+              : '图片读取失败'
       }
     }
   },

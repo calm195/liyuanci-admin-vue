@@ -93,7 +93,7 @@ describe('受控内容图片', () => {
     expect(wrapper.get('[role="alert"]').text()).toContain('图片地址格式异常')
     wrapper.unmount()
   })
-  it('树洞缩略图和原图走同一案件权限地址，失去岗位立即清空', async () => {
+  it('悄悄话缩略图和原图走同一案件权限地址，失去岗位立即清空', async () => {
     const { pinia, admin } = setup()
     const fetcher = vi
       .fn<typeof fetch>()
