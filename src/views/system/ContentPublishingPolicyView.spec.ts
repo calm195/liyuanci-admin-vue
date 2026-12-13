@@ -8,7 +8,7 @@ import { useAdminStore } from '@/stores/admin'
 import type { Role } from '@/types/admin'
 
 const pagePath = '/content-publishing-policy'
-const apiPath = '/api/v1/admin/content-publishing-policy'
+const apiPath = '/api/v1/admin/content-publishing-policy?version=2'
 const initial = {
   version: 3,
   whisper_requires_verification: true,
@@ -124,12 +124,12 @@ describe('发布认证限制管理', () => {
     await view.get('form').trigger('submit')
     await flushPromises()
 
-    expect(view.text()).toContain('请刷新设置后重新选择')
+    expect(view.text()).toContain('请核对当前生效设置后重新选择')
     expect(findSwitch(view, '发布评论').attributes('disabled')).toBeDefined()
     await view.get('form').trigger('submit')
     expect(writeRequests()).toHaveLength(1)
 
-    await findButton(view, '刷新设置').trigger('click')
+    await findButton(view, '重试读取设置').trigger('click')
     await flushPromises()
     expect(findSwitch(view, '发布心愿').attributes('aria-checked')).toBe('false')
     expect(findSwitch(view, '发布评论').attributes('aria-checked')).toBe('false')
@@ -164,15 +164,15 @@ describe('发布认证限制管理', () => {
     await form.trigger('submit')
     await firstSubmit
     await flushPromises()
-    expect(view.text()).toContain('保存结果尚未确认')
+    expect(view.text()).toContain('未收到「保存发布认证限制」的有效回复')
     expect(writeRequests()).toHaveLength(1)
 
-    await findButton(view, '刷新设置').trigger('click')
+    await findButton(view, '核对当前设置').trigger('click')
     await flushPromises()
     expect(findSwitch(view, '发布悄悄话').attributes('disabled')).toBeDefined()
     expect(findSwitch(view, '发布悄悄话').attributes('aria-checked')).toBe('false')
     expect(findSwitch(view, '发布心愿').attributes('aria-checked')).toBe('true')
-    expect(findButton(view, '原样重试').attributes('disabled')).toBeUndefined()
+    expect(findButton(view, '核实本次保存').attributes('disabled')).toBeUndefined()
     await form.trigger('submit')
     await flushPromises()
 
@@ -218,7 +218,7 @@ describe('发布认证限制管理', () => {
     const view = await openPage()
     expect(view.find('form').exists()).toBe(false)
     expect(view.text()).toContain('操作未完成')
-    await findButton(view, '刷新设置').trigger('click')
+    await findButton(view, '重试读取设置').trigger('click')
     await flushPromises()
     expect(view.findAll('[role="switch"]')).toHaveLength(3)
     expect(writeRequests()).toHaveLength(0)

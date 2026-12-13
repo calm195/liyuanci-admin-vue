@@ -1,9 +1,11 @@
-import { adminRequest } from './admin'
+import { ApiError } from './admin'
+import { createSessionTransport } from './session-transport'
 
 export interface ContentPublishingRequirements {
   whisper_requires_verification: boolean
   wish_requires_verification: boolean
   comment_requires_verification: boolean
+  guide_requires_verification?: boolean
 }
 
 export interface ContentPublishingPolicy extends ContentPublishingRequirements {
@@ -14,7 +16,7 @@ export interface SaveContentPublishingPolicy extends ContentPublishingRequiremen
   expected_version: number
 }
 
-const path = '/admin/content-publishing-policy'
+const path = '/api/v1/admin/content-publishing-policy?version=2'
 
 function parsePolicy(response: unknown): ContentPublishingPolicy {
   if (
@@ -39,7 +41,8 @@ function parsePolicy(response: unknown): ContentPublishingPolicy {
     !('wish_requires_verification' in data) ||
     typeof data.wish_requires_verification !== 'boolean' ||
     !('comment_requires_verification' in data) ||
-    typeof data.comment_requires_verification !== 'boolean'
+    typeof data.comment_requires_verification !== 'boolean' ||
+    ('guide_requires_verification' in data && typeof data.guide_requires_verification !== 'boolean')
   ) {
     throw new Error('发布认证限制配置不符合约定')
   }
@@ -48,11 +51,15 @@ function parsePolicy(response: unknown): ContentPublishingPolicy {
     whisper_requires_verification: data.whisper_requires_verification,
     wish_requires_verification: data.wish_requires_verification,
     comment_requires_verification: data.comment_requires_verification,
+    ...('guide_requires_verification' in data &&
+    typeof data.guide_requires_verification === 'boolean'
+      ? { guide_requires_verification: data.guide_requires_verification }
+      : {}),
   }
 }
 
 export async function readContentPublishingPolicy(token: string, signal: AbortSignal) {
-  return parsePolicy(await adminRequest(path, token, { signal }))
+  return requestPolicy(token, signal)
 }
 
 export async function saveContentPublishingPolicy(
@@ -61,12 +68,18 @@ export async function saveContentPublishingPolicy(
   key: string,
   signal: AbortSignal,
 ) {
-  return parsePolicy(
-    await adminRequest(path, token, {
-      method: 'PUT',
-      signal,
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-      body: JSON.stringify(input),
-    }),
-  )
+  return requestPolicy(token, signal, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+    body: JSON.stringify(input),
+  })
+}
+
+async function requestPolicy(token: string, signal: AbortSignal, input: RequestInit = {}) {
+  const { request, guard } = createSessionTransport(token, () => true, globalThis.fetch)
+  const response = await request(path, signal, input)
+  if (response.status !== 200) throw new ApiError(response.status)
+  const data: unknown = await response.json()
+  guard(signal)
+  return parsePolicy(data)
 }
