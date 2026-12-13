@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { onMounted } from 'vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import NumberedPagination from '@/components/NumberedPagination.vue'
@@ -53,8 +54,20 @@ function clearSearch() {
 }
 function submitReceiptSearch() {
   autoSearch.cancel()
-  void runRead(queryReceipt, '查询已完成')
+  void runRead(queryReceipt)
 }
+useAutomaticRefresh(
+  () => loadTasks(),
+  () => workspace.allowed() && !listBusy.value,
+)
+
+useAutomaticRefresh(
+  () => {
+    if (task.value) return queryTask(task.value)
+  },
+  () =>
+    workspace.allowed() && !busy.value && !!task.value && progress.value?.status !== 'completed',
+)
 </script>
 
 <template>
@@ -74,9 +87,6 @@ function submitReceiptSearch() {
       >
         <div class="experience-toolbar">
           <h2 class="experience-list-title">证据删除任务</h2>
-          <button :disabled="listBusy" @click="runRead(() => loadTasks(), '任务列表已刷新')">
-            刷新任务列表
-          </button>
         </div>
         <p v-if="listBusy" role="status">正在读取删除任务…</p>
         <FloatingNotice v-if="listError" :message="listError" tone="error">{{
@@ -153,11 +163,10 @@ function submitReceiptSearch() {
           {{
             progress.status === 'completed'
               ? '清理已完成（后端确认）。'
-              : '正在清理，尚未全部完成；请稍后手动刷新查询。'
+              : '正在清理，尚未全部完成。'
           }}
         </p>
         <p v-if="retryHint">{{ retryHint }}</p>
-        <button v-if="task" @click="runRead(() => task && queryTask(task))">刷新任务进度</button>
       </section>
     </template>
   </main>

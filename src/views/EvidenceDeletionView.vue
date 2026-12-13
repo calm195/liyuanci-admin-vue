@@ -58,7 +58,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
         <button
           v-if="canReload"
           :disabled="busy || editorOpen"
-          @click="runRead(() => loadTarget(), '证据元信息已读取')"
+          @click="runRead(() => loadTarget())"
         >
           重新读取证据范围
         </button>

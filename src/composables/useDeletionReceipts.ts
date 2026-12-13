@@ -11,7 +11,7 @@ import type {
 } from '@/types/privacy'
 
 export function deletionTaskLabel(task: EvidenceDeletionTaskRef) {
-  return task.source_module === 'legacy' ? '普通危机证据' : '树洞证据'
+  return task.source_module === 'legacy' ? '普通危机证据' : '悄悄话证据'
 }
 
 export function useDeletionReceipts() {

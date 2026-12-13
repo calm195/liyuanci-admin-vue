@@ -225,7 +225,7 @@ describe('T032 REQ-018/019 后台证据删除与回执', () => {
     await button('查看进度').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('外部清理依赖暂不可用')
-    await button('刷新任务进度').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(wrapper.text()).toContain('不能据此认定清理完成')
     await wrapper.get('#delete-receipt').setValue(`${jobId}.${'a'.repeat(43)}`)
@@ -408,7 +408,7 @@ it('按页读取删除任务，并用各来源原端点查询进度', async () =
     expect.any(AbortSignal),
   )
   expect(mocks.job).toHaveBeenCalledTimes(1)
-  expect(wrapper.get('[aria-label="清理结果"]').text()).toContain('树洞证据')
+  expect(wrapper.get('[aria-label="清理结果"]').text()).toContain('悄悄话证据')
   expect(wrapper.text()).not.toContain(evidenceId)
 })
 
@@ -429,7 +429,7 @@ it('非超管不可读取列表；降权后丢弃迟到任务并清空回执凭�
   await flushPromises()
   expect(wrapper.find('[aria-label="证据删除任务列表"]').exists()).toBe(false)
   expect(wrapper.find('#delete-receipt').exists()).toBe(false)
-  expect(wrapper.text()).not.toContain('树洞证据')
+  expect(wrapper.text()).not.toContain('悄悄话证据')
   await router.push('/crisis')
   await router.push('/deletion-receipts')
   await flushPromises()
