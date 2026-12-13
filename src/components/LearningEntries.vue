@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, ref, shallowRef, reactive } from 'vue'
 import { useAdminStore } from '@/stores/admin'
 import { resourceRoles, type AdminResourceCategory } from '@/types/resources'
@@ -12,7 +13,6 @@ import {
 import { learningMessage } from '@/services/learning'
 import { useLearningCommand } from '@/composables/useLearningCommand'
 import { useAdminWorkspace } from '@/composables/useAdminWorkspace'
-import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import { entryForm, entryInput, mergeEntryForm } from '@/utils/learning-entry-form'
 import type { LearningConflictChoices } from '@/utils/learning-merge'
 import FloatingNotice from './FloatingNotice.vue'
@@ -79,7 +79,6 @@ const command = useLearningCommand<Entry>(workspace, async (result) => {
   await load()
 })
 const { writing, pending, conflict, error: commandError } = command
-const feedback = useOperationFeedback(() => !!error.value)
 async function load() {
   const id = ++reads
   busy.value = true
@@ -206,6 +205,10 @@ function useLatest() {
       : '已读取最新说明，请核对预览后确认操作'
 }
 onMounted(load)
+useAutomaticRefresh(
+  () => load(),
+  () => workspace.allowed() && !busy.value && !selected.value && !pending.value,
+)
 </script>
 <template>
   <main class="experience-page study-admin-page" :aria-label="title">
@@ -217,16 +220,10 @@ onMounted(load)
           : '调整四个快捷分区包含的资料分类。'
       "
     />
-    <FloatingNotice v-if="notice" :message="notice" tone="success" /><FloatingNotice
-      v-if="feedback.feedback.message"
-      :message="feedback.feedback.message"
-      :tone="feedback.feedback.tone"
-      :revision="feedback.feedback.revision"
-    />
+    <FloatingNotice v-if="notice" :message="notice" tone="success" />
     <section class="experience-panel">
       <div class="experience-filters">
         <label>关键词<input v-model="keyword" placeholder="输入名称查询" /></label
-        ><button @click="feedback.run(load)">刷新</button
         ><button @click="keyword = ''">清除筛选</button>
       </div>
       <div class="study-result">

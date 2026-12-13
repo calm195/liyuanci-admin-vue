@@ -1,6 +1,7 @@
 import { ApiError } from './admin'
 import { resourceId } from './resources'
 import { createSessionTransport } from './session-transport'
+import { InvalidOperationReceipt } from './operation-result'
 import { record } from '@/types/admin'
 import { courseTypes, creditCategories } from '@/types/learning'
 import type {
@@ -16,7 +17,7 @@ import type {
 } from '@/types/learning'
 
 export function invalidLearning(): never {
-  throw new Error('学习平台数据不符合约定，请刷新后重试')
+  throw new InvalidOperationReceipt('学习平台数据不符合约定')
 }
 export function learningObject(value: unknown): Record<string, unknown> {
   return record(value) ? value : invalidLearning()
@@ -190,10 +191,11 @@ export function learningTransport(
         response.status,
         response.status === 401 ? 'UNAUTHENTICATED' : 'FORBIDDEN',
       )
-    const payload = learningObject(await response.json())
+    const value: unknown = await response.json().catch(() => undefined)
     session.guard(signal)
     if (!response.ok) {
-      const code = learningText(payload['error_code'])
+      const payload = record(value) ? value : {}
+      const code = typeof payload['error_code'] === 'string' ? payload['error_code'] : ''
       let references: LearningBlockingReferences | null = null
       if (response.status === 409 && code === 'STATE_CONFLICT') {
         try {
@@ -207,8 +209,9 @@ export function learningTransport(
         record(details) && typeof details['reason'] === 'string' ? details['reason'] : ''
       throw new LearningApiError(response.status, code, references, reason)
     }
+    const payload = learningObject(value)
     if (response.headers.get('X-Learning-Version') !== '2.2')
-      throw new Error('学习平台协议未同步，请刷新后重试')
+      throw new InvalidOperationReceipt('学习平台响应版本不符合约定')
     if (payload['code'] !== 0) return invalidLearning()
     return payload['data']
   }

@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { describeUnconfirmedOperation } from '@/services/operation-result'
 import FloatingNotice from './FloatingNotice.vue'
 import WorkspaceHeading from './WorkspaceHeading.vue'
+import WorkspaceDrawer from './WorkspaceDrawer.vue'
 import NumberedPagination from './NumberedPagination.vue'
 import { useAdminStore } from '@/stores/admin'
 import { useLearningCommentCommands } from '@/stores/learning-comment-commands'
@@ -27,6 +30,9 @@ const all = ref(false),
   total = ref(0)
 const items = shallowRef<LearningCommentCase[]>([]),
   detail = shallowRef<LearningCommentCase | null>(null)
+const reviewOpen = ref(false)
+const reviewRetry = ref<HTMLButtonElement | null>(null)
+watch(reviewRetry, (button) => button?.focus(), { flush: 'post' })
 const selected = ref(''),
   reason = ref(''),
   stale = ref(false)
@@ -51,6 +57,7 @@ const workspace = useAdminWorkspace(
     total.value = 0
     selected.value = ''
     reason.value = ''
+    reviewOpen.value = false
     receipt.value = ''
     decisionError.value = ''
     detailError.value = ''
@@ -79,11 +86,16 @@ const reportDecisions: Record<string, string> = {
   offline: '下架并结案',
   withdrawn: '作者撤回后结案',
 }
+function closeReview() {
+  reviewOpen.value = false
+  reason.value = ''
+}
 function resetDetail(id = '') {
   ++detailSerial
   detail.value = null
   selected.value = id
   reason.value = ''
+  reviewOpen.value = false
   detailError.value = ''
   decisionError.value = ''
   stale.value = false
@@ -181,7 +193,7 @@ function filter(showAll: boolean, target = 1) {
   page.value = target
   resetDetail()
   receipt.value = ''
-  return run(() => load(true), '队列已更新')
+  return run(() => load(true))
 }
 function resizePage(value: number) {
   size.value = value
@@ -217,6 +229,7 @@ async function send() {
     (signal) => client.decide(props.kind, command.id, command.body, command.key, signal),
     async (result) => {
       commands.clear(props.kind)
+      reviewOpen.value = false
       detail.value = result
       selected.value = result.id
       stale.value = false
@@ -241,7 +254,11 @@ async function send() {
           cause.status === 400
             ? '处理说明或字段不符合要求，请核对后提交。'
             : reviewErrorMessage(cause)
-      } else decisionError.value = '处理结果尚未确认，请使用原请求重试。'
+      } else
+        decisionError.value = describeUnconfirmedOperation(
+          cause,
+          review.value ? '审核课程评论' : '处理课程评论举报',
+        )
     },
     () => {
       writing.value = false
@@ -249,6 +266,11 @@ async function send() {
   )
 }
 onMounted(() => load(true))
+useAutomaticRefresh(
+  refresh,
+  () =>
+    workspace.allowed() && !listing.value && !locked.value && !reviewOpen.value && !reason.value,
+)
 </script>
 <template>
   <main v-if="workspace.allowed()" class="experience-page workflow" aria-label="授课体验评论治理">
@@ -269,9 +291,6 @@ onMounted(() => load(true))
       <section class="experience-panel" aria-label="授课体验案件列表" :aria-busy="listing">
         <div class="queue-head">
           <h2>{{ review ? '复核队列' : '举报队列' }}</h2>
-          <button :disabled="listing || locked" @click="run(refresh, '列表已刷新')">
-            刷新列表
-          </button>
         </div>
         <div class="status-filter" role="group" aria-label="队列范围">
           <button :aria-pressed="!all" :disabled="locked" @click="filter(false)">
@@ -286,7 +305,7 @@ onMounted(() => load(true))
             <button
               :disabled="locked || listing"
               :aria-pressed="selected === item.id"
-              @click="run(() => open(item.id), '详情已更新')"
+              @click="run(() => open(item.id))"
             >
               <strong>{{ item.comment.course }}</strong> <span>{{ item.state }}</span>
               <small>{{ item.comment.teacher }} · {{ item.comment.college }}</small>
@@ -312,15 +331,16 @@ onMounted(() => load(true))
         :aria-busy="loading"
       >
         <h2>{{ review ? '评论复核' : '举报详情' }}</h2>
-        <p v-if="pending && !writing" class="pending-box">
-          处理结果尚未确认。<button @click="send">用原请求重试</button>
+        <p v-if="pending && !writing && !reviewOpen" class="pending-box">
+          {{ decisionError || '未收到本次处理的有效回复。' }}
+          <button type="button" @click="send">
+            {{ review ? '核实本次审核' : '核实本次处置' }}
+          </button>
         </p>
         <p v-if="loading">正在读取详情…</p>
         <p v-else-if="detailError" role="alert">
           {{ detailError }}
-          <button v-if="selected" @click="run(() => open(selected), '详情已更新')">
-            重新读取详情
-          </button>
+          <button v-if="selected" @click="run(() => open(selected))">重新读取详情</button>
         </p>
         <template v-else-if="detail">
           <dl class="case-facts">
@@ -354,11 +374,22 @@ onMounted(() => load(true))
             处理原因 · {{ detail.report?.reason || detail.comment.reason }}
           </p>
           <p v-if="stale" role="alert">
-            案件或评论状态已变化。<button @click="run(() => open(selected), '详情已更新')">
-              重新核对
-            </button>
+            案件或评论状态已变化。<button @click="run(() => open(selected))">重新核对</button>
           </p>
-          <section v-else-if="detail.reviewable" class="decision-box" aria-label="处理决定">
+          <button
+            v-else-if="review && detail.reviewable"
+            type="button"
+            class="business-primary"
+            :disabled="locked"
+            @click="reviewOpen = true"
+          >
+            处理审核
+          </button>
+          <section
+            v-else-if="!review && detail.reviewable"
+            class="decision-box"
+            aria-label="处理决定"
+          >
             <label
               >处理说明<textarea
                 v-model="reason"
@@ -369,13 +400,7 @@ onMounted(() => load(true))
                 "
               />
             </label>
-            <div v-if="review" class="actions">
-              <button :disabled="locked" @click="makeDecision('rejected')">驳回评论</button>
-              <button class="business-primary" :disabled="locked" @click="makeDecision('approved')">
-                通过并公开
-              </button>
-            </div>
-            <div v-else class="actions">
+            <div class="actions">
               <button :disabled="locked" @click="makeDecision('dismissed')">无违规结案</button>
               <button
                 class="business-danger"
@@ -403,6 +428,48 @@ onMounted(() => load(true))
         <p v-else>请选择一条案件查看详情。</p>
       </section>
     </div>
+    <WorkspaceDrawer
+      :open="reviewOpen"
+      title="处理课程评论审核"
+      :busy="locked"
+      presentation="dialog"
+      centered
+      @close="closeReview"
+    >
+      <label>
+        审核说明
+        <textarea v-model="reason" rows="3" :disabled="locked" placeholder="驳回时请填写原因" />
+      </label>
+      <p v-if="decisionError" role="alert">{{ decisionError }}</p>
+      <template #footer>
+        <div class="drawer-actions">
+          <button
+            v-if="pending && !writing"
+            ref="reviewRetry"
+            class="business-primary"
+            type="button"
+            @click="send"
+          >
+            核实本次审核
+          </button>
+          <button v-else type="button" data-overlay-close :disabled="locked">取消</button>
+          <button
+            class="business-danger"
+            :disabled="locked || stale"
+            @click="makeDecision('rejected')"
+          >
+            驳回评论
+          </button>
+          <button
+            class="business-primary"
+            :disabled="locked || stale"
+            @click="makeDecision('approved')"
+          >
+            通过并公开
+          </button>
+        </div>
+      </template>
+    </WorkspaceDrawer>
   </main>
 </template>
 <style scoped>

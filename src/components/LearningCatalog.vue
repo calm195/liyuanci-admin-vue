@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
@@ -365,6 +366,10 @@ onMounted(() => {
   void load()
   void openRouteRecord()
 })
+useAutomaticRefresh(
+  () => load(),
+  () => workspace.allowed() && !busy.value && !editor.value && !pending.value,
+)
 </script>
 <template>
   <main class="experience-page study-admin-page" :aria-label="titles[section]">
@@ -499,8 +504,7 @@ onMounted(() => {
               <option v-for="c in courseOptions" :key="c.id" :value="c.id">{{ c.text }}</option>
             </select></label
           >
-          <button type="submit" :class="{ 'business-primary': section === 'courses' }">
-            {{ section === 'courses' ? '查询' : '刷新' }}</button
+          <button v-if="section === 'courses'" type="submit" class="business-primary">查询</button
           ><button v-if="section !== 'courses'" type="button" @click="manualSearch(reset)">
             清除筛选
           </button>

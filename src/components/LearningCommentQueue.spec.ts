@@ -80,6 +80,8 @@ describe('授课体验评论治理', () => {
     )
     const view = await open()
     expect(view.text()).toContain(comment.body)
+    await button('处理审核').trigger('click')
+    await flushPromises()
     await button('驳回评论').trigger('click')
     await flushPromises()
     expect(writes).toHaveLength(0)
@@ -87,6 +89,8 @@ describe('授课体验评论治理', () => {
     await flushPromises()
     expect(writes).toEqual([{ expected_version: 1, decision: 'approved' }])
     expect(view.text()).toContain('案件或评论状态已变化')
+    await button('取消').trigger('click')
+    await flushPromises()
     await button('重新核对').trigger('click')
     await flushPromises()
     expect(view.find('[aria-label="授课体验案件详情"]').text()).toContain('已撤回')
@@ -94,6 +98,52 @@ describe('授课体验评论治理', () => {
     useAdminStore().clear()
     await flushPromises()
     expect(view.text()).not.toContain(comment.body)
+  })
+  it.each([
+    ['通过并公开', 'approved', 'published', ''],
+    ['驳回评论', 'rejected', 'rejected', '正文需补充具体说明'],
+  ])('课程弹窗可核实中断的%s，沿用首次内容和键', async (label, decision, status, reason) => {
+    const comment = sample()
+    const writes: { key: string | null; body: string }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init: RequestInit) => {
+        if (init.method === 'POST') {
+          writes.push({
+            key: new Headers(init.headers).get('Idempotency-Key'),
+            body: typeof init.body === 'string' ? init.body : '',
+          })
+          if (writes.length === 1) throw new TypeError('模拟连接中断')
+          return reply({
+            ...comment,
+            status,
+            version: 2,
+            published_at: status === 'published' ? at : null,
+            reason,
+          })
+        }
+        return url.includes('?')
+          ? reply({ items: [comment], total: 1, page: 1, page_size: 20 })
+          : reply(comment)
+      }),
+    )
+    const view = await open()
+    await button('处理审核').trigger('click')
+    await view.get('textarea').setValue(reason)
+    await button(label).trigger('click')
+    await flushPromises()
+    expect(view.get('.el-dialog').text()).toContain('连接异常')
+    expect(view.get('.el-dialog button.business-primary').text()).toBe('核实本次审核')
+    expect(view.get('textarea').attributes('disabled')).toBeDefined()
+    await button('核实本次审核').trigger('click')
+    await flushPromises()
+    expect(view.find('.el-dialog').exists()).toBe(false)
+    expect(writes).toHaveLength(2)
+    expect(writes[1]).toEqual(writes[0])
+    expect(JSON.parse(writes[0]?.body ?? '{}')).toMatchObject({
+      decision,
+      ...(reason ? { reason } : {}),
+    })
   })
   it('举报处置一次提交两个版本，结果未知后换页仍携原始幂等键和原因，可查看审计', async () => {
     const comment = { ...sample(), status: 'published', version: 7 }
@@ -154,7 +204,7 @@ describe('授课体验评论治理', () => {
     await flushPromises()
     wrapper?.unmount()
     const view = await open('comment-reports')
-    await button('用原请求重试').trigger('click')
+    await button('核实本次处置').trigger('click')
     await flushPromises()
     expect(writes).toHaveLength(2)
     expect(writes[1]).toEqual(writes[0])

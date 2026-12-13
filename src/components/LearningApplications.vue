@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
+import { describeUnconfirmedOperation } from '@/services/operation-result'
 import { useAdminStore } from '@/stores/admin'
 import { useAdminWorkspace } from '@/composables/useAdminWorkspace'
 import { useAutoSearch } from '@/composables/useAutoSearch'
@@ -54,6 +56,7 @@ const reason = ref(''),
   confirmation = ref<ReviewAction | null>(null),
   stale = ref(false),
   writing = ref(false)
+const confirmLeaving = ref<InstanceType<typeof WorkspaceDrawer> | null>(null)
 const pending = shallowRef<{ id: string; body: Decision; key: string } | null>(null)
 const locked = computed(() => writing.value || !!pending.value)
 const controlsLocked = computed(() => locked.value || !!confirmation.value)
@@ -158,7 +161,7 @@ async function selectFromList(id: string) {
   if (selectedId.value === id && globalThis.matchMedia('(max-width:1040px)').matches)
     detailPanel.value?.focus()
 }
-async function load(selectFirst = true) {
+async function load(selectFirst = true, background = false) {
   const sequence = ++listSerial
   listBusy.value = true
   listError.value = ''
@@ -172,15 +175,17 @@ async function load(selectFirst = true) {
       page.value = data.page
       if (!data.items.length && page.value > 1) {
         page.value = Math.max(1, Math.ceil(data.total / size.value))
-        await load(selectFirst)
+        await load(selectFirst, background)
         return
       }
       if (selectFirst && !selectedId.value && data.items[0]) await openDetail(data.items[0].id)
     },
     (cause) => {
       if (sequence === listSerial) {
-        rows.value = []
-        total.value = 0
+        if (!background) {
+          rows.value = []
+          total.value = 0
+        }
         listError.value = learningMessage(cause)
       }
     },
@@ -204,6 +209,7 @@ function filterStatus(status: string) {
 function closeConfirmation() {
   if (locked.value) return
   confirmation.value = null
+  reason.value = ''
   decisionError.value = ''
 }
 function reset() {
@@ -223,12 +229,6 @@ function turn(next: number) {
 function resize(next: number) {
   size.value = next
   void search()
-}
-async function refresh() {
-  if (controlsLocked.value) return
-  automatic.cancel()
-  const id = selectedId.value
-  await Promise.all([load(!id), id ? openDetail(id, true) : Promise.resolve()])
 }
 function showConfirmation(action: ReviewAction) {
   if (
@@ -305,7 +305,7 @@ async function send() {
           void load(false)
         }
       } else {
-        decisionError.value = '此次审核结果尚未确认，请使用原请求重试。'
+        decisionError.value = describeUnconfirmedOperation(cause, '审核学习目录申请')
       }
       noticeRevision.value++
     },
@@ -352,17 +352,22 @@ watch(
   },
 )
 onBeforeRouteLeave(() => !locked.value)
+onBeforeRouteUpdate(async (to, from) => {
+  if (to.query['record_id'] === from.query['record_id']) return true
+  if (locked.value) return false
+  if (confirmation.value && !(await confirmLeaving.value?.closeForRoute())) return false
+  closeConfirmation()
+  return true
+})
 onMounted(initial)
+useAutomaticRefresh(
+  () => load(false, true),
+  () => workspace.allowed() && !listBusy.value && !detailBusy.value && !controlsLocked.value,
+)
 </script>
 <template>
   <main aria-label="学习目录申请" class="experience-page study-admin-page review-page">
     <WorkspaceHeading title="学习目录申请" description="审核学生提交的教师、课程及任课关系。">
-      <button
-        :disabled="controlsLocked || listBusy || detailBusy"
-        @click="feedback.run(refresh, '已读取最新申请')"
-      >
-        刷新
-      </button>
     </WorkspaceHeading>
     <FloatingNotice
       v-if="feedback.feedback.message"
@@ -414,13 +419,7 @@ onMounted(initial)
           </select></label
         >
         <button type="submit" :disabled="controlsLocked">查询</button
-        ><button
-          type="button"
-          :disabled="controlsLocked"
-          @click="feedback.run(reset, '已重置筛选')"
-        >
-          重置
-        </button>
+        ><button type="button" :disabled="controlsLocked" @click="feedback.run(reset)">重置</button>
       </form>
     </section>
     <div class="review-workspace">
@@ -716,12 +715,13 @@ onMounted(initial)
       </section>
     </div>
     <WorkspaceDrawer
+      ref="confirmLeaving"
       presentation="dialog"
       centered
       :open="!!confirmation"
       :title="confirmation ? reviewActions[confirmation] : ''"
       :busy="locked"
-      :dirty="false"
+      :dirty="!pending && confirmation === 'reject' && !!reason"
       @close="closeConfirmation"
     >
       <form id="learning-decision" @submit.prevent="decide">
@@ -759,9 +759,9 @@ onMounted(initial)
       </form>
       <template #footer
         ><div class="drawer-actions">
-          <button :disabled="locked" @click="closeConfirmation">取消</button>
+          <button type="button" data-overlay-close :disabled="locked">取消</button>
           <button v-if="pending && !writing" class="business-primary" @click="send">
-            用原请求重试
+            核实本次审核
           </button>
           <button
             v-else
