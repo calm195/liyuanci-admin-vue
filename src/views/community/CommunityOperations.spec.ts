@@ -63,6 +63,11 @@ function readBody(init?: RequestInit): unknown {
   if (typeof init?.body !== 'string') throw new Error('未收到 JSON 请求')
   return JSON.parse(init.body)
 }
+function fieldValue(element: Element) {
+  if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement))
+    throw new Error('缺少可编辑的测试字段')
+  return element.value
+}
 
 beforeEach(async () => {
   pinia = createPinia()
@@ -214,6 +219,110 @@ it('危机运营读取已审版并按详情版本提交攻略下架原因', asyn
   expect(view.text()).toContain('恢复展示')
 })
 
+it('筛选保留全局名次，从可选攻略新增一次人工推荐', async () => {
+  login([], ['guide_recommendations'])
+  const initial = {
+    id,
+    title: '小众攻略',
+    category: 'life',
+    rank: 2,
+    on_home: false,
+    version: 8,
+    recommended: false,
+    interaction_heat: 20,
+    recommendation_bonus: 0,
+    total_heat: 20,
+    first_published_at: at,
+  }
+  const list = { items: [initial], display_count: 1, config_version: 1 }
+  const toggled = {
+    ...initial,
+    version: 9,
+    recommended: true,
+    recommendation_bonus: 100,
+    total_heat: 120,
+  }
+  transport
+    .mockResolvedValueOnce(response(list))
+    .mockResolvedValueOnce(response(list))
+    .mockResolvedValueOnce(response(list))
+    .mockResolvedValueOnce(response(toggled))
+    .mockResolvedValueOnce(response({ ...list, items: [toggled] }))
+  const view = await open('/guides/recommendations')
+  await view.get('input:not([type=number])').setValue('小众')
+  await view.get('form.experience-filters:not(.experience-panel)').trigger('submit')
+  await flushPromises()
+  expect(transport.mock.calls[1]?.[0]).toContain('keyword=')
+  expect(view.get('tbody tr td').text()).toBe('2')
+  expect(view.get('tbody').text()).toContain('未展示')
+  await button(view, '新增推荐').trigger('click')
+  await flushPromises()
+  expect(transport.mock.calls[2]?.[0]).toContain('scope=available')
+  await button(view.get('.candidate-list'), '开启推荐').trigger('click')
+  await flushPromises()
+  expect(readBody(transport.mock.calls[3]?.[1])).toEqual({
+    recommended: true,
+    expected_version: 8,
+  })
+  expect(view.get('tbody').text()).toContain('+100')
+  expect(view.get('tbody').text()).toContain('未展示')
+})
+
+it('首次操作限流可再次提交，原结果未知后的限流保留原请求', async () => {
+  login([], ['guide_recommendations'])
+  const guide = {
+    id,
+    title: '限流验收攻略',
+    category: 'life',
+    rank: 1,
+    on_home: true,
+    version: 5,
+    recommended: false,
+    interaction_heat: 20,
+    recommendation_bonus: 0,
+    total_heat: 20,
+    first_published_at: at,
+  }
+  const read = { items: [guide], display_count: 1, config_version: 1 }
+  transport
+    .mockResolvedValueOnce(response(read))
+    .mockResolvedValueOnce(
+      Response.json(
+        { code: 429, error_code: 'RATE_LIMITED', request_id: 'fixture', message: '请求过多' },
+        { status: 429 },
+      ),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(new Response(null, { status: 429 }))
+    .mockResolvedValueOnce(response({ id, recommended: true }))
+    .mockResolvedValueOnce(
+      response({
+        ...read,
+        items: [{ ...guide, recommended: true, total_heat: 120, recommendation_bonus: 100 }],
+      }),
+    )
+  const view = await open('/guides/recommendations')
+  await button(view, '开启推荐').trigger('click')
+  await flushPromises()
+  expect(view.text()).toContain('操作过于频繁，请稍后再试。')
+  expect(view.text()).not.toContain('核实上次操作')
+  await button(view, '开启推荐').trigger('click')
+  await flushPromises()
+  await button(view, '核实上次操作').trigger('click')
+  await flushPromises()
+  expect(view.text()).toContain('请求过于频繁，暂时无法核实')
+  await button(view, '核实上次操作').trigger('click')
+  await flushPromises()
+  const keys = transport.mock.calls
+    .slice(1, 5)
+    .map((call) => new Headers(call[1]?.headers).get('Idempotency-Key'))
+  expect(keys[0]).toBeTruthy()
+  expect(keys[1]).toBeTruthy()
+  expect(keys[1]).not.toBe(keys[0])
+  expect(keys.slice(2)).toEqual([keys[1], keys[1]])
+  expect(view.text()).toContain('取消推荐')
+})
+
 it('已审治理详情保留图片原位置，失效图省略后不重排编号', async () => {
   const path = `/api/v1/admin/guide-governance/${id}/images/${id}`
   transport.mockResolvedValueOnce(
@@ -241,6 +350,138 @@ it('已审治理详情保留图片原位置，失效图省略后不重排编号'
     new AbortController().signal,
   )
   expect(detail.snapshot.images[0]?.position).toBe(2)
+})
+
+it('切换推荐范围查询失败时清除旧行与旧游标', async () => {
+  login([], ['guide_recommendations'])
+  const list = {
+    items: [
+      {
+        id,
+        title: '旧的一页',
+        category: 'life',
+        rank: 2,
+        on_home: false,
+        version: 8,
+        recommended: false,
+        interaction_heat: 20,
+        recommendation_bonus: 0,
+        total_heat: 20,
+        first_published_at: at,
+      },
+    ],
+    next_cursor: 'previous',
+    display_count: 1,
+    config_version: 1,
+  }
+  transport
+    .mockResolvedValueOnce(response(list))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+  const view = await open('/guides/recommendations')
+  expect(view.text()).toContain('旧的一页')
+  await button(view, '首页展示中').trigger('click')
+  await flushPromises()
+  expect(view.text()).not.toContain('旧的一页')
+  expect(view.text()).not.toContain('加载更多攻略')
+  expect(transport.mock.calls[1]?.[0]).toContain('scope=home')
+  expect(transport.mock.calls[1]?.[0]).not.toContain('cursor')
+  expect(view.findAll('.floating-notice')).toHaveLength(1)
+})
+
+it('榜单跨页已变时从原条件首批重查', async () => {
+  login([], ['guide_recommendations'])
+  const page = { items: [], next_cursor: 'next', display_count: 1, config_version: 1 }
+  transport
+    .mockResolvedValueOnce(response(page))
+    .mockResolvedValueOnce(Response.json({ error_code: 'GUIDE_RANK_CHANGED' }, { status: 409 }))
+    .mockResolvedValueOnce(
+      response({ ...page, next_cursor: null, display_count: 2, config_version: 2 }),
+    )
+  const view = await open('/guides/recommendations')
+  await button(view, '加载更多攻略').trigger('click')
+  await flushPromises()
+  expect(transport.mock.calls[1]?.[0]).toContain('cursor=next')
+  expect(transport.mock.calls[2]?.[0]).not.toContain('cursor')
+  expect(view.text()).toContain('已重新查询第一页')
+  const count = view.get('input[type=number]').element
+  expect(count instanceof HTMLInputElement && count.value).toBe('2')
+})
+
+it('展示数回执先应用版本，刷新失败只重读且下一次保存沿用回执版本', async () => {
+  login([], ['guide_recommendations'])
+  const page = { items: [], display_count: 1, config_version: 6 }
+  const saved = { display_count: 3, config_version: 7 }
+  transport
+    .mockResolvedValueOnce(response(page))
+    .mockResolvedValueOnce(response(saved))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(response({ ...page, ...saved }))
+    .mockResolvedValueOnce(response({ display_count: 4, config_version: 8 }))
+    .mockResolvedValueOnce(response({ ...page, display_count: 4, config_version: 8 }))
+  const view = await open('/guides/recommendations')
+  const editor = view.get('form.experience-panel')
+  await editor.get('input[type=number]').setValue('3')
+  await editor.trigger('submit')
+  await flushPromises()
+  expect(view.text()).toContain('操作已完成，列表暂时未更新')
+  expect(fieldValue(editor.get('input[type=number]').element)).toBe('3')
+  expect(view.text()).not.toContain('核实上次操作')
+  await button(view, '重试查询排行').trigger('click')
+  await flushPromises()
+  await editor.get('input[type=number]').setValue('4')
+  await editor.trigger('submit')
+  await flushPromises()
+  expect(transport.mock.calls.map(([, init]) => init?.method ?? 'GET')).toEqual([
+    'GET',
+    'PUT',
+    'GET',
+    'GET',
+    'PUT',
+    'GET',
+  ])
+  expect(readBody(transport.mock.calls[4]?.[1])).toEqual({ display_count: 4, expected_version: 7 })
+  expect(fieldValue(editor.get('input[type=number]').element)).toBe('4')
+})
+
+it('推荐候选旧页变更后沿当时筛选重查首批，旧游标和候选不拼接', async () => {
+  login([], ['guide_recommendations'])
+  const list = { items: [], display_count: 3, config_version: 2 }
+  const row = {
+    id,
+    title: '被旧游标遗漏的攻略',
+    category: 'life',
+    rank: 2,
+    on_home: true,
+    version: 5,
+    recommended: false,
+    interaction_heat: 2,
+    recommendation_bonus: 0,
+    total_heat: 2,
+    first_published_at: at,
+  }
+  transport
+    .mockResolvedValueOnce(response(list))
+    .mockResolvedValueOnce(response({ ...list, items: [row], next_cursor: 'legacy' }))
+    .mockResolvedValueOnce(response({ ...list, items: [row], next_cursor: 'legacy' }))
+    .mockResolvedValueOnce(Response.json({ error_code: 'GUIDE_RANK_CHANGED' }, { status: 409 }))
+    .mockResolvedValueOnce(response(list))
+  const view = await open('/guides/recommendations')
+  await button(view, '新增推荐').trigger('click')
+  await flushPromises()
+  await view.get('[role=dialog] input').setValue('筛选保留')
+  await view.get('[role=dialog] form').trigger('submit')
+  await flushPromises()
+  await button(view, '加载更多候选').trigger('click')
+  await flushPromises()
+  const scopes = transport.mock.calls.slice(3).map(([url]) => {
+    if (typeof url !== 'string') throw new Error('缺少候选请求地址')
+    return new URL(url, 'http://127.0.0.1').searchParams
+  })
+  expect(scopes.map((param) => [param.get('keyword'), param.get('cursor')])).toEqual([
+    ['筛选保留', 'legacy'],
+    ['筛选保留', null],
+  ])
+  expect(view.text()).not.toContain(row.title)
 })
 
 it.each([undefined, id])('评论治理只显示自身隐藏位，根评论关联值 %s', async (rootId) => {

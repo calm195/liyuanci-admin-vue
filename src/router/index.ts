@@ -74,6 +74,12 @@ export const menu: MenuItem[] = [
   { path: '/moderation', group: '内容治理', title: '内容审核', role: 'review_operator' },
   { path: '/guides/reviews', group: '校园攻略', title: '攻略审核', role: 'review_operator' },
   { path: '/guides/governance', group: '校园攻略', title: '攻略与评论管理', roles: crisisRoles },
+  {
+    path: '/guides/recommendations',
+    group: '校园攻略',
+    title: '首页推荐',
+    permission: 'guide_recommendations',
+  },
   { path: '/whispers/reviews', group: '内容治理', title: '悄悄话审核', role: 'review_operator' },
   { path: '/wordlists', group: '内容治理', title: '词库管理', role: 'review_operator' },
   { path: '/whispers/reports', group: '安全治理', title: '悄悄话举报', roles: safetyRoles },
@@ -156,6 +162,10 @@ export const router = createRouter({
     {
       path: '/guides/governance',
       component: () => import('@/views/community/GuideGovernanceView.vue'),
+    },
+    {
+      path: '/guides/recommendations',
+      component: () => import('@/views/community/GuideRecommendationsView.vue'),
     },
     { path: '/password', component: () => import('@/views/PasswordView.vue') },
     {
