@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import { useAutoSearch } from '@/composables/useAutoSearch'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
 import PublicationDetail from '@/components/PublicationDetail.vue'
@@ -79,9 +81,32 @@ const {
   open,
   close,
   download,
+  updateVisibility,
+  commandNotice,
+  visibilityConflict,
+  visibilityPending,
 } = useContentManagement(() => props.kind)
 const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Boolean(error.value))
 const automaticSearch = useAutoSearch(search, () => workspace.allowed())
+const reason = ref('')
+watch(
+  () => [detail.value?.id, detail.value?.visibilityRevision],
+  () => {
+    reason.value = ''
+  },
+)
+onBeforeRouteLeave(() => !visibilityPending.value)
+onBeforeRouteUpdate(() => !visibilityPending.value)
+useAutomaticRefresh(
+  () => search(),
+  () =>
+    workspace.allowed() &&
+    !busy.value &&
+    !dirty.value &&
+    !visibilityPending.value &&
+    !selected.value &&
+    pageNumber.value === 1,
+)
 </script>
 
 <template>
@@ -91,6 +116,7 @@ const automaticSearch = useAutoSearch(search, () => workspace.allowed())
     :tone="readFeedback.tone"
     :revision="readFeedback.revision"
   />
+  <FloatingNotice v-if="commandNotice.message" v-bind="commandNotice" />
   <main class="panel workflow experience-page" :aria-label="title">
     <template v-if="workspace.allowed()">
       <WorkspaceHeading
@@ -98,7 +124,7 @@ const automaticSearch = useAutoSearch(search, () => workspace.allowed())
         :description="
           wishes
             ? '查看公开内容与互动上下文，按权限进行处理。'
-            : '查看公开心事与暖心回应，守护匿名表达。'
+            : '查看悄悄话与暖心回应，按权限进行处理。'
         "
       />
       <section class="experience-panel experience-table-panel" aria-label="内容查询">
@@ -109,7 +135,7 @@ const automaticSearch = useAutoSearch(search, () => workspace.allowed())
           @compositionstart="automaticSearch.start"
           @compositionend="automaticSearch.end"
           @submit="automaticSearch.cancel"
-          @submit.prevent="runRead(() => search(), '查询已完成')"
+          @submit.prevent="runRead(() => search())"
         >
           <div class="experience-filters">
             <label class="content-search"
@@ -124,7 +150,14 @@ const automaticSearch = useAutoSearch(search, () => workspace.allowed())
                 </option>
               </select>
             </label>
-            <button type="submit" class="business-primary">刷新</button>
+            <label>
+              运营可见性
+              <select v-model="draft.visibility" :disabled="visibilityPending">
+                <option value="all">全部</option>
+                <option value="hidden">运营隐藏</option>
+                <option value="listed">运营未隐藏</option>
+              </select>
+            </label>
           </div>
           <details class="content-advanced">
             <summary>更多筛选</summary>
@@ -150,6 +183,7 @@ const automaticSearch = useAutoSearch(search, () => workspace.allowed())
               <tr>
                 <th scope="col">公开标题</th>
                 <th scope="col">状态</th>
+                <th scope="col">运营可见性</th>
                 <th v-if="wishes" scope="col">许愿人</th>
                 <th v-if="wishes" scope="col">应愿人</th>
                 <th scope="col">创建时间</th>
@@ -160,6 +194,9 @@ const automaticSearch = useAutoSearch(search, () => workspace.allowed())
               <tr v-for="item in items" :key="item.id">
                 <td>{{ item.title || '暂无公开标题' }}</td>
                 <td>{{ states[item.state] ?? item.state }}</td>
+                <td>
+                  {{ item.hidden === undefined ? '—' : item.hidden ? '运营隐藏' : '运营未隐藏' }}
+                </td>
                 <td v-if="wishes">{{ item.requester || '—' }}</td>
                 <td v-if="wishes">{{ item.helper || '—' }}</td>
                 <td>{{ displayBeijingTime(item.createdAt) }}</td>
@@ -173,12 +210,12 @@ const automaticSearch = useAutoSearch(search, () => workspace.allowed())
           :page="pageNumber"
           :page-size="20"
           :total="total"
-          :disabled="busy || dirty"
+          :disabled="busy || dirty || visibilityPending"
           fixed-size
           @turn="turn"
         />
         <div v-else class="business-pagination" aria-label="内容分页">
-          <span class="experience-muted">按创建时间倒序 · 北京时间</span>
+          <span class="experience-muted">按创建时间倒序</span>
           <button type="button" :disabled="busy || dirty || !history.length" @click="page(false)">
             上一页
           </button>
@@ -191,11 +228,54 @@ const automaticSearch = useAutoSearch(search, () => workspace.allowed())
       <WorkspaceDrawer
         :open="!!selected"
         :title="wishes ? '心愿详情' : '悄悄话详情'"
+        :busy="visibilityPending"
         @close="close"
       >
         <p v-if="busy" role="status">正在读取内容…</p>
         <p v-if="error" role="alert" class="experience-inline-error">{{ error }}</p>
         <button v-if="selected && !detail && !busy" @click="open(selected)">重试详情</button>
+        <section v-if="detail?.hidden !== undefined" class="workflow-box" aria-label="运营可见性">
+          <h3>{{ detail.hidden ? '运营隐藏' : '运营未隐藏' }}</h3>
+          <p>{{ detail.publicVisible ? '当前符合公共展示条件' : '当前公共区域不可见' }}</p>
+          <p v-if="detail.visibilityReason">最近操作原因：{{ detail.visibilityReason }}</p>
+          <details v-if="detail.visibilityHistory?.length">
+            <summary>最近的隐藏与恢复记录</summary>
+            <ol>
+              <li v-for="action in detail.visibilityHistory" :key="action.revision">
+                {{ action.hidden ? '隐藏' : '恢复' }} · {{ action.at }} · 操作账号
+                {{ action.actorId }} · {{ action.reason }}
+              </li>
+            </ol>
+          </details>
+          <form
+            v-if="detail.canManageVisibility"
+            class="experience-editor"
+            @submit.prevent="updateVisibility(reason)"
+          >
+            <label>
+              操作原因
+              <textarea
+                v-model="reason"
+                required
+                maxlength="300"
+                :disabled="busy || visibilityPending"
+              />
+            </label>
+            <button
+              v-if="visibilityConflict"
+              type="button"
+              :disabled="busy"
+              @click="open(detail.id)"
+            >
+              重试读取详情
+            </button>
+            <button v-else type="submit" :disabled="busy || (!reason.trim() && !visibilityPending)">
+              {{
+                visibilityPending ? '核实上次操作' : detail.hidden ? '恢复运营可见性' : '运营隐藏'
+              }}
+            </button>
+          </form>
+        </section>
         <PublicationDetail
           v-if="detail"
           :detail="detail"
@@ -211,7 +291,7 @@ const automaticSearch = useAutoSearch(search, () => workspace.allowed())
             <button
               v-if="admin.can('super_admin') && detail"
               class="business-primary"
-              :disabled="busy || !detail.exportable"
+              :disabled="busy || visibilityPending || !detail.exportable"
               @click="download"
             >
               导出公众号草稿（Markdown）

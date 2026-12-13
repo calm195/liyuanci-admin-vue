@@ -1,5 +1,6 @@
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '@/services/admin'
+import { describeUnconfirmedOperation } from '@/services/operation-result'
 import { createContentManagementClient } from '@/services/content-management'
 import type {
   ContentDetail,
@@ -9,6 +10,7 @@ import type {
 } from '@/services/content-management'
 import { useAdminStore } from '@/stores/admin'
 import { reviewErrorMessage, useAdminWorkspace } from './useAdminWorkspace'
+import type { NoticeTone } from '@/stores/notices'
 
 const defaults = (): ContentFilters => ({
   keyword: '',
@@ -17,6 +19,7 @@ const defaults = (): ContentFilters => ({
   helper: '',
   from: '',
   until: '',
+  visibility: 'all',
 })
 
 export function useContentManagement(kind: () => ContentKind) {
@@ -36,6 +39,18 @@ export function useContentManagement(kind: () => ContentKind) {
   const busy = ref(false)
   const error = ref('')
   const notice = ref('')
+  const commandNotice = reactive<{ message: string; tone: NoticeTone; revision: number }>({
+    message: '',
+    tone: 'info',
+    revision: 0,
+  })
+  const attempt = shallowRef<{
+    kind: ContentKind
+    id: string
+    input: { hidden: boolean; expected_revision: number; reason: string }
+    key: string
+  } | null>(null)
+  const visibilityConflict = ref(false)
   const workspace = useAdminWorkspace(clear)
   const client = createContentManagementClient(admin.session?.token ?? '', workspace.allowed)
 
@@ -52,6 +67,9 @@ export function useContentManagement(kind: () => ContentKind) {
     busy.value = false
     error.value = ''
     notice.value = ''
+    commandNotice.message = ''
+    attempt.value = null
+    visibilityConflict.value = false
     Object.assign(draft, defaults())
     submitted.value = defaults()
   }
@@ -107,6 +125,7 @@ export function useContentManagement(kind: () => ContentKind) {
   }
 
   async function search() {
+    if (attempt.value) return
     if (draft.from && draft.until && draft.from > draft.until) {
       error.value = '结束日期必须等于或晚于起始日期'
       return
@@ -119,13 +138,13 @@ export function useContentManagement(kind: () => ContentKind) {
   }
 
   async function turn(target: number) {
-    if (busy.value || dirty.value) return
+    if (busy.value || dirty.value || attempt.value) return
     pageNumber.value = target
     await load()
   }
 
   async function page(forward: boolean) {
-    if (busy.value || dirty.value) return
+    if (busy.value || dirty.value || attempt.value) return
     if (forward) {
       if (next.value === null) return
       history.value.push(cursor.value)
@@ -138,8 +157,10 @@ export function useContentManagement(kind: () => ContentKind) {
   }
 
   async function open(id: string, commentPage = 0) {
+    if (attempt.value) return
     selected.value = id
     detail.value = null
+    visibilityConflict.value = false
     await run(
       (signal) => client.detail(kind(), id, commentPage, signal),
       (result) => {
@@ -150,6 +171,7 @@ export function useContentManagement(kind: () => ContentKind) {
   }
 
   function close() {
+    if (attempt.value) return
     selected.value = null
     detail.value = null
     workspace.cancel()
@@ -161,7 +183,7 @@ export function useContentManagement(kind: () => ContentKind) {
   async function download() {
     const current = detail.value
     const contentKind = kind()
-    if (busy.value || !current?.exportable || !admin.can('super_admin')) return
+    if (busy.value || attempt.value || !current?.exportable || !admin.can('super_admin')) return
     await run(
       (signal) => client.export(contentKind, current.id, signal),
       (markdown) => {
@@ -183,6 +205,69 @@ export function useContentManagement(kind: () => ContentKind) {
           ? '内容已不可导出，请刷新详情'
           : message(cause),
     )
+  }
+
+  function notifyCommand(text: string, tone: NoticeTone) {
+    commandNotice.message = text
+    commandNotice.tone = tone
+    commandNotice.revision++
+  }
+
+  async function updateVisibility(reason: string) {
+    const current = detail.value
+    if (busy.value || !current?.canManageVisibility || visibilityConflict.value) return
+    if (!attempt.value) {
+      if (current.visibilityRevision === undefined || !reason.trim()) return
+      attempt.value = {
+        kind: kind(),
+        id: current.id,
+        input: {
+          hidden: !current.hidden,
+          expected_revision: current.visibilityRevision,
+          reason: reason.trim(),
+        },
+        key: globalThis.crypto.randomUUID(),
+      }
+    }
+    const request = attempt.value
+    busy.value = true
+    notifyCommand('正在更新运营可见性…', 'pending')
+    let changed: boolean | undefined
+    await workspace.run(
+      (signal) =>
+        client.setVisibility(request.kind, request.id, request.input, request.key, signal),
+      (result) => {
+        changed = result.hidden
+        attempt.value = null
+      },
+      (cause) => {
+        if (cause instanceof ApiError && [400, 404, 409, 422].includes(cause.status)) {
+          attempt.value = null
+          visibilityConflict.value = cause.status === 409 || cause.status === 404
+          notifyCommand(
+            visibilityConflict.value
+              ? '内容状态已变化，请刷新详情后重新核对。'
+              : '未能更新，请核对操作原因。',
+            visibilityConflict.value ? 'warning' : 'error',
+          )
+        } else notifyCommand(describeUnconfirmedOperation(cause, '更新公开状态'), 'uncertain')
+      },
+      () => {
+        busy.value = false
+      },
+    )
+    if (changed === undefined || !workspace.allowed()) return
+    if (submitted.value.visibility === 'all' || submitted.value.visibility === undefined) {
+      await load()
+      if (workspace.allowed() && items.value.some((item) => item.id === request.id))
+        await open(request.id)
+    } else {
+      cursor.value = null
+      history.value = []
+      pageNumber.value = 1
+      await load()
+    }
+    if (workspace.allowed()) notifyCommand(changed ? '已运营隐藏' : '已恢复运营可见性', 'success')
   }
 
   watch(
@@ -217,5 +302,9 @@ export function useContentManagement(kind: () => ContentKind) {
     open,
     close,
     download,
+    updateVisibility,
+    commandNotice,
+    visibilityConflict,
+    visibilityPending: computed(() => attempt.value !== null),
   }
 }

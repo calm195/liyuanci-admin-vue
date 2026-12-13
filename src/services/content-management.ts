@@ -4,6 +4,7 @@ import { parseNumberedPage } from './numbered-page'
 import { record } from '@/types/admin'
 
 export type ContentKind = 'wishes' | 'whispers'
+export type ContentVisibility = 'all' | 'hidden' | 'listed'
 
 function invalid(): never {
   throw new Error('内容管理数据不符合契约，请刷新或联系管理员')
@@ -69,6 +70,12 @@ function summary(value: unknown, kind: ContentKind) {
     requester: text(row['requester']),
     helper: text(row['helper']),
     matchedAt: optionalDate(row['matched_at']),
+    ...(row['hidden'] === undefined
+      ? {}
+      : {
+          hidden: boolean(row['hidden']),
+          visibilityRevision: optionalCount(row['visibility_revision']) ?? invalid(),
+        }),
   }
 }
 
@@ -109,6 +116,23 @@ function detail(value: unknown, kind: ContentKind) {
       ? { commentsPage, commentsTotal }
       : {}),
     exportable: boolean(row['exportable']),
+    ...(row['can_manage_visibility'] === undefined
+      ? {}
+      : {
+          canManageVisibility: boolean(row['can_manage_visibility']),
+          publicVisible: boolean(row['public_visible']),
+          visibilityReason: text(row['visibility_reason'] ?? ''),
+          visibilityHistory: array(row['visibility_history'] ?? []).map((entry) => {
+            const action = object(entry)
+            return {
+              actorId: text(action['actor_id']),
+              revision: optionalCount(action['revision']) ?? invalid(),
+              hidden: boolean(action['hidden']),
+              reason: text(action['reason']),
+              at: date(action['at']),
+            }
+          }),
+        }),
   }
 }
 
@@ -122,6 +146,7 @@ export interface ContentFilters {
   helper: string
   from: string
   until: string
+  visibility?: ContentVisibility
 }
 
 function listQuery(filters: ContentFilters, cursor: string | null) {
@@ -138,6 +163,8 @@ function listQuery(filters: ContentFilters, cursor: string | null) {
     query.set('until', end.toISOString())
   }
   if (cursor !== null) query.set('cursor', cursor)
+  if (filters.visibility && filters.visibility !== 'all')
+    query.set('visibility', filters.visibility)
   return query.toString()
 }
 
@@ -175,6 +202,25 @@ export function createContentManagementClient(
       )
       const markdown = text(data['markdown'])
       return markdown.startsWith('# ') ? markdown : invalid()
+    },
+    async setVisibility(
+      kind: ContentKind,
+      target: string,
+      input: { hidden: boolean; expected_revision: number; reason: string },
+      key: string,
+      signal: AbortSignal,
+    ) {
+      const data = object(
+        await request(`content/${kind}/${id(target)}/visibility`, signal, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+          body: JSON.stringify(input),
+        }),
+      )
+      return {
+        hidden: boolean(data['hidden']),
+        revision: optionalCount(data['visibility_revision']) ?? invalid(),
+      }
     },
   }
 }
