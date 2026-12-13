@@ -42,6 +42,11 @@ function uploadBody(options: RequestInit | undefined) {
   if (!(body instanceof FormData)) throw new Error('未发送工作簿表单')
   return body
 }
+async function chooseWorkbook(component: VueWrapper, selection: File) {
+  const input = component.get('input[name="resource-import-file"]')
+  Object.defineProperty(input.element, 'files', { configurable: true, value: [selection] })
+  await input.trigger('change')
+}
 async function start(transport: typeof fetch) {
   vi.stubGlobal('fetch', transport)
   const pinia = createPinia()
@@ -74,9 +79,7 @@ async function start(transport: typeof fetch) {
   })
   wrapper = component
   await button('批量导入').trigger('click')
-  const input = component.get('input[name="resource-import-file"]')
-  Object.defineProperty(input.element, 'files', { value: [workbook] })
-  await input.trigger('change')
+  await chooseWorkbook(component, workbook)
   await button('预检工作簿').trigger('click')
   await flushPromises()
   return component
@@ -117,6 +120,7 @@ describe('资料批量导入', () => {
       .mockRejectedValueOnce(new Error('连接中断'))
       .mockResolvedValueOnce(response({ count: 2, mode: 'publish', resource_ids: resourceIds }))
     const component = await start(transport)
+    expect(component.get('.file-selector-name').text()).toBe(workbook.name)
     expect(component.text()).toContain('存在同名课程，请选择')
     expect(component.text()).not.toContain('确认导入草稿')
 
@@ -161,6 +165,7 @@ describe('资料批量导入', () => {
       expect(body.get('mode')).toBe('publish')
     }
     expect(component.text()).toContain('已上架 2 条资料')
+    expect(component.get('.file-selector-name').text()).toBe('')
     expect(component.emitted('imported')).toHaveLength(1)
   })
 
@@ -180,6 +185,27 @@ describe('资料批量导入', () => {
     expect(component.text()).not.toContain('核实本次导入')
     await button('重新预检').trigger('click')
     await flushPromises()
+    expect(component.text()).toContain('确认导入草稿')
+  })
+
+  it('无效工作簿清除旧名称和旧预检，修正后可重新选择同名文件', async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ preview_token: 'initial', rows: [row(2)] }))
+      .mockResolvedValueOnce(response({ preview_token: 'rechecked', rows: [row(2)] }))
+    const component = await start(transport)
+    await chooseWorkbook(component, new File(['文本'], '资料.csv'))
+    expect(component.text()).toContain('请选择 .xlsx 工作簿')
+    expect(component.get('.file-selector-name').text()).toBe('')
+    expect(button('预检工作簿').attributes()).toHaveProperty('disabled')
+    expect(component.text()).not.toContain('确认导入草稿')
+
+    const repaired = new File(['修正内容'], workbook.name)
+    await chooseWorkbook(component, repaired)
+    expect(component.get('.file-selector-name').text()).toBe(repaired.name)
+    await button('预检工作簿').trigger('click')
+    await flushPromises()
+    expect(uploadBody(transport.mock.calls[1]?.[1]).get('file')).toBe(repaired)
     expect(component.text()).toContain('确认导入草稿')
   })
 })

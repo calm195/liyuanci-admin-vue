@@ -4,6 +4,7 @@ import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import { resourceStatusLabels } from '@/utils/dictionary-labels'
 
 import { computed } from 'vue'
+import FileSelector from '@/components/FileSelector.vue'
 import ResourceBatchImport from '@/components/ResourceBatchImport.vue'
 import ResourceLearningBinding from '@/components/ResourceLearningBinding.vue'
 import ResourceSubmissionQR from '@/components/ResourceSubmissionQR.vue'
@@ -346,12 +347,12 @@ async function refreshAfterImport() {
               <p v-if="uploadedFile">
                 当前文件：{{ uploadedFile.name }} · {{ (uploadedFile.size / 1024).toFixed(1) }} KiB
               </p>
-              <label
-                >{{ uploadedFile ? '选择替换文件' : '选择资料文件' }}（不超过20 MiB）<input
-                  type="file"
-                  @change="selectFile"
-              /></label>
-              <p v-if="uploadPending">待上传：{{ uploadPending.file.name }}</p>
+              <FileSelector
+                :file="uploadPending?.file ?? null"
+                :button-label="uploadedFile ? '选择替换文件' : '选择资料文件'"
+                hint="不超过 20 MiB"
+                @select="selectFile"
+              />
               <button type="button" :disabled="!uploadPending" @click="upload">
                 上传所选文件 / 重试
               </button>

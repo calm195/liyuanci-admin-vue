@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef } from 'vue'
+import FileSelector from './FileSelector.vue'
 import FloatingNotice from './FloatingNotice.vue'
 import WorkspaceDrawer from './WorkspaceDrawer.vue'
 import { useAdminWorkspace, reviewErrorMessage } from '@/composables/useAdminWorkspace'
@@ -22,7 +23,7 @@ const stale = ref(false)
 const error = ref('')
 const success = ref('')
 const imageError = ref(false)
-const inputRevision = ref(0)
+const imageRevision = ref(0)
 const workspace = useAdminWorkspace(reset, resourceRoles)
 const client = createSubmissionQRClient(useAdminStore().session?.token ?? '', workspace.allowed)
 function reset() {
@@ -48,7 +49,7 @@ async function load() {
       current.value = result
       selection.value = null
       imageError.value = false
-      inputRevision.value++
+      imageRevision.value++
       stale.value = false
     },
     (cause) => {
@@ -70,13 +71,12 @@ function close() {
   reading.value = false
   if (!pending.value) selection.value = null
 }
-function choose(event: Event) {
-  if (!(event.target instanceof HTMLInputElement) || pending.value) return
-  const file = event.target.files?.[0]
+function choose(file: File) {
+  if (reading.value || writing.value || stale.value || pending.value || !current.value) return
   selection.value = null
-  error.value = file ? submissionImageError(file) : ''
+  error.value = submissionImageError(file)
   success.value = ''
-  if (file && !error.value) selection.value = file
+  if (!error.value) selection.value = file
 }
 async function save() {
   if (reading.value || writing.value || stale.value || !current.value || !selection.value) return
@@ -95,7 +95,7 @@ async function save() {
       current.value = result
       pending.value = null
       selection.value = null
-      inputRevision.value++
+      imageRevision.value++
       imageError.value = false
       success.value =
         result.version === command.version + 1
@@ -139,7 +139,7 @@ async function save() {
     <template v-if="current">
       <img
         v-if="current.imageUrl"
-        :key="inputRevision"
+        :key="imageRevision"
         :src="current.imageUrl"
         class="submission-qr-image"
         alt="当前资料投稿二维码"
@@ -148,15 +148,15 @@ async function save() {
       <p v-else>尚未设置资料投稿二维码。</p>
       <p v-if="imageError" role="alert">当前图片加载失败，请重新读取。</p>
     </template>
-    <label
-      >选择二维码图片<input
-        :key="inputRevision"
-        type="file"
-        accept="image/png,image/jpeg"
-        :disabled="!current || reading || writing || stale || !!pending"
-        @change="choose"
-    /></label>
-    <p class="experience-muted">支持 PNG、JPEG，最大 2 MiB、400 万像素。</p>
+    <FileSelector
+      :file="selection"
+      name="resource-qr-file"
+      button-label="选择二维码图片"
+      hint="支持 PNG、JPEG，最大 2 MiB、400 万像素。"
+      accept="image/png,image/jpeg"
+      :disabled="!current || reading || writing || stale || !!pending"
+      @select="choose"
+    />
     <FloatingNotice v-if="success" :message="success" tone="success" />
     <p v-if="error" role="alert">{{ error }}</p>
     <template #footer>

@@ -457,15 +457,10 @@ export function useResources() {
       },
     )
   }
-  function selectFile(event: Event) {
+  function selectFile(file: File) {
     if (writing.value || pending.value) return
-    const input = event.target
-    if (!(input instanceof HTMLInputElement)) return
-    const file = input.files?.[0]
-    if (!file) return
     if (!file.size || file.size > 20 * 1024 * 1024) {
       detailError.value = '请选择不超过 20 MiB 的非空资料文件'
-      input.value = ''
       return
     }
     uploadPending.value = { file, key: crypto.randomUUID() }

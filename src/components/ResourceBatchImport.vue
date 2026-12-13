@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue'
+import FileSelector from './FileSelector.vue'
 import FloatingNotice from './FloatingNotice.vue'
 import WorkspaceDrawer from './WorkspaceDrawer.vue'
 import { useAdminWorkspace } from '@/composables/useAdminWorkspace'
@@ -77,12 +78,8 @@ function close() {
   resetReadFeedback()
   reset()
 }
-function chooseFile(event: Event) {
-  if (!(event.target instanceof HTMLInputElement) || action.value || pending.value) return
-  const selected = event.target.files?.[0]
-  if (!selected) return
-  // 预检失败后可直接重新选择同名工作簿。
-  event.target.value = ''
+function chooseFile(selected: File) {
+  if (action.value || pending.value) return
   resetReadFeedback()
   preview.value = null
   previewCurrent.value = false
@@ -258,17 +255,15 @@ async function commit() {
       <button type="button" :disabled="!!action || !!pending" @click="downloadTemplate">
         下载 Excel 模板
       </button>
-      <label>
-        Excel 工作簿（.xlsx，最多 200 条、900 KiB）
-        <input
-          name="resource-import-file"
-          type="file"
-          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          :disabled="!!action || !!pending"
-          @change="chooseFile"
-        />
-      </label>
-      <p v-if="file">已选工作簿：{{ file.name }}</p>
+      <FileSelector
+        :file="file"
+        name="resource-import-file"
+        button-label="选择 Excel 文件"
+        hint=".xlsx，最多 200 条、900 KiB"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        :disabled="!!action || !!pending"
+        @select="chooseFile"
+      />
       <button type="button" :disabled="!file || !!action || !!pending" @click="checkFile">
         {{ preview ? '重新预检' : '预检工作簿' }}
       </button>
@@ -424,17 +419,14 @@ async function commit() {
   justify-items: start;
   gap: 8px;
 }
-.resource-import-form p,
 .resource-import-modes p {
   margin: 0;
 }
-.resource-import-form label,
 .resource-import-results label {
   display: grid;
   gap: 4px;
   min-width: 0;
 }
-.resource-import-form input,
 .resource-import-results select {
   width: 100%;
   min-width: 0;
