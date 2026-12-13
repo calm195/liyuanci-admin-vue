@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import FloatingNotice from '@/components/FloatingNotice.vue'
@@ -14,7 +15,11 @@ const rows = computed(() =>
   items.value.filter((item) => !filter.value || item.kind === filter.value),
 )
 const { pageSize, page, pageRows } = useLocalPagination(rows)
-const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Boolean(error.value))
+const { feedback: readFeedback } = useOperationFeedback(() => Boolean(error.value))
+useAutomaticRefresh(
+  () => load(),
+  () => workspace.allowed() && !busy.value,
+)
 </script>
 
 <template>
@@ -42,9 +47,6 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
             </option>
           </select>
         </label>
-        <button type="button" :disabled="busy" @click="runRead(() => load(), '查询已完成')">
-          刷新发布记录
-        </button>
       </div>
       <p v-if="!busy && !rows.length">暂无版本记录</p>
       <div

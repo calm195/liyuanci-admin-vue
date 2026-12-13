@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
+import DiscardChangesContent from '@/components/DiscardChangesContent.vue'
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import LocalPagination from '@/components/LocalPagination.vue'
 import { useLocalPagination } from '@/composables/useLocalPagination'
 import { computed, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import { onBeforeRouteUpdate, useRoute } from 'vue-router'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import WordlistRulesEditor from '@/components/WordlistRulesEditor.vue'
 import BuiltinWordlistEntries from '@/components/BuiltinWordlistEntries.vue'
 import { wordlistRuleCategories } from '@/types/wordlists'
@@ -133,7 +136,7 @@ const dialogTitle = computed(() => {
     view: '词条详情',
     delete: '删除词条',
     history: '词库版本',
-    discard: '放弃未保存修改',
+    discard: '未保存的修改',
   }[dialog.value.mode]
 })
 function clearEditor() {
@@ -155,19 +158,21 @@ watch(
   { flush: 'sync' },
 )
 
-async function readVersion(id: string | null) {
-  selectedId.value = id
-  await openDetail(id)
+async function readVersion(id: string | null, background = false) {
+  if (!background) selectedId.value = id
+  await openDetail(id, background)
+  if (background && (!id || detail.value?.id === id)) selectedId.value = id
   if (detail.value) kind.value = detail.value.kind
 }
-async function refresh() {
-  clearEditor()
-  await load()
-  if (loaded.value)
+async function refresh(keepSearch = false) {
+  if (!keepSearch) clearEditor()
+  const refreshed = await load(keepSearch)
+  if (refreshed)
     await readVersion(
       typeof route.query['version'] === 'string'
         ? route.query['version']
         : (base.value?.effective_id ?? null),
+      keepSearch,
     )
 }
 async function changeContext(action: () => Promise<void>) {
@@ -239,7 +244,7 @@ function applyImport() {
   const changes = importCheck.value
   if (!editable.value || !changes.entries.length || changes.invalid.length) return
   stage([...rows.value, ...changes.entries])
-  closeDialog()
+  clearDialog()
 }
 function applyEditor() {
   const current = dialog.value
@@ -261,12 +266,12 @@ function applyEditor() {
   if (previous)
     stage(rows.value.map((entry) => (entry.text === previous.text ? { ...entry, text } : entry)))
   else stage([...rows.value, { text, enabled: true }])
-  closeDialog()
+  clearDialog()
 }
 function deleteEntry(entry: Entry) {
   editRules.value = editRules.value.filter((rule) => rule.entry !== entry.text)
   stage(rows.value.filter((item) => item.text !== entry.text))
-  closeDialog()
+  clearDialog()
 }
 function toggle(entry: Entry) {
   stage(
@@ -300,8 +305,22 @@ function prepareSave() {
     expected_version: changes.headVersion,
   }
 }
-function closeDialog() {
+const dialogDirty = computed(() => {
+  const current = dialog.value
+  if (current?.mode === 'edit') return editorText.value !== current.entry.text
+  return (current?.mode === 'add' || current?.mode === 'import') && !!editorText.value
+})
+const confirmLeave = useUnsavedChanges(
+  () => unsaved.value || dialogDirty.value,
+  '离开将放弃尚未保存的词库调整。',
+  { busy: () => writing.value || uncertain.value },
+)
+async function closeDialog() {
   if (writing.value || uncertain.value) return
+  if (dialogDirty.value && !(await confirmDiscardChanges('关闭将放弃尚未保存的词条。'))) return
+  clearDialog()
+}
+function clearDialog() {
   dialog.value = null
   confirmation.value = null
   editorText.value = ''
@@ -325,26 +344,21 @@ async function confirmWrite() {
     }
   }
 }
-onBeforeRouteLeave(async () => {
-  const current = dialog.value
-  const previous = current?.mode === 'edit' ? current.entry.text : ''
-  const editing = current?.mode === 'add' || current?.mode === 'edit' || current?.mode === 'import'
-  return (
-    !writing.value &&
-    !uncertain.value &&
-    ((!unsaved.value && (!editing || editorText.value === previous)) ||
-      (await confirmDiscardChanges('离开将放弃尚未保存的词库调整。')))
-  )
-})
+onBeforeRouteUpdate((to, from) => to.query['version'] === from.query['version'] || confirmLeave())
 watch(
   () => route.query['version'],
   () => {
-    void changeContext(refresh)
+    void refresh()
   },
 )
 onMounted(() => {
   void refresh()
 })
+useAutomaticRefresh(
+  () => refresh(true),
+  () =>
+    workspace.allowed() && !locked.value && !editing.value && !dialog.value && !confirmation.value,
+)
 </script>
 
 <template>
@@ -406,9 +420,7 @@ onMounted(() => {
           </p>
           <p v-if="detailBusy" role="status">正在读取词条…</p>
           <p v-if="unsaved">有未保存的词条修改。</p>
-          <p v-if="uncertain" role="alert">
-            提交结果尚未确认，请保留原请求核实，不能另建或放弃操作。
-          </p>
+          <p v-if="uncertain" role="alert">请先核实这次词库修改是否已生效。</p>
           <p v-if="conflicted" role="alert">
             词库基准已变化，请查看当前词库并核对保留的修改。刷新后可基于最新版本重新编辑。
           </p>
@@ -473,9 +485,6 @@ onMounted(() => {
               发布草稿
             </button>
             <template #tools>
-              <button type="button" :disabled="locked" @click="changeContext(refresh)">
-                刷新词库
-              </button>
               <button
                 type="button"
                 :disabled="locked || !loaded"
@@ -599,16 +608,17 @@ onMounted(() => {
         :model-value="!!dialog || !!confirmation"
         :title="dialogTitle"
         class="business-dialog"
-        width="min(42rem, calc(100vw - 2rem))"
+        :class="{ 'wordlist-discard-dialog': dialog?.mode === 'discard' }"
+        :width="
+          dialog?.mode === 'discard'
+            ? 'min(440px, calc(100vw - 32px))'
+            : 'min(42rem, calc(100vw - 2rem))'
+        "
         top="2rem"
         :close-on-click-modal="false"
         :close-on-press-escape="!writing && !uncertain"
         :show-close="!writing && !uncertain"
-        @update:model-value="
-          (open) => {
-            if (!open) closeDialog()
-          }
-        "
+        :before-close="closeDialog"
       >
         <template v-if="confirmation">
           <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
@@ -710,13 +720,14 @@ onMounted(() => {
             :disabled="locked"
           />
         </template>
-        <template v-else-if="dialog?.mode === 'discard'">
-          <p>继续操作将放弃尚未保存的词条修改。</p>
-        </template>
+        <DiscardChangesContent
+          v-else-if="dialog?.mode === 'discard'"
+          message="继续操作将放弃尚未保存的词条修改。"
+        />
         <template #footer>
           <div class="business-dialog-actions">
             <button type="button" :disabled="writing || uncertain" @click="closeDialog">
-              关闭
+              {{ dialog?.mode === 'discard' ? '继续编辑' : '关闭' }}
             </button>
             <button
               v-if="confirmation"
@@ -725,7 +736,7 @@ onMounted(() => {
               :disabled="writing"
               @click="confirmWrite"
             >
-              {{ writing ? '正在提交…' : uncertain ? '原样重试' : '确认提交' }}
+              {{ writing ? '正在提交…' : uncertain ? '核实词库操作' : '确认提交' }}
             </button>
             <button
               v-else-if="dialog?.mode === 'add' || dialog?.mode === 'edit'"
@@ -754,7 +765,7 @@ onMounted(() => {
             </button>
             <button
               v-else-if="dialog?.mode === 'discard'"
-              class="business-primary"
+              class="business-danger"
               type="button"
               @click="discard"
             >

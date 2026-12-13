@@ -51,7 +51,7 @@ async function go(path: string) {
   await router.push(path)
   await flushPromises()
   if (previous === path && path === '/wordlists') {
-    await button('刷新词库').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
   }
 }
@@ -81,7 +81,7 @@ async function prepare() {
   await wrapper?.get('#wordlist-workspace-editor').trigger('submit')
 }
 async function submit() {
-  const retry = wrapper?.findAll('button').find((item) => item.text() === '原样重试')
+  const retry = wrapper?.findAll('button').find((item) => item.text() === '核实词库操作')
   await (retry ?? button('确认提交')).trigger('click')
   await flushPromises()
 }
@@ -203,7 +203,7 @@ describe('T017 REQ-015/018/019 词库页面', () => {
     await wrapper?.get('#wordlist-entries').setValue('未提交词条')
     await button('取消编辑').trigger('click')
     expect(wrapper?.get('[role="dialog"]').text()).toContain('放弃尚未保存')
-    await button('关闭').trigger('click')
+    await button('继续编辑').trigger('click')
     expect(wrapper?.get('#wordlist-entries').element).toHaveProperty('value', '未提交词条')
     await button('取消编辑').trigger('click')
     await button('放弃并继续').trigger('click')
@@ -380,7 +380,7 @@ describe('T017 REQ-015/018/019 词库页面', () => {
     expect(wrapper?.findAll('button').some((item) => item.text().startsWith('发布草稿'))).toBe(
       false,
     )
-    await button('刷新词库').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(wrapper?.text()).toContain('合成只读词')
   })
@@ -444,7 +444,7 @@ describe('T017 REQ-015/018/019 词库页面', () => {
       next_cursor: null,
       heads,
     })
-    await button('刷新词库').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     await button('版本记录').trigger('click')
     expect(wrapper?.text()).toContain('已归档')
@@ -523,7 +523,7 @@ describe('T017 REQ-015/018/019 词库页面', () => {
         next_cursor: null,
         heads: heads.map((head) => ({ ...head, version: head.version + 1 })),
       })
-    await button('刷新词库').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(wrapper?.find('form').exists()).toBe(false)
     expect(wrapper?.find('[aria-label="词库基准"]').exists()).toBe(false)
@@ -609,18 +609,18 @@ describe('T017 REQ-015/018/019 词库页面', () => {
   it('离开取消请求，旧列表晚到不恢复；列表失败后可刷新为空', async () => {
     await go('/wordlists')
     mocks.list.mockRejectedValueOnce(new Error('network'))
-    await button('刷新词库').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(wrapper?.find('form').exists()).toBe(false)
     mocks.list.mockResolvedValueOnce({ items: [], next_cursor: null, heads })
-    await button('刷新词库').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     await button('版本记录').trigger('click')
     expect(wrapper?.text()).toContain('暂无历史版本')
     await button('关闭').trigger('click')
     const pending = deferred<WordlistPage>()
     mocks.list.mockReturnValueOnce(pending.promise)
-    await button('刷新词库').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     const signal: unknown = mocks.list.mock.calls.at(-1)?.[1]
     wrapper?.unmount()
     wrapper = undefined
@@ -707,7 +707,7 @@ describe('词条工作区', () => {
     await wrapper?.get('#wordlist-entry-form').trigger('submit')
     await button('危机').trigger('click')
     expect(wrapper?.get('[role="dialog"]').text()).toContain('放弃尚未保存')
-    await button('关闭').trigger('click')
+    await button('继续编辑').trigger('click')
     expect(wrapper?.text()).toContain('未发布的新词')
     await button('保存草稿').trigger('click')
     mocks.create.mockRejectedValueOnce(new ApiError(409))

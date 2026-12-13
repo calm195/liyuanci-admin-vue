@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import FloatingNotice from '@/components/FloatingNotice.vue'
@@ -37,6 +38,11 @@ const editingVersion = computed(() =>
 )
 onBeforeRouteLeave(() => !writing.value && !uncertain.value)
 const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Boolean(error.value))
+useAutomaticRefresh(
+  () => load(),
+  () =>
+    workspace.allowed() && !busy.value && !writing.value && !selected.value && !confirmation.value,
+)
 </script>
 
 <template>
@@ -64,7 +70,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
           <button
             type="button"
             :disabled="writing || !!confirmation"
-            @click="runRead(() => load(), '查询已完成')"
+            @click="runRead(() => load())"
           >
             返回当前生效版
           </button>
@@ -95,14 +101,6 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
         />
       </template>
       <p v-else-if="loaded">内置词库尚无生效版本。</p>
-      <button
-        v-if="!selected"
-        type="button"
-        :disabled="busy || writing"
-        @click="runRead(() => load(), '查询已完成')"
-      >
-        刷新内置词库
-      </button>
     </section>
   </main>
 </template>

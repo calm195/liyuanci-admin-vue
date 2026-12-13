@@ -1,3 +1,4 @@
+import { describeUnconfirmedOperation } from '@/services/operation-result'
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ApiError } from '@/services/admin'
@@ -69,10 +70,12 @@ export function useWordlists(detailId?: string, autoLoad = true) {
     confirmation.value = null
     attempt = null
   }
-  async function load() {
-    if (uncertain.value || writing.value) return
+  async function load(background = false) {
+    if (uncertain.value || writing.value) return false
     workspace.cancel()
-    clear()
+    if (!background) clear()
+    else error.value = ''
+    let refreshed = false
     busy.value = true
     await workspace.run(
       async (signal) => {
@@ -103,6 +106,7 @@ export function useWordlists(detailId?: string, autoLoad = true) {
         items.value = value.items
         heads.value = value.heads
         loaded.value = true
+        refreshed = true
       },
       (cause) => {
         error.value = reviewErrorMessage(cause)
@@ -111,7 +115,8 @@ export function useWordlists(detailId?: string, autoLoad = true) {
         busy.value = false
       },
     )
-    if (loaded.value && detailId) await openDetail(detailId)
+    if (refreshed && detailId) await openDetail(detailId, background)
+    return refreshed
   }
   function prepare() {
     if (!loaded.value || busy.value || writing.value || !base.value || kind.value === 'builtin')
@@ -198,17 +203,20 @@ export function useWordlists(detailId?: string, autoLoad = true) {
             error.value = loaded.value
               ? '版本或状态已变化，已重读列表；请重新核对，不会自动重提'
               : '版本或状态已变化，重读失败；请刷新核对，不会自动重提'
-        } else error.value = reviewErrorMessage(cause)
+        } else
+          error.value = uncertain.value
+            ? describeUnconfirmedOperation(cause, '提交词库修改')
+            : reviewErrorMessage(cause)
       },
       () => {
         writing.value = false
       },
     )
   }
-  async function openDetail(id: string | null) {
+  async function openDetail(id: string | null, background = false) {
     if (busy.value || writing.value || uncertain.value) return
     workspace.cancel()
-    detail.value = null
+    if (!background || !id) detail.value = null
     detailBusy.value = false
     if (!id) return
     detailBusy.value = true

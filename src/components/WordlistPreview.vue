@@ -75,7 +75,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
     <p>
       用同一份测试文本对照生效版和草稿版，查看命中及预计审核流转。私信和胶囊中的涉校命中按普通复核处理。
     </p>
-    <form @submit.prevent="runRead(() => run(), '查询已完成')">
+    <form @submit.prevent="runRead(() => run())">
       <fieldset :disabled="busy || disabled">
         <label>
           测试文本

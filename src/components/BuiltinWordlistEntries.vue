@@ -196,7 +196,7 @@ const automaticSearch = useAutoSearch(
       @compositionstart="automaticSearch.start"
       @compositionend="automaticSearch.end"
       @submit="automaticSearch.cancel"
-      @submit.prevent="runRead(() => load(0, true), '查询已完成')"
+      @submit.prevent="runRead(() => load(0, true))"
     >
       <fieldset class="business-filters" :disabled="loading || selecting || locked">
         <legend>筛选内置词条</legend>
