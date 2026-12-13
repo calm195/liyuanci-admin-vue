@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { confirmDiscardChanges } from './confirmDiscardChanges'
-import { onBeforeRouteLeave } from 'vue-router'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { nextTick, onUpdated, ref, watch } from 'vue'
 import { ElDialog, ElDrawer } from 'element-plus'
 import 'element-plus/theme-chalk/el-drawer.css'
@@ -41,12 +40,11 @@ function captureInitial() {
 function edited() {
   touched = true
 }
-async function canClose() {
-  if (!props.open) return true
-  if (props.busy) return false
-  const dirty = props.dirty ?? (touched && values() !== initial)
-  return !dirty || (await confirmDiscardChanges('关闭将放弃尚未保存的修改。'))
-}
+const canClose = useUnsavedChanges(
+  () => props.open && (props.dirty ?? (touched && values() !== initial)),
+  '关闭将放弃尚未保存的修改。',
+  { guardRoute: () => props.open && props.guardRoute, busy: () => props.open && !!props.busy },
+)
 async function close() {
   if (await canClose()) emit('close')
 }
@@ -77,8 +75,7 @@ watch(
 )
 watch(content, captureInitial, { flush: 'post' })
 onUpdated(captureInitial)
-onBeforeRouteLeave(() => !props.guardRoute || canClose())
-defineExpose({ close })
+defineExpose({ close, closeForRoute: canClose })
 </script>
 
 <template>
