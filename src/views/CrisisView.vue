@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
@@ -70,6 +71,29 @@ const {
 const { feedback: readFeedback, run: runRead } = useOperationFeedback(() =>
   Boolean(error.value || listError.value || workError.value || timelineError.value),
 )
+useAutomaticRefresh(
+  () => loadList(),
+  () =>
+    workspace.allowed() &&
+    !listBusy.value &&
+    !selected.value &&
+    !editorOpen.value &&
+    !uncertain.value,
+)
+
+useAutomaticRefresh(
+  async () => {
+    await loadWork()
+    await loadTimeline()
+  },
+  () =>
+    workspace.allowed() &&
+    !!detail.value &&
+    !editorOpen.value &&
+    !writing.value &&
+    !workBusy.value &&
+    !timelineBusy.value,
+)
 </script>
 <template>
   <FloatingNotice
@@ -87,7 +111,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() =>
       </button></WorkspaceHeading
     >
     <p>
-      危机隔离和自动待办全天运行；北京时间 8–22
+      危机隔离和自动待办全天运行；8–22 时
       时为人工窗口，夜间案件按服务端接手时刻交接，不承诺首次响应时限。
     </p>
     <template v-if="workspace.allowed()">
@@ -108,20 +132,11 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() =>
       >
         <div class="experience-toolbar">
           <h2 class="experience-list-title">危机案件</h2>
-
-          <button
-            :disabled="listBusy || editorOpen"
-            @click="runRead(() => refresh(), '查询已完成')"
-          >
-            从首页刷新
-          </button>
         </div>
         <p v-if="listBusy" role="status">正在读取危机案件…</p>
         <FloatingNotice v-else-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
-          <button :disabled="editorOpen" @click="runRead(() => loadList(), '查询已完成')">
-            重试列表
-          </button>
+          <button :disabled="editorOpen" @click="runRead(() => loadList())">重试列表</button>
         </FloatingNotice>
         <p v-else-if="!items.length" class="experience-empty">暂无危机案件</p>
         <div v-else class="business-table">
@@ -194,12 +209,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() =>
             <blockquote class="workflow-body">{{ detail.body }}</blockquote>
             <section aria-label="危机投递待办" class="experience-section" :aria-busy="workBusy">
               <h3>关怀与人员通知待办</h3>
-              <button
-                :disabled="workBusy || editorOpen"
-                @click="runRead(() => loadWork(), '查询已完成')"
-              >
-                刷新待办
-              </button>
+
               <p v-if="workBusy" role="status">正在读取待办…</p>
               <FloatingNotice v-if="workError" :message="workError" tone="error">{{
                 workError
@@ -208,7 +218,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() =>
                 ><p>
                   服务端接手窗口：{{
                     work.handoff_at ? displayBeijingTime(work.handoff_at) : '未提供'
-                  }}（北京时间）
+                  }}
                 </p>
                 <ul>
                   <li v-for="item in work.items" :key="item.id">
@@ -229,12 +239,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() =>
             </section>
             <section aria-label="危机时间线" class="experience-section" :aria-busy="timelineBusy">
               <h3>案件时间线</h3>
-              <button
-                :disabled="timelineBusy || editorOpen"
-                @click="runRead(() => loadTimeline(), '查询已完成')"
-              >
-                刷新时间线
-              </button>
+
               <p v-if="timelineBusy" role="status">正在读取时间线…</p>
               <FloatingNotice v-if="timelineError" :message="timelineError" tone="error">{{
                 timelineError
@@ -244,7 +249,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() =>
                   <p>
                     {{ eventLabel(item.action) }} ·
                     {{ item.actor === 'system' ? '系统' : '授权工作人员' }} ·
-                    {{ displayBeijingTime(item.at) }}（北京时间）
+                    {{ displayBeijingTime(item.at) }}
                   </p>
                   <p v-if="item.reason" class="crisis-text">{{ item.reason }}</p>
                 </li>

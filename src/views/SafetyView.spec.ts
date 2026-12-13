@@ -630,13 +630,13 @@ describe('T028 举报、处罚与申诉页面', () => {
   it('页码使用不透明游标，刷新回首页', async () => {
     await flushPromises()
     mocks.reports.mockResolvedValueOnce({ items: [], next_cursor: 'opaque' })
-    await button('从首页刷新').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     mocks.reports.mockResolvedValueOnce({ items: [], next_cursor: null })
     await button('下一页').trigger('click')
     await flushPromises()
     expect(mocks.reports).toHaveBeenLastCalledWith('opaque', expect.any(AbortSignal), 1, false)
-    await button('从首页刷新').trigger('click')
+    await button('上一页').trigger('click')
     await flushPromises()
     expect(mocks.reports).toHaveBeenLastCalledWith(null, expect.any(AbortSignal), 1, false)
   })
@@ -670,7 +670,7 @@ describe('T028 举报、处罚与申诉页面', () => {
   })
 })
 
-it('WA-03 新树洞申诉复用既有页面和判定，不读取胶囊原文', async () => {
+it('WA-03 新悄悄话申诉复用既有页面和判定，不读取胶囊原文', async () => {
   mocks.appeals.mockResolvedValue({
     items: [{ id: 'appeal', version: 4, status: 'pending', kind: 'whisper_capsule' }],
     next_cursor: null,

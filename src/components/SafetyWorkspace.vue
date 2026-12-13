@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import FloatingNotice from '@/components/FloatingNotice.vue'
@@ -84,6 +85,11 @@ onBeforeRouteUpdate(async () => {
   await editor.value?.close()
   return !editorOpen.value
 })
+useAutomaticRefresh(
+  () => loadList(),
+  () =>
+    workspace.allowed() && !busy.value && !editorOpen.value && !writing.value && !selected.value,
+)
 </script>
 <template>
   <FloatingNotice
@@ -129,32 +135,23 @@ onBeforeRouteUpdate(async () => {
             <button
               :aria-pressed="!resolvedOnly"
               :disabled="!resolvedOnly || busy || editorOpen || writing"
-              @click="runRead(() => filterReports(false), '查询已完成')"
+              @click="runRead(() => filterReports(false))"
             >
               全部举报
             </button>
             <button
               :aria-pressed="resolvedOnly"
               :disabled="resolvedOnly || busy || editorOpen || writing"
-              @click="runRead(() => filterReports(true), '查询已完成')"
+              @click="runRead(() => filterReports(true))"
             >
               已确认
             </button>
           </div>
-          <button
-            :disabled="busy || editorOpen || writing"
-            @click="runRead(() => refresh(), '查询已完成')"
-          >
-            从首页刷新
-          </button>
         </div>
         <p v-if="busy" role="status">正在读取案件…</p>
         <FloatingNotice v-else-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
-          <button
-            :disabled="busy || editorOpen || writing"
-            @click="runRead(() => loadList(), '查询已完成')"
-          >
+          <button :disabled="busy || editorOpen || writing" @click="runRead(() => loadList())">
             重试列表
           </button>
         </FloatingNotice>

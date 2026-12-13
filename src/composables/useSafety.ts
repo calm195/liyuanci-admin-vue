@@ -108,9 +108,9 @@ export function useSafety(mode: SafetyMode, initialCase?: string, initialResolve
     severe: '严重：永久封禁',
   }
   const kindLabels: Record<AppealContentKind, string> = {
-    whisper_post: '树洞帖子',
-    whisper_comment: '树洞暖评',
-    whisper_nickname: '树洞昵称',
+    whisper_post: '悄悄话帖子',
+    whisper_comment: '悄悄话暖评',
+    whisper_nickname: '悄悄话昵称',
     whisper_capsule: '私密胶囊',
     wish: '心愿',
     wish_comment: '心愿评论',

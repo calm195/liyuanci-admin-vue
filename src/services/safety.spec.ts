@@ -279,7 +279,7 @@ describe('T028 REQ-014/016/018/019 安全治理协议', () => {
   })
 })
 
-describe('WA-03 树洞申诉来源兼容', () => {
+describe('WA-03 悄悄话申诉来源兼容', () => {
   it.each(['whisper_post', 'whisper_comment', 'whisper_nickname', 'whisper_capsule'])(
     '仅申诉接受%s，旧举报拒绝且不返回私密原文',
     async (kind) => {
