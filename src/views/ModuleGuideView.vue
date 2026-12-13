@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
@@ -50,7 +51,7 @@ function selectModule(index: number) {
 const moduleNames: Record<string, string> = {
   matchmaking: '包分配',
   wishes: '心愿',
-  whispers: '树洞',
+  whispers: '悄悄话',
   capsules: '时光胶囊',
   resources: '资料广场',
   chat: '聊天',
@@ -200,6 +201,10 @@ onBeforeRouteLeave(
 onMounted(() => {
   void load()
 })
+useAutomaticRefresh(
+  () => load(),
+  () => workspace.allowed() && !busy.value && !editing.value && !pending.value && !conflicted.value,
+)
 </script>
 <template>
   <main class="experience-page workflow" aria-label="模块使用说明">
@@ -227,7 +232,13 @@ onMounted(() => {
       <FloatingNotice v-if="notice" :message="notice" tone="info" />
       <p v-if="busy" role="status">正在处理说明…</p>
       <div class="workflow-actions">
-        <button :disabled="busy || !!pending" @click="load(true)">重新读取草稿与发布内容</button>
+        <button
+          v-if="!pending && (conflicted || error)"
+          :disabled="busy || !!pending"
+          @click="load(true)"
+        >
+          重试读取最新说明
+        </button>
         <button v-if="pending" :disabled="busy" @click="retry">原样重试</button>
       </div>
       <p v-if="pending">操作结果待确认，请保留原请求重试，确认结果前不能修改或离开。</p>

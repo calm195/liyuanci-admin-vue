@@ -61,7 +61,7 @@ describe('举报类型运营', () => {
         },
       ],
     })
-    await button('刷新类型').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0]?.text()).toContain('通用举报')
@@ -143,7 +143,7 @@ describe('举报类型运营', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     vi.mocked(readReportTypes).mockResolvedValue(updated)
-    await button('刷新类型').trigger('click')
+    await button('核对当前举报类型').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('原请求仍待确认')
     await wrapper.get('form').trigger('submit')

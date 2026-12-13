@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
@@ -52,7 +53,7 @@ async function load(manual = false) {
         draft.value = null
         attempt = null
         uncertain.value = false
-        notice.value = '举报类型已刷新，请核对当前内容'
+        notice.value = ''
       }
     },
     (failure) => {
@@ -155,6 +156,10 @@ onBeforeRouteLeave(
 onMounted(() => {
   void load()
 })
+useAutomaticRefresh(
+  () => load(),
+  () => workspace.allowed() && !busy.value && !draft.value,
+)
 </script>
 <template>
   <main class="experience-page" aria-label="举报类型管理">
@@ -172,10 +177,12 @@ onMounted(() => {
     </WorkspaceHeading>
     <section class="experience-panel experience-table-panel">
       <div class="experience-toolbar">
-        <button :disabled="busy" @click="load(true)">刷新类型</button
-        ><RouterLink to="/dictionaries">管理展示字典</RouterLink
+        <RouterLink to="/dictionaries">管理展示字典</RouterLink
         ><span class="experience-muted">当前版本：{{ snapshot.version }}</span>
       </div>
+      <button v-if="error || uncertain" type="button" :disabled="busy" @click="load(true)">
+        {{ uncertain ? '核对当前举报类型' : '重试读取举报类型' }}
+      </button>
       <FloatingNotice v-if="busy" message="正在处理举报类型…" tone="pending" />
       <FloatingNotice v-if="error" :message="error" :revision="errorRevision" tone="error" />
       <FloatingNotice v-if="notice" :message="notice" tone="success" />

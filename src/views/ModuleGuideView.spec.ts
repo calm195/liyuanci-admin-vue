@@ -88,7 +88,11 @@ describe('模块说明配置与发布', () => {
     await button('原样重试').trigger('click')
     await flushPromises()
     expect(vi.mocked(saveModuleGuide).mock.calls[1]?.slice(0, 3)).toEqual(first?.slice(0, 3))
-    expect(button('重新读取草稿与发布内容').attributes('disabled')).toBeDefined()
+    expect(wrapper.findAll('button').some((item) => item.text().includes('读取'))).toBe(false)
+    const reads = vi.mocked(readModuleGuide).mock.calls.length
+    globalThis.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(vi.mocked(readModuleGuide)).toHaveBeenCalledTimes(reads)
     vi.mocked(saveModuleGuide).mockResolvedValue({ ...initial, version: 3 })
     await button('原样重试').trigger('click')
     await flushPromises()
@@ -112,7 +116,7 @@ it('默认阅读已发布版本，动态模块卡片切换后编辑仍提交完�
     modules: all,
     published_modules: all,
   })
-  await button('重新读取草稿与发布内容').trigger('click')
+  globalThis.dispatchEvent(new Event('focus'))
   await flushPromises()
   expect(wrapper.find('textarea').exists()).toBe(false)
   const cards = wrapper.findAll('[aria-label="说明模块"] button')

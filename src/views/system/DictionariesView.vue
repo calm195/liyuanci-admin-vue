@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
@@ -33,9 +34,9 @@ const titles: Record<string, string> = {
   restriction_status: '账号限制',
   admin_role: '后台角色',
   resource_status: '资料状态',
-  whisper_review_status: '树洞审核状态',
-  whisper_report_status: '树洞举报状态',
-  whisper_crisis_status: '树洞危机状态',
+  whisper_review_status: '悄悄话审核状态',
+  whisper_report_status: '悄悄话举报状态',
+  whisper_crisis_status: '悄悄话危机状态',
   whisper_delivery_status: '消息投递状态',
 }
 const workspace = useAdminWorkspace(() => {
@@ -69,7 +70,7 @@ async function load(manual = false) {
         draft.value = null
         attempt = null
         uncertain.value = false
-        notice.value = '字典已刷新，请核对当前名称和版本'
+        notice.value = ''
       }
     },
     (failure) => {
@@ -164,6 +165,10 @@ onBeforeRouteLeave(
 onMounted(() => {
   void load()
 })
+useAutomaticRefresh(
+  () => load(),
+  () => workspace.allowed() && !busy.value && !draft.value,
+)
 </script>
 <template>
   <main class="experience-page" aria-label="展示字典管理">
@@ -173,10 +178,12 @@ onMounted(() => {
     />
     <section class="experience-panel experience-table-panel">
       <div class="experience-toolbar">
-        <button :disabled="busy" @click="load(true)">刷新字典</button
-        ><RouterLink to="/report-types">管理举报类型</RouterLink>
+        <RouterLink to="/report-types">管理举报类型</RouterLink>
       </div>
       <FloatingNotice v-if="dictionaries.error" :message="dictionaries.error" tone="error" />
+      <button v-if="error || uncertain" type="button" :disabled="busy" @click="load(true)">
+        {{ uncertain ? '核对当前字典' : '重试读取字典' }}
+      </button>
       <FloatingNotice v-if="busy" message="正在处理字典操作…" tone="pending" />
       <FloatingNotice v-if="error" :message="error" :revision="errorRevision" tone="error" />
       <FloatingNotice v-if="notice" :message="notice" tone="success" />

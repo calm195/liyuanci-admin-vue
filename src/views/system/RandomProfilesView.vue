@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { imageUploadTooSmall, minImageUploadBytes } from '@/utils/image-upload'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -369,6 +370,10 @@ onBeforeRouteLeave(async () =>
 onMounted(() => {
   void load()
 })
+useAutomaticRefresh(
+  () => load(),
+  () => workspace.allowed() && !busy.value && !draft.value && !attempt.value,
+)
 </script>
 
 <template>
@@ -424,9 +429,7 @@ onMounted(() => {
             <option value="disabled">已停用</option>
           </select></label
         >
-        <button type="button" :disabled="busy" @click="run(load, '随机资料已刷新。')">
-          {{ attempt ? '重新读取列表' : '刷新列表' }}
-        </button>
+
         <button
           type="button"
           class="business-primary"
