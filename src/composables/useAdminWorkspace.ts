@@ -6,6 +6,7 @@ import { ApiError } from '@/services/admin'
 export function reviewErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 404) return '资源不存在或已不可访问，请刷新后重试'
+    if (error.serverErrorCode === 'GUIDE_RANK_CHANGED') return '排行已变化，正在重新读取第一页'
     if (error.status === 409) return '资源版本或状态已变化，请刷新并重新核对'
     if (error.status === 429) return '操作过于频繁，请稍后重试'
     if (error.status === 503) return '服务暂不可用，请稍后重试'
@@ -15,7 +16,7 @@ export function reviewErrorMessage(error: unknown): string {
 /** 将工作区请求绑定到进入页面时的会话，退出、换页或取消后拒绝旧响应。 */
 export function useAdminWorkspace(
   clear: () => void,
-  role: Role | readonly Role[] | null = 'review_operator',
+  role: Role | readonly Role[] | (() => boolean) | null = 'review_operator',
 ) {
   const admin = useAdminStore()
   const owner = admin.session
@@ -24,7 +25,9 @@ export function useAdminWorkspace(
       ? admin.authenticated
       : typeof role === 'string'
         ? admin.can(role)
-        : role.some((value) => admin.can(value))
+        : typeof role === 'function'
+          ? role()
+          : role.some((value) => admin.can(value))
   let active = true
   const allowed = () => active && admin.session === owner && hasRole()
   let controller = new AbortController()
@@ -57,7 +60,7 @@ export function useAdminWorkspace(
         active = false
         invalidate()
         if (error.status === 401) admin.clear('会话已失效，请重新登录')
-        else admin.forbidden++
+        else void admin.rejectAccess()
       } else await failure(error)
     } finally {
       if (valid()) settled()

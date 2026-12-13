@@ -250,3 +250,37 @@ describe('刷新会话恢复', () => {
     expect(admin.authenticated).toBe(false)
   })
 })
+
+it('同一登录合并岗位复核并保留会话，撤回的权限即时生效', async () => {
+  const admin = useAdminStore()
+  vi.mocked(service.loginAdmin).mockResolvedValue({
+    ...session,
+    account: { ...session.account, community_permissions: ['banner_configuration'] },
+  })
+  await admin.login({ login_name: 'synthetic-operator', password: 'generated-in-test' })
+  const owner = admin.session
+  vi.mocked(service.restoreAdmin).mockResolvedValue({
+    ...session,
+    account: { ...session.account, community_permissions: ['guide_recommendations'] },
+  })
+  await Promise.all([admin.refreshPermissions(), admin.refreshPermissions()])
+  expect(service.restoreAdmin).toHaveBeenCalledTimes(1)
+  expect(admin.session).toBe(owner)
+  expect(admin.can('review_operator')).toBe(true)
+  expect(admin.canOperateCommunity('banner_configuration')).toBe(false)
+  expect(admin.canOperateCommunity('guide_recommendations')).toBe(true)
+})
+
+it('岗位复核网络失败保留当前会话，401 后清除', async () => {
+  const admin = useAdminStore()
+  vi.mocked(service.loginAdmin).mockResolvedValue(session)
+  await admin.login({ login_name: 'synthetic-operator', password: 'generated-in-test' })
+  vi.mocked(service.restoreAdmin).mockRejectedValueOnce(new TypeError('offline'))
+  await admin.refreshPermissions()
+  expect(admin.authenticated).toBe(true)
+  expect(admin.refreshError).toContain('重试')
+  vi.mocked(service.restoreAdmin).mockRejectedValueOnce(new ApiError(401))
+  await admin.refreshPermissions()
+  expect(admin.session).toBeNull()
+  expect(admin.refreshError).toBe('')
+})

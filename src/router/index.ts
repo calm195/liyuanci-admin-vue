@@ -3,7 +3,7 @@ import type { RouteLocation } from 'vue-router'
 import { useUserNavigation } from '@/stores/userNavigation'
 import { useAdminStore } from '@/stores/admin'
 import { isRole } from '@/types/admin'
-import type { Role } from '@/types/admin'
+import type { CommunityPermission, Role } from '@/types/admin'
 import { safetyRoles } from '@/types/safety'
 import { userRoles } from '@/types/users'
 import { resourceRoles } from '@/types/resources'
@@ -16,12 +16,16 @@ export interface MenuItem {
   group: string
   role?: Role
   roles?: readonly Role[]
+  permission?: CommunityPermission
+  eventProcessor?: boolean
 }
 export function canAccessMenu(item: MenuItem): boolean {
   const admin = useAdminStore()
   return (
     (!item.role || admin.can(item.role)) &&
-    (!item.roles || item.roles.some((role) => admin.can(role)))
+    (!item.roles || item.roles.some((role) => admin.can(role))) &&
+    (!item.permission || admin.canOperateCommunity(item.permission)) &&
+    (!item.eventProcessor || admin.canProcessEventSubmissions())
   )
 }
 const learningPages = [
@@ -325,8 +329,17 @@ router.beforeEach(async (to) => {
   if (admin.restoreError) return true
   if (to.path === '/login') return admin.authenticated ? '/' : true
   if (!admin.authenticated) return '/login'
-  if (to.meta['role'] === 'review_operator' && !admin.can('review_operator')) return '/403'
-  if (to.meta['role'] === 'super_admin' && !admin.can('super_admin')) return '/403'
+  if (to.path !== '/403') await admin.refreshPermissions(true)
+  if (!admin.authenticated) return '/login'
+  return canAccessRoute(to) || '/403'
+})
+
+export function canAccessRoute(to: RouteLocation): boolean {
+  const admin = useAdminStore()
+  const entry = menu.find((item) => to.matched.some((record) => record.path === item.path))
+  if (entry && !canAccessMenu(entry)) return false
+  if (to.meta['role'] === 'review_operator' && !admin.can('review_operator')) return false
+  if (to.meta['role'] === 'super_admin' && !admin.can('super_admin')) return false
   const requiredRoles = to.meta['roles']
   if (
     requiredRoles !== undefined &&
@@ -334,6 +347,6 @@ router.beforeEach(async (to) => {
       !requiredRoles.every(isRole) ||
       !requiredRoles.some((role) => admin.can(role)))
   )
-    return '/403'
+    return false
   return true
-})
+}

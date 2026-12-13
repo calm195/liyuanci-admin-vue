@@ -8,7 +8,13 @@ import {
   revokeAdmin,
   changeAdminPassword,
 } from '@/services/admin'
-import type { AdminSession, Role, AdminLoginInput, AdminPasswordInput } from '@/types/admin'
+import type {
+  AdminSession,
+  Role,
+  CommunityPermission,
+  AdminLoginInput,
+  AdminPasswordInput,
+} from '@/types/admin'
 import type { RandomProfileCommand } from '@/types/random-profiles'
 
 /** 访问令牌仅保存在内存中，启动时通过服务端 Cookie 恢复有效会话。 */
@@ -29,6 +35,10 @@ export const useAdminStore = defineStore('admin-session', () => {
   const initialized = ref(false)
   const restoring = ref(false)
   const restoreError = ref('')
+  let justRestored = false
+  let checkedSession: AdminSession | null = null
+  let refreshPending: Promise<void> | null = null
+  const refreshError = ref('')
   let restorePending: Promise<void> | null = null
   function restore() {
     if (session.value) {
@@ -45,7 +55,9 @@ export const useAdminStore = defineStore('admin-session', () => {
       try {
         const result = await restoreAdmin()
         if (generation !== current) return
-        session.value = result
+        session.value = { ...result }
+        checkedSession = session.value
+        justRestored = true
         initialized.value = true
       } catch (cause) {
         if (generation !== current) return
@@ -64,6 +76,10 @@ export const useAdminStore = defineStore('admin-session', () => {
     generation++
     initialized.value = true
     restoreError.value = ''
+    justRestored = false
+    checkedSession = null
+    refreshPending = null
+    refreshError.value = ''
     session.value = null
     notice.value = message
   }
@@ -72,10 +88,56 @@ export const useAdminStore = defineStore('admin-session', () => {
     const result = await loginAdmin(input, signal)
     signal?.throwIfAborted()
     if (current !== generation) throw new Error('登录操作已失效，请重新登录')
-    session.value = result
+    session.value = { ...result }
     initialized.value = true
     restoreError.value = ''
+    checkedSession = session.value
+    justRestored = false
+    refreshError.value = ''
     notice.value = '登录成功'
+  }
+  /** 重新读取本人岗位，共用正在进行的查询并保留同一会话的工作区。 */
+  function refreshPermissions(onNavigation = false) {
+    const owner = session.value
+    if (!owner || owner !== checkedSession) return Promise.resolve()
+    if (refreshPending) return refreshPending
+    if (onNavigation && justRestored) {
+      justRestored = false
+      return Promise.resolve()
+    }
+    justRestored = false
+    const current = generation
+    const valid = () => current === generation && owner === session.value
+    const pending = Promise.resolve()
+      .then(() => restoreAdmin())
+      .then((result) => {
+        if (!valid()) return
+        if (result.token !== owner.token || result.account.id !== owner.account.id) {
+          clear('登录账号已变化，请重新登录')
+          return
+        }
+        if (!result.account.active) {
+          clear('当前账号已停用，请重新登录')
+          return
+        }
+        owner.account = result.account
+        refreshError.value = ''
+      })
+      .catch((cause: unknown) => {
+        if (!valid()) return
+        if (cause instanceof ApiError && cause.status === 401) {
+          clear('会话已失效，请重新登录')
+        } else refreshError.value = '暂时无法更新岗位权限，请重试'
+      })
+      .finally(() => {
+        if (refreshPending === pending) refreshPending = null
+      })
+    refreshPending = pending
+    return pending
+  }
+  function rejectAccess() {
+    forbidden.value++
+    return refreshPermissions()
   }
   let passwordBusy = false
   async function changePassword(input: AdminPasswordInput, key: string, signal?: AbortSignal) {
@@ -105,6 +167,20 @@ export const useAdminStore = defineStore('admin-session', () => {
         session.value?.account.roles.includes(role) === true)
     )
   }
+  function canOperateCommunity(permission: CommunityPermission) {
+    return (
+      authenticated.value &&
+      (can('super_admin') ||
+        session.value?.account.community_permissions?.includes(permission) === true)
+    )
+  }
+  function canProcessEventSubmissions() {
+    const account = session.value?.account
+    return (
+      account?.active === true &&
+      (account.roles.length > 0 || !!account.community_permissions?.length)
+    )
+  }
   async function request(path: `/admin/${string}`, init?: RequestInit) {
     const current = session.value
     const currentGeneration = generation
@@ -131,7 +207,7 @@ export const useAdminStore = defineStore('admin-session', () => {
         error instanceof ApiError &&
         error.status === 403
       )
-        forbidden.value++
+        void rejectAccess()
       throw error
     }
   }
@@ -160,7 +236,12 @@ export const useAdminStore = defineStore('admin-session', () => {
     restoring,
     restoreError,
     restore,
+    refreshPermissions,
+    refreshError,
+    rejectAccess,
     can,
+    canOperateCommunity,
+    canProcessEventSubmissions,
     login,
     changePassword,
     clear,

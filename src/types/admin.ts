@@ -1,12 +1,24 @@
 /** 后台角色独立于学生会话，禁止接受学生身份。 */
 export const roles = ['review_operator', 'crisis_operator', 'super_admin'] as const
 export type Role = (typeof roles)[number]
+export const communityPermissions = [
+  'guide_recommendations',
+  'banner_configuration',
+  'activity_configuration',
+] as const
+export type CommunityPermission = (typeof communityPermissions)[number]
+export const communityPermissionNames: Record<CommunityPermission, string> = {
+  guide_recommendations: '攻略推荐',
+  banner_configuration: '轮播配置',
+  activity_configuration: '活动配置',
+}
 export interface AdminAccount {
   id: string
   login_name: string
   version: number
   roles: Role[]
   active: boolean
+  community_permissions?: CommunityPermission[]
 }
 export interface AdminLoginInput {
   login_name: string
@@ -22,6 +34,15 @@ export interface AdminSession {
 }
 export function isRole(value: unknown): value is Role {
   return roles.some((role) => role === value)
+}
+export function isCommunityPermission(value: unknown): value is CommunityPermission {
+  return communityPermissions.some((permission) => permission === value)
+}
+export function parseCommunityPermissions(value: unknown) {
+  if (value === undefined) return {}
+  if (!Array.isArray(value) || !value.every(isCommunityPermission))
+    throw new Error('运营授权响应格式不符合契约')
+  return { community_permissions: [...value] }
 }
 export function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -62,6 +83,7 @@ export function parseAdminSession(value: unknown): AdminSession {
       version: account['version'],
       active: account['active'],
       roles: [...account['roles']],
+      ...parseCommunityPermissions(account['community_permissions']),
     },
   }
 }

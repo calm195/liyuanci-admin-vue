@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElConfigProvider } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { useAdminStore } from '@/stores/admin'
+import { canAccessRoute } from '@/router'
 import AdminLayout from '@/components/AdminLayout.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
@@ -22,13 +23,25 @@ function refreshDictionaries() {
 onMounted(() => {
   refreshDictionaries()
   globalThis.addEventListener('focus', refreshDictionaries)
+  globalThis.addEventListener('focus', refreshPermissionsOnFocus)
 })
-onBeforeUnmount(() => globalThis.removeEventListener('focus', refreshDictionaries))
+onBeforeUnmount(() => {
+  globalThis.removeEventListener('focus', refreshDictionaries)
+  globalThis.removeEventListener('focus', refreshPermissionsOnFocus)
+})
 const admin = useAdminStore()
 const router = useRouter()
 const route = useRoute()
 watch(() => route.path, refreshDictionaries)
 const navigationError = ref('')
+function refreshPermissionsOnFocus() {
+  void refreshPermissions()
+}
+async function refreshPermissions() {
+  const path = route.fullPath
+  await admin.refreshPermissions()
+  if (admin.authenticated && route.fullPath === path && !canAccessRoute(route)) navigate('/403')
+}
 async function retryRestore() {
   await admin.restore()
   if (!admin.restoreError)
@@ -49,6 +62,7 @@ watch(
 watch(
   () => admin.forbidden,
   () => {
+    void admin.refreshPermissions()
     navigate('/403')
   },
 )
@@ -63,6 +77,10 @@ watch(
 
 <template>
   <ElConfigProvider :locale="zhCn">
+    <FloatingNotice v-if="admin.refreshError" :message="admin.refreshError" tone="warning">
+      {{ admin.refreshError }}
+      <button type="button" @click="refreshPermissions">重新读取权限</button>
+    </FloatingNotice>
     <FloatingNotice
       v-if="admin.authenticated && admin.notice"
       :message="admin.notice"
