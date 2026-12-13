@@ -2,6 +2,7 @@ import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useAdminStore } from '@/stores/admin'
+import { describeUnconfirmedOperation } from '@/services/operation-result'
 import { useResourceEditMerge } from './useResourceEditMerge'
 import {
   localResourceDraft,
@@ -152,17 +153,13 @@ export function useResources() {
   }
   async function canLeave() {
     if (pending.value || (uploadPending.value?.key && writing.value)) {
-      detailError.value = '操作结果尚未确认，请先完成原请求核实，再关闭或离开。'
+      detailError.value ||= '请先核实本次资料操作。'
       return false
     }
     return (
       !writing.value &&
-      (!(hasDraft.value || pending.value) ||
-        (await confirmDiscardChanges(
-          pending.value
-            ? '操作结果尚未确认，关闭后请先核对服务端结果，避免重复创建。确认放弃？'
-            : '放弃尚未保存的输入？已下架的资料不会自动恢复上架。',
-        )))
+      (!hasDraft.value ||
+        (await confirmDiscardChanges('放弃尚未保存的输入？已下架的资料仍保持下架。')))
     )
   }
   async function close(confirmed: unknown = false) {
@@ -278,17 +275,21 @@ export function useResources() {
       },
     )
   }
-  async function read(id: string, keepInput = false) {
+  async function read(id: string, keepInput = false, background = false) {
     detailRequest.abort()
     const request = new AbortController()
     detailRequest = request
     loading.value = true
     detailError.value = ''
-    detail.value = null
+    if (!background) detail.value = null
+    const startedMode = mode.value
+    const current = () =>
+      !request.signal.aborted &&
+      (!background || (selected.value === id && mode.value === startedMode && !inlineAction.value))
     await workspace.run(
       (signal) => client.detail(id, AbortSignal.any([signal, request.signal])),
       (result) => {
-        if (!request.signal.aborted) {
+        if (current()) {
           detail.value = result
           conflict.value = false
           if (keepInput) editMerge.reread(result)
@@ -298,7 +299,7 @@ export function useResources() {
         }
       },
       (cause) => {
-        if (!request.signal.aborted) {
+        if (current()) {
           if (cause instanceof ResourceApiError && cause.status === 404) {
             resetDetail()
             items.value = items.value.filter((item) => item.id !== id)
@@ -385,6 +386,16 @@ export function useResources() {
     mode.value = 'detail'
     conflict.value = false
   }
+  function refreshDetail() {
+    if (
+      !selected.value ||
+      selected.value === 'new' ||
+      (mode.value !== 'detail' && mode.value !== 'edit') ||
+      inlineAction.value
+    )
+      return
+    return read(selected.value, mode.value === 'edit', true)
+  }
   async function refresh() {
     if (pending.value || !selected.value || selected.value === 'new' || writing.value) return
     await read(selected.value, mode.value === 'edit')
@@ -446,6 +457,14 @@ export function useResources() {
             items.value = items.value.filter((item) => item.id !== id)
             error.value = resourceErrorMessage(cause)
           }
+        } else {
+          const action = {
+            create: '新建资料',
+            update: '更新资料',
+            publish: '上架资料',
+            offline: '下架资料',
+          }[command.kind]
+          detailError.value = describeUnconfirmedOperation(cause, action)
         }
       },
       () => {
@@ -634,6 +653,7 @@ export function useResources() {
     edit,
     offline,
     refresh,
+    refreshDetail,
     save,
     publish,
     confirmOffline,

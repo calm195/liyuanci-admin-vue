@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { ref, watch } from 'vue'
 import { useAdminStore } from '@/stores/admin'
 import { createEntriesClient, entryGroups } from '@/services/learning-entries'
@@ -83,12 +84,33 @@ const automaticSearch = useAutoSearch(search, () => !writing.value && workspace.
 function resetFilters() {
   automaticSearch.cancel()
   enabled.value = ''
-  void runRead(search, '筛选已清除')
+  void runRead(search)
 }
 function resizePage(size: number) {
   pageSize.value = size
   return search()
 }
+useAutomaticRefresh(
+  () => search(),
+  () =>
+    workspace.allowed() &&
+    !busy.value &&
+    !dirty.value &&
+    !writing.value &&
+    !selected.value &&
+    pageNumber.value === 1,
+)
+useAutomaticRefresh(
+  refresh,
+  () =>
+    workspace.allowed() &&
+    !!selected.value &&
+    selected.value !== 'new' &&
+    !loading.value &&
+    !writing.value &&
+    !pending.value &&
+    conflictingFields.value.length === 0,
+)
 </script>
 <template>
   <FloatingNotice
@@ -118,7 +140,7 @@ function resizePage(size: number) {
           @compositionstart="automaticSearch.start"
           @compositionend="automaticSearch.end"
           @submit="automaticSearch.cancel"
-          @submit.prevent="runRead(() => search(), '查询已完成')"
+          @submit.prevent="runRead(() => search())"
         >
           <label
             >启用状态
@@ -128,8 +150,7 @@ function resizePage(size: number) {
               <option value="false">停用</option>
             </select></label
           >
-          <button type="submit" :disabled="busy || writing">刷新</button
-          ><button :disabled="writing" type="button" @click="resetFilters">清除筛选</button>
+          <button :disabled="writing" type="button" @click="resetFilters">清除筛选</button>
         </form>
         <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
         <FloatingNotice v-if="notice" :message="notice" tone="info">{{ notice }}</FloatingNotice>
@@ -206,8 +227,8 @@ function resizePage(size: number) {
         </div>
       </section>
       <section v-if="inlineAction && pending" class="experience-panel">
-        <p>{{ detailError || '分类状态切换尚未确认，请使用原请求核实。' }}</p>
-        <button :disabled="writing" @click="runPending">原样重试</button>
+        <p>{{ detailError || '请先核实本次分类状态切换。' }}</p>
+        <button :disabled="writing" @click="runPending">核实本次操作</button>
       </section>
       <WorkspaceDrawer
         :guard-route="false"
@@ -224,12 +245,12 @@ function resizePage(size: number) {
         <FloatingNotice v-if="detailError" :message="detailError" tone="error">{{
           detailError
         }}</FloatingNotice>
-        <p v-if="pending">操作结果尚待确认，输入已锁定，请原样重试。</p>
-        <button v-if="pending" :disabled="writing" @click="runPending">原样重试</button
+        <p v-if="pending">请先核实分类修改是否已生效。</p>
+        <button v-if="pending" :disabled="writing" @click="runPending">核实本次操作</button
         ><button
-          v-if="selected !== 'new' && !pending"
+          v-if="selected !== 'new' && !pending && (conflict || detailError)"
           :disabled="writing || loading"
-          @click="runRead(() => refresh(), '查询已完成')"
+          @click="runRead(() => refresh())"
         >
           重新读取并核对
         </button>
@@ -276,7 +297,7 @@ function resizePage(size: number) {
           ><div class="drawer-actions">
             <button data-overlay-close :disabled="writing || !!pending" @click="close">取消</button>
             <button v-if="pending" class="business-primary" :disabled="writing" @click="runPending">
-              原样重试
+              核实本次操作
             </button>
             <button
               v-else

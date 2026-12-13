@@ -181,7 +181,7 @@ describe('资料管理页面行为', () => {
     await wrapper.get('.resource-form').trigger('submit')
     await flushPromises()
     const first = mocks.create.mock.calls[0]
-    await button('原样重试').trigger('click')
+    await button('核实本次操作').trigger('click')
     await flushPromises()
     expect(mocks.create.mock.calls[1]?.slice(0, 2)).toEqual(first?.slice(0, 2))
     expect(wrapper.find('.resource-form').exists()).toBe(false)
@@ -213,15 +213,15 @@ describe('资料管理页面行为', () => {
     expect(mocks.publish).not.toHaveBeenCalled()
     expect(mocks.update).not.toHaveBeenCalled()
   })
-  it('结果未知锁定表单且原样重试使用同输入和同幂等键', async () => {
+  it('结果未知锁定表单且核实本次操作使用同输入和同幂等键', async () => {
     await start()
     await open()
     mocks.offline.mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(offline)
     mocks.detail.mockResolvedValue(offline)
     await down()
-    expect(wrapper.text()).toContain('原样重试')
+    expect(wrapper.text()).toContain('核实本次操作')
     const first = mocks.offline.mock.calls[0]
-    await button('原样重试').trigger('click')
+    await button('核实本次操作').trigger('click')
     await flushPromises()
     expect(mocks.offline.mock.calls[1]?.slice(0, 4)).toEqual(first?.slice(0, 4))
     expect(wrapper.text()).toContain('确认保存')
@@ -264,7 +264,7 @@ describe('资料管理页面行为', () => {
     await open()
     await button('编辑').trigger('click')
     mocks.detail.mockRejectedValueOnce(new ResourceApiError(404, 'NOT_FOUND'))
-    await button('重新读取并核对').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(wrapper.text()).not.toContain('https://example.test')
     expect(wrapper.find('.resource-form').exists()).toBe(false)
@@ -380,12 +380,12 @@ it.each([408, 429, 503])('分类未知 %s 不因关闭丢失原请求，原键�
   expect(button('取消').attributes('disabled')).toBeDefined()
   await button('取消').trigger('click')
   expect(wrapper.find('#category-editor').exists()).toBe(true)
-  await button('原样重试').trigger('click')
+  await button('核实本次操作').trigger('click')
   await flushPromises()
   expect(mocks.updateCategory.mock.calls[1]?.slice(0, 3)).toEqual(original)
 })
 
-it('列表下架直接打开理由弹窗，未知结果原样重试且不经过详情抽屉', async () => {
+it('列表下架直接打开理由弹窗，未知结果核实本次操作且不经过详情抽屉', async () => {
   await start()
   await button('下架').trigger('click')
   await flushPromises()
@@ -397,10 +397,24 @@ it('列表下架直接打开理由弹窗，未知结果原样重试且不经过�
   await flushPromises()
   const first = mocks.offline.mock.calls[0]?.slice(0, 4)
   expect(button('取消').attributes('disabled')).toBeDefined()
-  await button('原样重试').trigger('click')
+  await button('核实本次操作').trigger('click')
   await flushPromises()
   expect(mocks.offline.mock.calls[1]?.slice(0, 4)).toEqual(first)
   expect(wrapper.find('#inline-offline').exists()).toBe(false)
+})
+it.each(['行内下架', '下架后编辑'])('%s 填写理由后，获焦刷新不关闭表单', async (entry) => {
+  await start()
+  if (entry === '下架后编辑') await open()
+  await button(entry === '行内下架' ? '下架' : '下架后编辑').trigger('click')
+  await flushPromises()
+  const textarea = wrapper.get('textarea')
+  await textarea.setValue('切换窗口后仍要提交的下架理由')
+  const reads = mocks.detail.mock.calls.length
+  globalThis.dispatchEvent(new Event('focus'))
+  await flushPromises()
+  expect(wrapper.get('textarea').element).toHaveProperty('value', '切换窗口后仍要提交的下架理由')
+  expect(mocks.detail).toHaveBeenCalledTimes(reads)
+  expect(mocks.offline).not.toHaveBeenCalled()
 })
 it('分类行内启停使用当前资源版本，不伪造成功且保留未知命令', async () => {
   await start('category')
@@ -411,7 +425,7 @@ it('分类行内启停使用当前资源版本，不伪造成功且保留未知�
   expect(wrapper.get('[role="switch"]').attributes('aria-checked')).toBe('true')
   const first = mocks.updateCategory.mock.calls[0]?.slice(0, 3)
   expect(first?.[1]).toMatchObject({ expected_version: 1, enabled: false })
-  await button('原样重试').trigger('click')
+  await button('核实本次操作').trigger('click')
   await flushPromises()
   expect(mocks.updateCategory.mock.calls[1]?.slice(0, 3)).toEqual(first)
 })
@@ -458,12 +472,18 @@ it.each(['local', 'remote'] as const)(
       download_url: '',
       extraction_code: null,
     })
-    await button('重新读取并核对').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(wrapper.text()).toContain(file.name)
     expect(button('确认保存').attributes('disabled')).toBeDefined()
     expect(button('应用合并结果').attributes('disabled')).toBeDefined()
     await wrapper.get('input[name="source"][value="' + choice + '"]').setValue(true)
+    globalThis.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(wrapper.get('input[name="source"][value="' + choice + '"]').element).toHaveProperty(
+      'checked',
+      true,
+    )
     await button('应用合并结果').trigger('click')
     await wrapper.get('.resource-form').trigger('submit')
     await flushPromises()

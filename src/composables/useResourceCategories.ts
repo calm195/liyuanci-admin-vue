@@ -2,6 +2,7 @@ import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useAdminStore } from '@/stores/admin'
+import { describeUnconfirmedOperation } from '@/services/operation-result'
 import { useResourceEditMerge } from './useResourceEditMerge'
 import { categoryDraft, mergeCategoryDraft } from '@/utils/resource-form'
 import { useAdminWorkspace } from './useAdminWorkspace'
@@ -79,7 +80,7 @@ export function useResourceCategories() {
   }
   async function canLeave() {
     if (pending.value) {
-      detailError.value = '操作结果尚未确认，请先原样重试，取得明确结果后再关闭或离开。'
+      detailError.value ||= '请先核实这次分类修改。'
       return false
     }
     return (
@@ -250,6 +251,8 @@ export function useResourceCategories() {
             error.value = resourceErrorMessage(cause)
           }
         }
+        if (pending.value === command)
+          detailError.value = describeUnconfirmedOperation(cause, '修改资料分类')
       },
       () => {
         writing.value = false
