@@ -80,6 +80,13 @@ export const menu: MenuItem[] = [
     title: '首页推荐',
     permission: 'guide_recommendations',
   },
+  {
+    path: '/operations/events',
+    group: '活动运营',
+    title: '征集活动',
+    permission: 'activity_configuration',
+  },
+  { path: '/operations/submissions', group: '活动运营', title: '稿件处理', eventProcessor: true },
   { path: '/whispers/reviews', group: '内容治理', title: '悄悄话审核', role: 'review_operator' },
   { path: '/wordlists', group: '内容治理', title: '词库管理', role: 'review_operator' },
   { path: '/whispers/reports', group: '安全治理', title: '悄悄话举报', roles: safetyRoles },
@@ -166,6 +173,14 @@ export const router = createRouter({
     {
       path: '/guides/recommendations',
       component: () => import('@/views/community/GuideRecommendationsView.vue'),
+    },
+    {
+      path: '/operations/events',
+      component: () => import('@/views/community/EventConfigurationView.vue'),
+    },
+    {
+      path: '/operations/submissions',
+      component: () => import('@/views/community/EventSubmissionsView.vue'),
     },
     { path: '/password', component: () => import('@/views/PasswordView.vue') },
     {

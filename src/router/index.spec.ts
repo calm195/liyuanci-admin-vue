@@ -61,6 +61,7 @@ describe('T010 REQ-019 路由与菜单', () => {
       '/',
       '/password',
       '/guides/governance',
+      '/operations/submissions',
       '/whispers/reports',
       '/safety/reports',
       '/safety/appeals',

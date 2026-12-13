@@ -28,6 +28,9 @@ const item = {
 function response(data: unknown, status = 200) {
   return Response.json({ code: 0, message: '成功', request_id: 'request', data }, { status })
 }
+function respondWith(handler: (...args: Parameters<typeof fetch>) => Response) {
+  transport.mockImplementation((...args) => Promise.resolve(handler(...args)))
+}
 function login(roles: Role[], permissions: CommunityPermission[] = []) {
   useAdminStore().session = {
     token: 'synthetic',
@@ -67,6 +70,22 @@ function fieldValue(element: Element) {
   if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement))
     throw new Error('缺少可编辑的测试字段')
   return element.value
+}
+
+const assetA = {
+  asset_id: id,
+  image_asset_id: 'pavilion',
+  preview_url: '/api/v1/admin/home/banner-asset-images/pavilion',
+  title: '素材 A',
+  version: 1,
+  reference_count: 0,
+}
+const assetB = {
+  ...assetA,
+  asset_id: '00000000-0000-4000-8000-000000000002',
+  image_asset_id: 'koi',
+  preview_url: '/api/v1/admin/home/banner-asset-images/koi',
+  title: '素材 B',
 }
 
 beforeEach(async () => {
@@ -124,6 +143,64 @@ it('恢复隐藏筛选中的最后一条内容后关闭详情并刷新为空', a
     expected_revision: 7,
     reason: '恢复审核通过的内容',
   })
+})
+
+it('更新活动投稿进度遇到未知结果时复用命令，并刷新原活动中已选状态', async () => {
+  login(['review_operator'])
+  const row = {
+    id: 'receipt-test',
+    event_id: 'event-test',
+    receipt_no: 'LYC-0123',
+    accepted_at: at,
+    event_title_at_accept: '已停止收件活动',
+    title: '运营可见的投稿正文标题',
+    body: '原始正文',
+    status: 'pending',
+    version: 3,
+  }
+  transport
+    .mockResolvedValueOnce(
+      response({
+        items: [
+          {
+            id: row.event_id,
+            title: row.event_title_at_accept,
+            intro: '',
+            mode: 'internal',
+            opens_at: at,
+            closes_at: at,
+            published: true,
+            version: 5,
+            phase: 'closed',
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(response({ items: [row], event_has_submissions: true }))
+    .mockResolvedValueOnce(response({ items: [row], event_has_submissions: true }))
+    .mockResolvedValueOnce(response(row))
+    .mockRejectedValueOnce(new TypeError('连接断开'))
+    .mockResolvedValueOnce(response({ ...row, status: 'accepted', version: 4 }))
+    .mockResolvedValueOnce(response({ items: [], event_has_submissions: true }))
+  const view = await open('/operations/submissions')
+  await view.findAll('select').at(1)?.setValue('pending')
+  await flushPromises()
+  await button(view, '处理进度').trigger('click')
+  await flushPromises()
+  await view.get('#submission-editor select').setValue('accepted')
+  await view.get('#submission-editor').trigger('submit')
+  await flushPromises()
+  expect(view.text()).toContain('时连接异常')
+  expect(view.get('#submission-editor select').attributes('disabled')).toBeDefined()
+  await button(view, '核实上次操作').trigger('click')
+  await flushPromises()
+  const [first, second] = transport.mock.calls.filter(([, init]) => init?.method === 'PATCH')
+  expect(first?.[1]?.body).toBe(second?.[1]?.body)
+  expect(new Headers(first?.[1]?.headers).get('Idempotency-Key')).toBe(
+    new Headers(second?.[1]?.headers).get('Idempotency-Key'),
+  )
+  expect(view.text()).toContain('该状态下暂无稿件')
+  expect(view.text()).not.toContain('LYC-0123')
 })
 
 it('攻略管理只向危机运营和超管显示，纯审核岗仍可访问审核', async () => {
@@ -544,4 +621,76 @@ it('主动查询和直接打开已读评论均不提示查询完成', async () =
   expect(view.text()).toContain('已读评论')
   expect(view.text()).not.toContain('查询已完成')
   expect(transport).toHaveBeenCalledTimes(2)
+})
+
+it('活动删除在独立弹窗二次确认，成功后自动更新活动列表', async () => {
+  login([], ['activity_configuration'])
+  const event = {
+    id,
+    title: '专用验收征集',
+    intro: '测试删除时仍保留已收到的投稿。',
+    mode: 'internal',
+    opens_at: at,
+    closes_at: '2026-12-20T09:00:00+08:00',
+    published: true,
+    version: 7,
+    phase: 'open',
+  }
+  transport
+    .mockResolvedValueOnce(response({ items: [event] }))
+    .mockResolvedValueOnce(response({ id, version: 8, deleted: true }))
+    .mockResolvedValueOnce(response({ items: [] }))
+  const view = await open('/operations/events')
+  expect(view.text()).toContain(event.title)
+  expect(view.text()).not.toContain('刷新列表')
+  await button(view, '删除活动').trigger('click')
+  await flushPromises()
+  expect(view.get('[role=dialog]').text()).toContain('已有投稿与回执仍可查看')
+  expect(transport).toHaveBeenCalledTimes(1)
+  await button(view, '确认删除').trigger('click')
+  await flushPromises()
+  expect(transport.mock.calls[1]?.[0]).toBe('/api/v1/admin/events/' + id)
+  const request = transport.mock.calls[1]?.[1]
+  expect(request?.method).toBe('DELETE')
+  expect(new Headers(request?.headers).get('Idempotency-Key')).toBeTruthy()
+  expect(readBody(request)).toEqual({ expected_version: 7 })
+  expect(transport.mock.calls[2]?.[0]).toBe('/api/v1/admin/events?limit=20')
+  expect(view.text()).toContain('暂无征集活动')
+  expect(view.text()).not.toContain(event.title)
+})
+
+it('征集设置已追加活动时自动刷新不回退首批', async () => {
+  login([], ['activity_configuration'])
+  const event = {
+    id,
+    title: '第一批活动',
+    intro: '测试介绍',
+    mode: 'info',
+    opens_at: at,
+    closes_at: '2026-12-20T09:00:00+08:00',
+    published: true,
+    version: 1,
+    phase: 'open',
+  }
+  let reads = 0
+  respondWith((input) => {
+    if (typeof input === 'string' && input.includes('/admin/events')) {
+      reads++
+      return input.includes('cursor=')
+        ? response({
+            items: [{ ...event, id: assetB.asset_id, title: '第二批活动' }],
+            next_cursor: null,
+          })
+        : response({ items: [event], next_cursor: 'later' })
+    }
+    return response({ items: [] })
+  })
+  const view = await open('/operations/events')
+  await button(view, '加载更多活动').trigger('click')
+  await flushPromises()
+  globalThis.dispatchEvent(new Event('focus'))
+  await flushPromises()
+  expect(view.text()).toContain('第一批活动')
+  expect(view.text()).toContain('第二批活动')
+  expect(reads).toBe(2)
 })
