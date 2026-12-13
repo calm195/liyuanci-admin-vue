@@ -1,5 +1,6 @@
 import { createSessionTransport } from './session-transport'
 import { ApiError } from './admin'
+import { InvalidOperationReceipt } from './operation-result'
 import { record } from '@/types/admin'
 
 /** 内容管理和治理请求共用当前后台会话及标准封装，取消或撤权后丢弃响应。 */
@@ -11,7 +12,21 @@ export function createContentRequest(
   const { guard, request: send } = createSessionTransport(token, allowed, transport)
   return async (path: string, signal: AbortSignal, init: RequestInit = {}, status = 200) => {
     const response = await send(`/api/v1/admin/${path}`, signal, init)
-    if (response.status !== status) throw new ApiError(response.status)
+    if (response.status !== status) {
+      let body: unknown
+      if (response.headers.get('Content-Type')?.includes('application/json'))
+        body = await response.json().catch(() => undefined)
+      guard(signal)
+      const code =
+        record(body) && typeof body['error_code'] === 'string' ? body['error_code'] : undefined
+      const hasServerEnvelope =
+        record(body) &&
+        body['code'] === response.status &&
+        typeof body['message'] === 'string' &&
+        typeof body['request_id'] === 'string' &&
+        !!body['request_id']
+      throw new ApiError(response.status, code, hasServerEnvelope)
+    }
     const value: unknown = await response.json()
     guard(signal)
     if (
@@ -21,7 +36,7 @@ export function createContentRequest(
       typeof value['request_id'] !== 'string' ||
       !('data' in value)
     )
-      throw new Error('内容管理响应封装不符合契约')
+      throw new InvalidOperationReceipt('内容管理响应封装不符合契约')
     return value['data']
   }
 }

@@ -1,5 +1,6 @@
 import { ApiError } from './admin'
 import { validateAdminPath } from './admin-path'
+import { OperationConnectionError } from './operation-result'
 
 /** 统一后台 Bearer 的传输边界；具体状态码、响应头和正文仍由所属协议校验。 */
 export function createSessionTransport(
@@ -17,14 +18,21 @@ export function createSessionTransport(
     validateAdminPath(url, true)
     const headers = new Headers(init.headers)
     headers.set('Authorization', `Bearer ${token}`)
-    const response = await transport(url, {
-      ...init,
-      headers,
-      signal,
-      cache: 'no-store',
-      credentials: 'omit',
-      redirect: 'error',
-    })
+    let response: Response
+    try {
+      response = await transport(url, {
+        ...init,
+        headers,
+        signal,
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error',
+      })
+    } catch (cause) {
+      signal.throwIfAborted()
+      if (cause instanceof TypeError) throw new OperationConnectionError(cause)
+      throw cause
+    }
     guard(signal)
     return response
   }

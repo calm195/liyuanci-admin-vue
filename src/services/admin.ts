@@ -2,7 +2,11 @@ import type { AdminSession, AdminLoginInput, AdminPasswordInput } from '@/types/
 import { validateAdminPath } from './admin-path'
 
 export class ApiError extends Error {
-  constructor(public status: number) {
+  constructor(
+    public status: number,
+    public serverErrorCode?: string,
+    public hasServerEnvelope = false,
+  ) {
     super(
       status === 401
         ? '会话已失效，请重新登录'
