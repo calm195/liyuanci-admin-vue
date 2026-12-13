@@ -1,7 +1,7 @@
 import { parseNumberedPage } from './numbered-page'
 import { createSessionTransport } from './session-transport'
 import { ApiError } from './admin'
-import { isRole, record } from '@/types/admin'
+import { isCommunityPermission, isRole, parseCommunityPermissions, record } from '@/types/admin'
 import type { AdminAccount, Role } from '@/types/admin'
 import type { AccountInput, AccountPage, AccountsClient, RolesInput } from '@/types/accounts'
 
@@ -27,6 +27,7 @@ export function parseAccount(value: unknown): AdminAccount {
     version: value['version'],
     active: value['active'],
     roles: [...value['roles']],
+    ...parseCommunityPermissions(value['community_permissions']),
   }
 }
 export function parseAccountPage(value: unknown): AccountPage {
@@ -112,6 +113,34 @@ export function createAccountsClient(
         }),
       )
       if (result.id !== id) throw new Error('账号响应与修改目标不匹配')
+      return result
+    },
+    async replaceCommunityPermissions(id, input, key, signal) {
+      if (
+        !id.trim() ||
+        id === '.' ||
+        id === '..' ||
+        !Number.isSafeInteger(input.expected_version) ||
+        input.expected_version < 1 ||
+        !input.reason.trim() ||
+        !input.permissions.every(isCommunityPermission) ||
+        !key.trim()
+      )
+        throw new Error('缺少有效账号、版本、权限或操作理由')
+      const result = parseAccount(
+        await request(
+          `/api/v1/admin/accounts/${encodeURIComponent(id)}/community-permissions`,
+          200,
+          signal,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+            body: JSON.stringify({ ...input, permissions: [...new Set(input.permissions)] }),
+          },
+        ),
+      )
+      if (result.id !== id || result.community_permissions === undefined)
+        throw new Error('运营授权回执与修改目标不匹配')
       return result
     },
   }

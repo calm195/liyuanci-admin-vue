@@ -120,7 +120,7 @@ describe('T010 REQ-018/019 后台账号管理页面', () => {
     await button('上一页').trigger('click')
     await flushPromises()
     expect(mocks.list.mock.calls[2]?.[0]).toBeNull()
-    await button('从首页刷新').trigger('click')
+    globalThis.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(mocks.list.mock.calls[3]?.[0]).toBeNull()
   })

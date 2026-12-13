@@ -1,4 +1,4 @@
-import type { AdminAccount, Role } from './admin'
+import type { AdminAccount, CommunityPermission, Role } from './admin'
 export interface AccountInput {
   login_name: string
   roles: Role[]
@@ -6,6 +6,11 @@ export interface AccountInput {
 }
 export interface RolesInput {
   roles: Role[]
+  reason: string
+  expected_version: number
+}
+export interface CommunityPermissionsInput {
+  permissions: CommunityPermission[]
   reason: string
   expected_version: number
 }
@@ -22,6 +27,12 @@ export interface AccountsClient {
   replaceRoles(
     id: string,
     input: RolesInput,
+    key: string,
+    signal: AbortSignal,
+  ): Promise<AdminAccount>
+  replaceCommunityPermissions(
+    id: string,
+    input: CommunityPermissionsInput,
     key: string,
     signal: AbortSignal,
   ): Promise<AdminAccount>

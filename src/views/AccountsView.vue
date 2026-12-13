@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
@@ -13,8 +14,8 @@ import { useAdminStore } from '@/stores/admin'
 import { ApiError } from '@/services/admin'
 import { createAccountsClient } from '@/services/accounts'
 import { reviewErrorMessage, useAdminWorkspace } from '@/composables/useAdminWorkspace'
-import { roles } from '@/types/admin'
-import type { AdminAccount, Role } from '@/types/admin'
+import { communityPermissions, communityPermissionNames, roles } from '@/types/admin'
+import type { AdminAccount, CommunityPermission, Role } from '@/types/admin'
 
 const pageSize = ref(10)
 const admin = useAdminStore()
@@ -27,6 +28,8 @@ const editorOpen = ref(false)
 const selected = ref<AdminAccount | null>(null)
 const loginName = ref('')
 const selectedRoles = ref<Role[]>([])
+const permissionMode = ref(false)
+const selectedPermissions = ref<CommunityPermission[]>([])
 const reason = ref('')
 const busy = ref(false)
 const pageNumber = ref(1)
@@ -40,16 +43,24 @@ const formDirty = computed(
     editorOpen.value &&
     (!!loginName.value ||
       !!reason.value ||
-      JSON.stringify([...selectedRoles.value].sort()) !==
-        JSON.stringify([...(selected.value?.roles ?? [])].sort())),
+      (permissionMode.value
+        ? JSON.stringify([...selectedPermissions.value].sort()) !==
+          JSON.stringify([...(selected.value?.community_permissions ?? [])].sort())
+        : JSON.stringify([...selectedRoles.value].sort()) !==
+          JSON.stringify([...(selected.value?.roles ?? [])].sort()))),
 )
 let attempt: { fingerprint: string; key: string } | null = null
 const dictionaries = useDictionariesStore()
+function communityPermissionLabel(permission: CommunityPermission) {
+  return communityPermissionNames[permission]
+}
 function resetForm() {
   editorOpen.value = false
   selected.value = null
   loginName.value = ''
   selectedRoles.value = []
+  selectedPermissions.value = []
+  permissionMode.value = false
   reason.value = ''
   confirming.value = false
   attempt = null
@@ -77,7 +88,7 @@ const valid = computed(
 )
 const canOperate = () => workspace.allowed() && !busy.value
 watch(
-  [loginName, selectedRoles, reason],
+  [loginName, selectedRoles, selectedPermissions, reason],
   () => {
     confirming.value = false
   },
@@ -94,11 +105,13 @@ function closeEditor() {
   if (busy.value || uncertain.value) return
   resetForm()
 }
-function edit(account: AdminAccount) {
+function edit(account: AdminAccount, permissions = false) {
   if (!canOperate() || uncertain.value) return
   resetForm()
   selected.value = { ...account, roles: [...account.roles] }
   selectedRoles.value = [...account.roles]
+  selectedPermissions.value = [...(account.community_permissions ?? [])]
+  permissionMode.value = permissions
   editorOpen.value = true
   error.value = ''
   notice.value = ''
@@ -148,12 +161,15 @@ function confirm() {
 async function submit() {
   if (!canOperate() || !valid.value || !confirming.value) return
   const target = selected.value
+  const editPermissions = permissionMode.value
+  const permissions = [...selectedPermissions.value]
   const input = { roles: [...selectedRoles.value], reason: reason.value.trim() }
   const fingerprint = JSON.stringify([
     target?.id ?? null,
     target?.version ?? null,
     loginName.value,
     input,
+    editPermissions ? permissions : undefined,
   ])
   if (attempt?.fingerprint !== fingerprint)
     attempt = { fingerprint, key: globalThis.crypto.randomUUID() }
@@ -162,18 +178,25 @@ async function submit() {
   error.value = ''
   let refresh = false
   await workspace.run(
-    (signal) =>
-      target
-        ? client.replaceRoles(
-            target.id,
-            { ...input, expected_version: target.version },
-            key,
-            signal,
-          )
-        : client.create({ ...input, login_name: loginName.value }, key, signal),
+    (signal) => {
+      if (!target) return client.create({ ...input, login_name: loginName.value }, key, signal)
+      if (editPermissions)
+        return client.replaceCommunityPermissions(
+          target.id,
+          { permissions, reason: input.reason, expected_version: target.version },
+          key,
+          signal,
+        )
+      return client.replaceRoles(
+        target.id,
+        { ...input, expected_version: target.version },
+        key,
+        signal,
+      )
+    },
     (account) => {
       notice.value = target
-        ? `账号 ${account.login_name} 的角色已更新`
+        ? `账号 ${account.login_name} 的${editPermissions ? '运营授权' : '角色'}已更新`
         : `账号 ${account.login_name} 已创建；初始口令请通过管理员指定渠道获取`
       resetForm()
       if (account.id === owner?.account.id) {
@@ -230,7 +253,16 @@ onBeforeRouteLeave(
 onMounted(() => {
   void load()
 })
-const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Boolean(error.value))
+const { feedback: readFeedback } = useOperationFeedback(() => Boolean(error.value))
+useAutomaticRefresh(
+  () => load(),
+  () =>
+    workspace.allowed() &&
+    !busy.value &&
+    !editorOpen.value &&
+    !uncertain.value &&
+    pageNumber.value === 1,
+)
 </script>
 
 <template>
@@ -241,9 +273,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
     :revision="readFeedback.revision"
   />
   <main class="experience-page" aria-label="后台账号管理">
-    <WorkspaceHeading
-      title="后台账号"
-      description="创建后台账号或完整替换角色；空角色账号仍可登录和本人改密。"
+    <WorkspaceHeading title="后台账号" description="创建后台账号，维护角色及社区运营授权。"
       ><button class="business-primary" :disabled="busy || editorOpen" @click="create">
         创建后台账号
       </button></WorkspaceHeading
@@ -257,9 +287,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
         :aria-busy="busy"
       >
         <div class="experience-toolbar">
-          <button :disabled="busy || editorOpen" @click="runRead(() => load(), '查询已完成')">
-            从首页刷新</button
-          ><span class="experience-muted">账号、角色与当前版本</span>
+          <span class="experience-muted">账号、角色与当前版本</span>
         </div>
         <p v-if="busy" role="status">正在处理…</p>
         <p v-else-if="!items.length" class="experience-empty">暂无后台账号</p>
@@ -273,6 +301,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
                 <th scope="col">账号</th>
                 <th scope="col">状态</th>
                 <th scope="col">角色</th>
+                <th scope="col">社区运营授权</th>
                 <th scope="col">版本</th>
                 <th scope="col">操作</th>
               </tr>
@@ -291,6 +320,14 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
                       .join('、') || '无角色'
                   }}
                 </td>
+                <td>
+                  {{
+                    account.roles.includes('super_admin')
+                      ? '全部'
+                      : account.community_permissions?.map(communityPermissionLabel).join('、') ||
+                        '无授权'
+                  }}
+                </td>
                 <td>{{ account.version }}</td>
                 <td>
                   <button
@@ -299,6 +336,17 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
                     @click="edit(account)"
                   >
                     修改角色
+                  </button>
+                  <button
+                    v-if="
+                      account.community_permissions !== undefined &&
+                      !account.roles.includes('super_admin')
+                    "
+                    :disabled="busy || editorOpen"
+                    :aria-label="`修改 ${account.login_name} 的运营授权`"
+                    @click="edit(account, true)"
+                  >
+                    修改运营授权
                   </button>
                 </td>
               </tr>
@@ -329,7 +377,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
         presentation="dialog"
         :open="editorOpen"
         :dirty="formDirty"
-        :title="selected ? '修改账号角色' : '创建后台账号'"
+        :title="permissionMode ? '修改运营授权' : selected ? '修改账号角色' : '创建后台账号'"
         :busy="busy || uncertain"
         @close="closeEditor"
       >
@@ -344,31 +392,50 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
           <p v-else>初始口令通过既有渠道另行提供。</p>
           <form id="account-editor" class="experience-editor" @submit.prevent="confirm">
             <fieldset :disabled="busy || confirming">
-              <legend>{{ selected ? '完整替换角色' : '新账号资料' }}</legend>
+              <legend>
+                {{ permissionMode ? '社区运营授权' : selected ? '完整替换角色' : '新账号资料' }}
+              </legend>
               <template v-if="!selected"
                 ><label for="account-login">后台账号名</label
                 ><input id="account-login" v-model="loginName" autocomplete="off" required
               /></template>
-              <label v-for="role in roles" :key="role" class="experience-toggle"
-                ><input v-model="selectedRoles" type="checkbox" :value="role" />{{
-                  dictionaries.label('admin_role', role)
-                }}</label
-              >
-              <label for="account-reason">{{ selected ? '角色修改理由' : '创建理由' }}</label>
+              <template v-if="permissionMode">
+                <label
+                  v-for="permission in communityPermissions"
+                  :key="permission"
+                  class="experience-toggle"
+                >
+                  <input v-model="selectedPermissions" type="checkbox" :value="permission" />
+                  {{ communityPermissionLabel(permission) }}
+                </label>
+              </template>
+              <template v-else>
+                <label v-for="role in roles" :key="role" class="experience-toggle"
+                  ><input v-model="selectedRoles" type="checkbox" :value="role" />{{
+                    dictionaries.label('admin_role', role)
+                  }}</label
+                >
+              </template>
+              <label for="account-reason">{{ selected ? '修改理由' : '创建理由' }}</label>
               <textarea id="account-reason" v-model="reason" required />
             </fieldset>
           </form>
           <section v-if="confirming" aria-label="确认账号操作">
-            <h3>确认{{ selected ? '替换角色' : '创建账号' }}</h3>
+            <h3>确认{{ permissionMode ? '更新运营授权' : selected ? '替换角色' : '创建账号' }}</h3>
             <p>账号：{{ selected?.login_name ?? loginName }}</p>
-            <p>
+            <p v-if="permissionMode">
+              当前授予：{{
+                selectedPermissions.map(communityPermissionLabel).join('、') || '无授权'
+              }}
+            </p>
+            <p v-else>
               新角色：{{
                 selectedRoles.map((role) => dictionaries.label('admin_role', role)).join('、') ||
                 '无角色'
               }}
             </p>
             <p>理由：{{ reason }}</p>
-            <p v-if="selected?.id === owner?.account.id">
+            <p v-if="!permissionMode && selected?.id === owner?.account.id">
               正在修改本人角色；移除超管后将立即离开账号管理。
             </p>
           </section>
