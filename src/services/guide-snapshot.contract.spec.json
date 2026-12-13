@@ -1,0 +1,1688 @@
+{
+  "projections": {
+    "review_first": {
+      "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "version": 1,
+      "status": "pending",
+      "submitted_at": "2026-12-13T09:30:00Z",
+      "title": "自习区指南",
+      "author": {
+        "label": "小禾"
+      },
+      "submission": {
+        "revision": 2,
+        "title": "自习区指南",
+        "category": "life",
+        "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+        "body_blocks": [
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "早点到。",
+                "bold": false
+              }
+            ]
+          }
+        ],
+        "image_ids": [],
+        "images": []
+      },
+      "public": null
+    },
+    "review_revision": {
+      "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "version": 1,
+      "status": "pending",
+      "submitted_at": "2026-12-13T09:30:00Z",
+      "title": "自习区指南",
+      "author": {
+        "label": "小禾"
+      },
+      "submission": {
+        "revision": 4,
+        "title": "自习区指南",
+        "category": "life",
+        "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+        "body_blocks": [
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "安",
+                "bold": false
+              },
+              {
+                "text": "静",
+                "bold": true
+              },
+              {
+                "text": "区开放。",
+                "bold": false
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+            "caption": "东门"
+          },
+          {
+            "type": "image",
+            "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+            "caption": ""
+          },
+          {
+            "type": "image",
+            "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+            "caption": "夜间入口"
+          }
+        ],
+        "image_ids": [
+          "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+          "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+        ],
+        "images": [
+          {
+            "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+            "status": "ready",
+            "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+          },
+          {
+            "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+            "status": "ready",
+            "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+          }
+        ]
+      },
+      "public": {
+        "revision": 2,
+        "title": "图书馆入馆指南",
+        "category": "life",
+        "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+        "body_blocks": [
+          {
+            "type": "image",
+            "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+            "caption": "正门"
+          },
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "请从正门入馆。",
+                "bold": false
+              }
+            ]
+          }
+        ],
+        "image_ids": [
+          "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+          "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3"
+        ],
+        "images": [
+          {
+            "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+            "status": "ready",
+            "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+            "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+            "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5"
+          },
+          {
+            "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3",
+            "status": "ready",
+            "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+            "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+            "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5"
+          }
+        ]
+      }
+    },
+    "governance_missing_cover": {
+      "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "version": 4,
+      "title": "图书馆入馆指南",
+      "category": "life",
+      "hidden": false,
+      "first_published_at": "2026-12-13T09:00:00Z",
+      "public_revision": 2,
+      "body_blocks": [
+        {
+          "type": "image",
+          "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+          "caption": "正门"
+        },
+        {
+          "type": "paragraph",
+          "spans": [
+            {
+              "text": "请从正门入馆。",
+              "bold": false
+            }
+          ]
+        }
+      ],
+      "image_ids": ["6a0e4a7b-a423-46c8-ac46-2d6b64e612c1", "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3"],
+      "images": [
+        {
+          "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3",
+          "position": 1,
+          "preview_url": "/api/v1/admin/guide-governance/6a0e4a7b-a423-46c8-ac46-2d6b64e612c4/images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/preview",
+          "original_url": "/api/v1/admin/guide-governance/6a0e4a7b-a423-46c8-ac46-2d6b64e612c4/images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/original"
+        }
+      ]
+    }
+  },
+  "documents": [
+    {
+      "id": "library",
+      "source": "## 先选区域\n\n**安静区**适合刷题。\n![图书馆正门](guide-image:6a0e4a7b-a423-46c8-ac46-2d6b64e612c1)\n### 预约\n1. 登录\n2. 选座\n- 校园卡\n> 提前到场",
+      "image_ids": ["6a0e4a7b-a423-46c8-ac46-2d6b64e612c1"],
+      "expect": {
+        "body": "## 先选区域\n\n**安静区**适合刷题。\n![图书馆正门](guide-image:6a0e4a7b-a423-46c8-ac46-2d6b64e612c1)\n### 预约\n1. 登录\n2. 选座\n- 校园卡\n> 提前到场",
+        "body_blocks": [
+          {
+            "type": "heading",
+            "level": 2,
+            "spans": [
+              {
+                "text": "先选区域",
+                "bold": false
+              }
+            ]
+          },
+          {
+            "type": "blank"
+          },
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "安静区",
+                "bold": true
+              },
+              {
+                "text": "适合刷题。",
+                "bold": false
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+            "caption": "图书馆正门"
+          },
+          {
+            "type": "heading",
+            "level": 3,
+            "spans": [
+              {
+                "text": "预约",
+                "bold": false
+              }
+            ]
+          },
+          {
+            "type": "list_item",
+            "ordered": true,
+            "number": 1,
+            "spans": [
+              {
+                "text": "登录",
+                "bold": false
+              }
+            ]
+          },
+          {
+            "type": "list_item",
+            "ordered": true,
+            "number": 2,
+            "spans": [
+              {
+                "text": "选座",
+                "bold": false
+              }
+            ]
+          },
+          {
+            "type": "list_item",
+            "ordered": false,
+            "spans": [
+              {
+                "text": "校园卡",
+                "bold": false
+              }
+            ]
+          },
+          {
+            "type": "quote",
+            "spans": [
+              {
+                "text": "提前到场",
+                "bold": false
+              }
+            ]
+          }
+        ],
+        "body_valid": true,
+        "review_body": "先选区域\n\n安静区适合刷题。\n图书馆正门\n预约\n登录\n选座\n校园卡\n提前到场",
+        "excerpt": "先选区域 安静区适合刷题。 预约 登录 选座 校园卡 提前到场",
+        "tail_image_ids": [],
+        "inline_gallery_positions": [0],
+        "cover_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1"
+      }
+    },
+    {
+      "id": "repeat",
+      "source": "沿路走。\n![第一处](guide-image:6a0e4a7b-a423-46c8-ac46-2d6b64e612c2)\n![](guide-image:6a0e4a7b-a423-46c8-ac46-2d6b64e612c1)\n![东门 \\[一层\\] \\(入口\\) \\\\ A](guide-image:6a0e4a7b-a423-46c8-ac46-2d6b64e612c2)",
+      "image_ids": [
+        "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+        "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+        "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3"
+      ],
+      "expect": {
+        "body": "沿路走。\n![第一处](guide-image:6a0e4a7b-a423-46c8-ac46-2d6b64e612c2)\n![](guide-image:6a0e4a7b-a423-46c8-ac46-2d6b64e612c1)\n![东门 \\[一层\\] \\(入口\\) \\\\ A](guide-image:6a0e4a7b-a423-46c8-ac46-2d6b64e612c2)",
+        "body_blocks": [
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "沿路走。",
+                "bold": false
+              }
+            ]
+          },
+          {
+            "type": "image",
+            "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+            "caption": "第一处"
+          },
+          {
+            "type": "image",
+            "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+            "caption": ""
+          },
+          {
+            "type": "image",
+            "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+            "caption": "东门 [一层] (入口) \\ A"
+          }
+        ],
+        "body_valid": true,
+        "review_body": "沿路走。\n第一处\n\n东门 [一层] (入口) \\ A",
+        "excerpt": "沿路走。",
+        "tail_image_ids": ["6a0e4a7b-a423-46c8-ac46-2d6b64e612c3"],
+        "inline_gallery_positions": [1, 0, 1],
+        "cover_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1"
+      }
+    },
+    {
+      "id": "literal",
+      "source": "1\\. \\#笔记 \\*\\*示例\\*\\* \\\\ \\!\\[外图\\]\\(https://example\\.invalid/a\\) \\<img\\> 📚",
+      "image_ids": [],
+      "editor_text": "1. #笔记 **示例** \\ ![外图](https://example.invalid/a) <img> 📚",
+      "expect": {
+        "body": "1\\. \\#笔记 \\*\\*示例\\*\\* \\\\ \\!\\[外图\\]\\(https://example\\.invalid/a\\) \\<img\\> 📚",
+        "body_blocks": [
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "1. #笔记 **示例** \\ ![外图](https://example.invalid/a) <img> 📚",
+                "bold": false
+              }
+            ]
+          }
+        ],
+        "body_valid": true,
+        "review_body": "1. #笔记 **示例** \\ ![外图](https://example.invalid/a) <img> 📚",
+        "excerpt": "1. #笔记 **示例** \\ ![外图](https://example.invalid/a) <img> 📚",
+        "tail_image_ids": [],
+        "inline_gallery_positions": []
+      }
+    }
+  ],
+  "decisions": [
+    {
+      "id": "approved",
+      "method": "POST",
+      "path": "/admin/guide-reviews/6a0e4a7b-a423-46c8-ac46-2d6b64e612c6/decision",
+      "key": "decide-guide-approved",
+      "input": {
+        "decision": "approve",
+        "reason": "",
+        "expected_version": 1
+      },
+      "status": 200,
+      "response": {
+        "code": 0,
+        "message": "成功",
+        "request_id": "test-v8",
+        "data": {
+          "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+          "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+          "version": 2,
+          "status": "approved",
+          "submitted_at": "2026-12-13T09:30:00Z",
+          "title": "自习区指南",
+          "author": {
+            "label": "小禾"
+          },
+          "submission": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          },
+          "public": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          }
+        }
+      },
+      "expect_confirmed": true
+    },
+    {
+      "id": "rejected",
+      "method": "POST",
+      "path": "/admin/guide-reviews/6a0e4a7b-a423-46c8-ac46-2d6b64e612c6/decision",
+      "key": "decide-guide-rejected",
+      "input": {
+        "decision": "reject",
+        "reason": "请核对入口说明",
+        "expected_version": 1
+      },
+      "status": 200,
+      "response": {
+        "code": 0,
+        "message": "成功",
+        "request_id": "test-v8",
+        "data": {
+          "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+          "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+          "version": 2,
+          "status": "rejected",
+          "submitted_at": "2026-12-13T09:30:00Z",
+          "title": "自习区指南",
+          "author": {
+            "label": "小禾"
+          },
+          "submission": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          },
+          "public": {
+            "revision": 2,
+            "title": "图书馆入馆指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+            "body_blocks": [
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": "正门"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "请从正门入馆。",
+                    "bold": false
+                  }
+                ]
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5"
+              }
+            ]
+          },
+          "rejection_reason": "请核对入口说明"
+        }
+      },
+      "expect_confirmed": true
+    },
+    {
+      "id": "replay-new-public",
+      "method": "POST",
+      "path": "/admin/guide-reviews/6a0e4a7b-a423-46c8-ac46-2d6b64e612c6/decision",
+      "key": "decide-guide-approved",
+      "input": {
+        "decision": "approve",
+        "reason": "",
+        "expected_version": 1
+      },
+      "status": 200,
+      "response": {
+        "code": 0,
+        "message": "成功",
+        "request_id": "test-v8",
+        "data": {
+          "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+          "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+          "version": 2,
+          "status": "approved",
+          "submitted_at": "2026-12-13T09:30:00Z",
+          "title": "自习区指南",
+          "author": {
+            "label": "小禾"
+          },
+          "submission": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          },
+          "public": {
+            "revision": 7,
+            "title": "自习区指南新版",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c7",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "夜间从侧门进入。",
+                    "bold": false
+                  }
+                ]
+              }
+            ],
+            "image_ids": [],
+            "images": []
+          }
+        }
+      },
+      "expect_confirmed": true,
+      "replay_of": "approved",
+      "before_replay": "later-version-approved"
+    },
+    {
+      "id": "empty",
+      "method": "POST",
+      "path": "/admin/guide-reviews/6a0e4a7b-a423-46c8-ac46-2d6b64e612c6/decision",
+      "key": "decide-guide-empty",
+      "input": {
+        "decision": "approve",
+        "reason": "",
+        "expected_version": 1
+      },
+      "status": 200,
+      "response": {
+        "code": 0,
+        "message": "成功",
+        "request_id": "test-v8",
+        "data": {}
+      },
+      "expect_confirmed": false
+    },
+    {
+      "id": "pending",
+      "method": "POST",
+      "path": "/admin/guide-reviews/6a0e4a7b-a423-46c8-ac46-2d6b64e612c6/decision",
+      "key": "decide-guide-pending",
+      "input": {
+        "decision": "approve",
+        "reason": "",
+        "expected_version": 1
+      },
+      "status": 200,
+      "response": {
+        "code": 0,
+        "message": "成功",
+        "request_id": "test-v8",
+        "data": {
+          "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+          "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+          "version": 1,
+          "status": "pending",
+          "submitted_at": "2026-12-13T09:30:00Z",
+          "title": "自习区指南",
+          "author": {
+            "label": "小禾"
+          },
+          "submission": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          },
+          "public": {
+            "revision": 2,
+            "title": "图书馆入馆指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+            "body_blocks": [
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": "正门"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "请从正门入馆。",
+                    "bold": false
+                  }
+                ]
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5"
+              }
+            ]
+          }
+        }
+      },
+      "expect_confirmed": false
+    },
+    {
+      "id": "other-task",
+      "method": "POST",
+      "path": "/admin/guide-reviews/6a0e4a7b-a423-46c8-ac46-2d6b64e612c6/decision",
+      "key": "decide-guide-other-task",
+      "input": {
+        "decision": "approve",
+        "reason": "",
+        "expected_version": 1
+      },
+      "status": 200,
+      "response": {
+        "code": 0,
+        "message": "成功",
+        "request_id": "test-v8",
+        "data": {
+          "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+          "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+          "version": 2,
+          "status": "approved",
+          "submitted_at": "2026-12-13T09:30:00Z",
+          "title": "自习区指南",
+          "author": {
+            "label": "小禾"
+          },
+          "submission": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          },
+          "public": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          }
+        }
+      },
+      "expect_confirmed": false
+    },
+    {
+      "id": "other-guide",
+      "method": "POST",
+      "path": "/admin/guide-reviews/6a0e4a7b-a423-46c8-ac46-2d6b64e612c6/decision",
+      "key": "decide-guide-other-guide",
+      "input": {
+        "decision": "approve",
+        "reason": "",
+        "expected_version": 1
+      },
+      "status": 200,
+      "response": {
+        "code": 0,
+        "message": "成功",
+        "request_id": "test-v8",
+        "data": {
+          "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+          "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c8",
+          "version": 2,
+          "status": "approved",
+          "submitted_at": "2026-12-13T09:30:00Z",
+          "title": "自习区指南",
+          "author": {
+            "label": "小禾"
+          },
+          "submission": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          },
+          "public": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          }
+        }
+      },
+      "expect_confirmed": false
+    },
+    {
+      "id": "wrong-version",
+      "method": "POST",
+      "path": "/admin/guide-reviews/6a0e4a7b-a423-46c8-ac46-2d6b64e612c6/decision",
+      "key": "decide-guide-wrong-version",
+      "input": {
+        "decision": "approve",
+        "reason": "",
+        "expected_version": 1
+      },
+      "status": 200,
+      "response": {
+        "code": 0,
+        "message": "成功",
+        "request_id": "test-v8",
+        "data": {
+          "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+          "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+          "version": 3,
+          "status": "approved",
+          "submitted_at": "2026-12-13T09:30:00Z",
+          "title": "自习区指南",
+          "author": {
+            "label": "小禾"
+          },
+          "submission": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          },
+          "public": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          }
+        }
+      },
+      "expect_confirmed": false
+    },
+    {
+      "id": "opposite",
+      "method": "POST",
+      "path": "/admin/guide-reviews/6a0e4a7b-a423-46c8-ac46-2d6b64e612c6/decision",
+      "key": "decide-guide-opposite",
+      "input": {
+        "decision": "approve",
+        "reason": "",
+        "expected_version": 1
+      },
+      "status": 200,
+      "response": {
+        "code": 0,
+        "message": "成功",
+        "request_id": "test-v8",
+        "data": {
+          "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+          "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+          "version": 2,
+          "status": "rejected",
+          "submitted_at": "2026-12-13T09:30:00Z",
+          "title": "自习区指南",
+          "author": {
+            "label": "小禾"
+          },
+          "submission": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          },
+          "public": {
+            "revision": 2,
+            "title": "图书馆入馆指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+            "body_blocks": [
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": "正门"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "请从正门入馆。",
+                    "bold": false
+                  }
+                ]
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5"
+              }
+            ]
+          },
+          "rejection_reason": "请核对入口说明"
+        }
+      },
+      "expect_confirmed": false
+    },
+    {
+      "id": "other-reason",
+      "method": "POST",
+      "path": "/admin/guide-reviews/6a0e4a7b-a423-46c8-ac46-2d6b64e612c6/decision",
+      "key": "decide-guide-other-reason",
+      "input": {
+        "decision": "reject",
+        "reason": "请核对入口说明",
+        "expected_version": 1
+      },
+      "status": 200,
+      "response": {
+        "code": 0,
+        "message": "成功",
+        "request_id": "test-v8",
+        "data": {
+          "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+          "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+          "version": 2,
+          "status": "rejected",
+          "submitted_at": "2026-12-13T09:30:00Z",
+          "title": "自习区指南",
+          "author": {
+            "label": "小禾"
+          },
+          "submission": {
+            "revision": 4,
+            "title": "自习区指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+            "body_blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "安",
+                    "bold": false
+                  },
+                  {
+                    "text": "静",
+                    "bold": true
+                  },
+                  {
+                    "text": "区开放。",
+                    "bold": false
+                  }
+                ]
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "东门"
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": ""
+              },
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "caption": "夜间入口"
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c2",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6"
+              }
+            ]
+          },
+          "public": {
+            "revision": 2,
+            "title": "图书馆入馆指南",
+            "category": "life",
+            "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+            "body_blocks": [
+              {
+                "type": "image",
+                "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "caption": "正门"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "请从正门入馆。",
+                    "bold": false
+                  }
+                ]
+              }
+            ],
+            "image_ids": [
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+              "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3"
+            ],
+            "images": [
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5"
+              },
+              {
+                "id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c3",
+                "status": "ready",
+                "thumbnail_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/thumbnail?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "preview_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+                "original_url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c3/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5"
+              }
+            ]
+          },
+          "rejection_reason": "请确认时间"
+        }
+      },
+      "expect_confirmed": false
+    }
+  ],
+  "access": [
+    {
+      "id": "review-submission",
+      "context": "review",
+      "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+      "variant": "preview",
+      "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "expect_requests": 1
+    },
+    {
+      "id": "review-public",
+      "context": "review",
+      "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+      "variant": "preview",
+      "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+      "url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+      "expect_requests": 1
+    },
+    {
+      "id": "wrong-column",
+      "context": "review",
+      "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+      "variant": "preview",
+      "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c5",
+      "expect_requests": 0
+    },
+    {
+      "id": "wrong-image",
+      "context": "review",
+      "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+      "variant": "preview",
+      "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c2/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "expect_requests": 0
+    },
+    {
+      "id": "wrong-variant",
+      "context": "review",
+      "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+      "variant": "preview",
+      "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/original?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "expect_requests": 0
+    },
+    {
+      "id": "external",
+      "context": "review",
+      "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+      "variant": "preview",
+      "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "url": "https://example.invalid/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "expect_requests": 0
+    },
+    {
+      "id": "extra-param",
+      "context": "review",
+      "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+      "variant": "preview",
+      "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6&guide_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "expect_requests": 0
+    },
+    {
+      "id": "recommendation-only",
+      "context": "review",
+      "guide_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c4",
+      "image_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c1",
+      "variant": "preview",
+      "attempt_id": "6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "role": "guide_recommendations",
+      "url": "/api/v1/guide-images/6a0e4a7b-a423-46c8-ac46-2d6b64e612c1/preview?attempt_id=6a0e4a7b-a423-46c8-ac46-2d6b64e612c6",
+      "expect_requests": 0
+    }
+  ]
+}
