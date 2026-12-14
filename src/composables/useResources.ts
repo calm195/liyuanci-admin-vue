@@ -477,16 +477,11 @@ export function useResources() {
       },
     )
   }
-  function selectFile(event: Event) {
+  function selectFile(file: File) {
     if (writing.value || pending.value) return
-    const input = event.target
-    if (!(input instanceof HTMLInputElement)) return
-    const file = input.files?.[0]
-    if (!file) return
     const failure = resourceUploadFileError(file)
     if (failure) {
       detailError.value = failure
-      input.value = ''
       return
     }
     uploadPending.value = { file, key: crypto.randomUUID() }

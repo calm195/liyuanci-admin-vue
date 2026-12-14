@@ -4,6 +4,7 @@ import { imageUploadTooSmall, minImageUploadBytes } from '@/utils/image-upload'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { onBeforeRouteLeave } from 'vue-router'
+import FileSelector from '@/components/FileSelector.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import LocalPagination from '@/components/LocalPagination.vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
@@ -197,13 +198,11 @@ function closeEditor() {
   error.value = ''
 }
 
-function pickImage(event: Event) {
+function pickImage(selected: File) {
   const editor = draft.value
-  if (!editor || !('file' in editor) || !(event.target instanceof HTMLInputElement)) return
+  if (!editor || !('file' in editor)) return
   if (busy.value || attempt.value) return
   error.value = ''
-  const selected = event.target.files?.[0]
-  if (!selected) return
   if (
     !['image/jpeg', 'image/png'].includes(selected.type) ||
     selected.size < minImageUploadBytes ||
@@ -215,7 +214,6 @@ function pickImage(event: Event) {
         ? imageUploadTooSmall
         : '请选择不超过 2 MiB 的 JPG 或 PNG 图片。',
     )
-    event.target.value = ''
     return
   }
   editor.file = selected
@@ -565,14 +563,14 @@ useAutomaticRefresh(
               <figcaption>待上传图片</figcaption>
             </figure>
           </div>
-          <label
-            >选择图片<input
-              type="file"
-              accept="image/jpeg,image/png"
-              :disabled="busy || !!attempt"
-              @change="pickImage"
-          /></label>
-          <p class="experience-muted">支持 JPG、PNG，最大 2 MiB。通过安全扫描后保存。</p>
+          <FileSelector
+            :file="file"
+            button-label="选择图片"
+            hint="支持 JPG、PNG，最大 2 MiB。通过安全扫描后保存。"
+            accept="image/jpeg,image/png"
+            :disabled="busy || !!attempt"
+            @select="pickImage"
+          />
         </div>
         <FloatingNotice v-if="error" :message="error" :revision="errorRevision" tone="error" />
       </form>

@@ -24,6 +24,26 @@ const sample = (name) =>
   globalThis.structuredClone(
     fixtures.exchanges.find((item) => item.operation_id === name).body.data,
   )
+// 生成两张可解码、超过 2 KiB 的不同图片，校验同名替换时发送的是本次所选内容。
+async function samplePng(page, seed) {
+  const encoded = await page.evaluate((offset) => {
+    const canvas = globalThis.document.createElement('canvas')
+    canvas.width = canvas.height = 64
+    const context = canvas.getContext('2d')
+    const image = context.createImageData(canvas.width, canvas.height)
+    let state = offset
+    for (let i = 0; i < image.data.length; i += 4) {
+      state = (Math.imul(1664525, state) + 1013904223) >>> 0
+      const value = state >>> 24
+      image.data.set([value, value, value, 255], i)
+    }
+    context.putImageData(image, 0, 0)
+    return canvas.toDataURL('image/png').split(',')[1]
+  }, seed)
+  const buffer = Buffer.from(encoded, 'base64')
+  assert.ok(buffer.length > 2048)
+  return buffer
+}
 const browser = await chromium.launch({
   channel: process.env.ADMIN_TEST_BROWSER_CHANNEL ?? 'chrome',
   headless: true,
@@ -47,22 +67,18 @@ try {
     const directory = learningDirectoryFixture(category)
     let qrVersion = 0
     const qrPath = '/api/v1/admin/resource-submission-qr'
-    const png = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aIOYAAAAASUVORK5CYII=',
-      'base64',
-    )
-    const replacement = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaNgCAAG4ATU39ybJAAAAAElFTkSuQmCC',
-      'base64',
-    )
+    const png = await samplePng(page, 1)
+    const replacement = await samplePng(page, 2)
     const qrKeys = []
     let failList = false
-    const filtersSeen = []
+    let loggedIn = false
     await page.route('**/api/v1/**', async (route) => {
-      if (await handleSessionAndDashboard(route)) return
       const req = route.request(),
         url = new URL(req.url()),
         method = req.method()
+      if (url.pathname === '/api/v1/admin/sessions' && method === 'POST') loggedIn = true
+      const session = loggedIn && url.pathname === '/api/v1/admin/session' && method === 'GET'
+      if (!session && (await handleSessionAndDashboard(route))) return
       if (url.pathname.startsWith('/api/v1/resource-submission-qr/images/')) {
         assert.equal(req.headers()['authorization'], undefined)
         assert.equal(url.pathname, '/api/v1/resource-submission-qr/images/' + qrVersion)
@@ -77,7 +93,7 @@ try {
       let data,
         status = 200,
         errorCode
-      if (url.pathname === '/api/v1/admin/sessions')
+      if (url.pathname === '/api/v1/admin/sessions' || session)
         data = {
           token: 'synthetic',
           account: {
@@ -156,7 +172,6 @@ try {
             errorCode = 'DEPENDENCY_UNAVAILABLE'
           } else {
             const query = Object.fromEntries(url.searchParams)
-            filtersSeen.push(query)
             const { description, download_url, extraction_code, ...summary } = resource
             assert.ok(download_url)
             assert.ok(extraction_code === null || typeof extraction_code === 'string')
@@ -265,14 +280,25 @@ try {
     await page.getByRole('button', { name: '投稿二维码', exact: true }).click()
     const qrDialog = page.getByRole('dialog', { name: '资料投稿二维码', exact: true })
     await qrDialog.getByText('尚未设置资料投稿二维码。', { exact: true }).waitFor()
-    const qrFile = qrDialog.getByLabel('选择二维码图片')
+    async function chooseQR(file) {
+      const chooser = page.waitForEvent('filechooser')
+      await qrDialog.getByRole('button', { name: '选择二维码图片', exact: true }).click()
+      await (await chooser).setFiles(file)
+    }
     const qrImage = qrDialog.getByAltText('当前资料投稿二维码')
     const file = { name: '合成二维码.png', mimeType: 'image/png', buffer: png }
-    await qrFile.setInputFiles(file)
+    const selectedQRName = qrDialog.locator('.file-selector-name')
+    await chooseQR({ ...file, buffer: Buffer.alloc(2048) })
+    await qrDialog.getByRole('alert').filter({ hasText: '请选择大于 2 KB 的图片' }).waitFor()
+    assert.equal(await selectedQRName.textContent(), '')
+    await chooseQR(file)
+    assert.equal(await selectedQRName.textContent(), file.name)
     await qrDialog.getByRole('button', { name: '上传二维码', exact: true }).click()
     await qrDialog.locator('img[src$="/1"]').waitFor()
+    assert.equal(await selectedQRName.textContent(), '')
     await qrImage.evaluate((img) => img.decode())
-    await qrFile.setInputFiles({ ...file, buffer: replacement })
+    await chooseQR({ ...file, buffer: replacement })
+    assert.equal(await selectedQRName.textContent(), file.name)
     await qrDialog.getByRole('button', { name: '更换二维码', exact: true }).click()
     await qrDialog.getByRole('alert').filter({ hasText: '上传结果尚未确认' }).waitFor()
     assert.equal(await qrImage.getAttribute('src'), '/api/v1/resource-submission-qr/images/1')
@@ -289,14 +315,18 @@ try {
     const filters = page.locator('#resource-filters')
     await filters.getByRole('combobox', { name: '分类', exact: true }).selectOption(category.id)
     await filters.getByRole('combobox', { name: '状态', exact: true }).selectOption('published')
+    const filtered = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return (
+        url.pathname === '/api/v1/admin/resources' &&
+        url.searchParams.get('category_id') === category.id &&
+        url.searchParams.get('status') === 'published' &&
+        url.searchParams.get('q') === 'img'
+      )
+    })
     await filters.getByLabel('关键词').fill('img')
-    await filters.getByRole('button', { name: '刷新' }).click()
+    await filtered
     await page.locator('tbody tr').waitFor()
-    assert.ok(
-      filtersSeen.some(
-        (q) => q.category_id === category.id && q.status === 'published' && q.q === 'img',
-      ),
-    )
     const cleared = page.waitForResponse((r) => {
       const u = new URL(r.url())
       return (
@@ -346,8 +376,10 @@ try {
       ['offline', 'content', 'publish'],
     )
     await page.getByRole('button', { name: '关闭', exact: true }).click()
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.locator('tbody tr').waitFor()
     failList = true
-    await page.getByRole('button', { name: '刷新', exact: true }).click()
+    await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('focus')))
     await page.getByRole('alert').filter({ hasText: '服务暂不可用' }).waitFor()
     assert.equal(await page.getByText('暂无符合条件的资料', { exact: true }).count(), 0)
     await page.getByRole('link', { name: '资料分类', exact: true }).click()

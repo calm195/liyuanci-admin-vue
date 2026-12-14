@@ -158,6 +158,7 @@ describe('随机资料管理', () => {
     Object.defineProperty(input.element, 'files', { value: [file] })
     await input.trigger('change')
     const form = wrapper.get('form')
+    expect(form.get('.file-selector-name').text()).toBe(file.name)
     expect(form.get('img[alt="当前头像"]').attributes('src')).toBe(firstAvatar.image_path)
     expect(form.get('img[alt="待上传图片"]').attributes('src')).toBe('blob:test-preview')
     vi.mocked(service.submitRandomProfile)

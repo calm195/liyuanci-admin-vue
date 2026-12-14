@@ -5,6 +5,8 @@ import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import { resourceStatusLabels } from '@/utils/dictionary-labels'
 
 import { computed } from 'vue'
+import FileSelector from '@/components/FileSelector.vue'
+import ResourceBatchImport from '@/components/ResourceBatchImport.vue'
 import ResourceLearningBinding from '@/components/ResourceLearningBinding.vue'
 import ResourceSubmissionQR from '@/components/ResourceSubmissionQR.vue'
 import { materialKinds } from '@/types/learning'
@@ -129,6 +131,9 @@ useAutomaticRefresh(
     !pending.value &&
     conflictingFields.value.length === 0,
 )
+async function refreshAfterImport() {
+  await Promise.all([search(), loadCategories()])
+}
 </script>
 <template>
   <FloatingNotice
@@ -140,6 +145,11 @@ useAutomaticRefresh(
   <main class="experience-page study-admin-page resource-workspace" aria-label="资料列表">
     <WorkspaceHeading title="资料列表" description="维护资料归属、来源及上下架状态。">
       <ResourceSubmissionQR v-if="workspace.allowed()" />
+      <ResourceBatchImport
+        v-if="workspace.allowed()"
+        :disabled="writing || !!pending || !!selected"
+        @imported="refreshAfterImport"
+      />
       <button
         class="business-primary"
         :disabled="writing || !!pending || !!selected"
@@ -361,12 +371,12 @@ useAutomaticRefresh(
               <p v-if="uploadedFile">
                 当前文件：{{ uploadedFile.name }} · {{ (uploadedFile.size / 1024).toFixed(1) }} KiB
               </p>
-              <label
-                >{{ uploadedFile ? '选择替换文件' : '选择资料文件' }}（不超过20 MiB）<input
-                  type="file"
-                  @change="selectFile"
-              /></label>
-              <p v-if="uploadPending">待上传：{{ uploadPending.file.name }}</p>
+              <FileSelector
+                :file="uploadPending?.file ?? null"
+                :button-label="uploadedFile ? '选择替换文件' : '选择资料文件'"
+                hint="不超过 20 MiB"
+                @select="selectFile"
+              />
               <button type="button" :disabled="!uploadPending" @click="upload">
                 上传所选文件 / 重试
               </button>

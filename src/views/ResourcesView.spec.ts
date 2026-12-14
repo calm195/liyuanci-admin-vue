@@ -336,6 +336,7 @@ it('上传文件后保存只绑定文件标识，上传重试复用原幂等键'
   const input = wrapper.get('input[type="file"]')
   Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
   await input.trigger('change')
+  expect(wrapper.get('.file-selector-name').text()).toBe(file.name)
   mocks.upload.mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce({
     id,
     name: file.name,
@@ -348,6 +349,8 @@ it('上传文件后保存只绑定文件标识，上传重试复用原幂等键'
   await button('上传所选文件 / 重试').trigger('click')
   await flushPromises()
   expect(mocks.upload.mock.calls[1]?.slice(0, 2)).toEqual(first?.slice(0, 2))
+  expect(wrapper.get('.file-selector-name').text()).toBe('')
+  expect(wrapper.text()).toContain(`当前文件：${file.name}`)
   await wrapper.get('.resource-form input').setValue('上传资料')
   await wrapper.get('.resource-form select').setValue(categoryId)
   await wrapper.get('.resource-form').trigger('submit')
