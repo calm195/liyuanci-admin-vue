@@ -3,6 +3,7 @@ import WordlistMatches from '@/components/WordlistMatches.vue'
 import type { WordlistEvidence } from '@/types/wordlists'
 
 defineProps<{
+  positionsOnly?: boolean
   evidence: WordlistEvidence
   body: string
   title?: string | undefined
@@ -34,6 +35,7 @@ defineProps<{
     </dl>
     <p v-if="evidence.truncated">命中数量超过保存上限，此处展示已保存的记录。</p>
     <WordlistMatches
+      :positions-only="positionsOnly"
       :matches="evidence.matches"
       :body="body"
       :title="title"

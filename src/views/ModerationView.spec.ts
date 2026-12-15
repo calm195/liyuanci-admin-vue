@@ -705,3 +705,33 @@ describe('内容审核筛选与游标', () => {
     })
   })
 })
+
+it('缺少署名处理结果时不允许通过或驳回，重新读取后提交同版候选凭据', async () => {
+  await flushPromises()
+  const comment = { ...first, kind: 'wish_comment' }
+  mocks.detail
+    .mockResolvedValueOnce({ ...comment, commentReview: { state: 'blocked' } })
+    .mockResolvedValueOnce({
+      ...comment,
+      commentReview: { state: 'masked', nickname: '🐟[已替换]', token: 'opaque' },
+    })
+  await open()
+  expect(wrapper?.text()).toContain('暂不能通过或驳回')
+  expect(wrapper?.text()).not.toContain('处理内容审核')
+  await button('重新读取案件').trigger('click')
+  await flushPromises()
+  expect(wrapper?.text()).toContain('🐟[已替换]')
+  expect(wrapper?.text()).not.toContain('opaque')
+  await confirm()
+  expect(mocks.decide).toHaveBeenCalledWith(
+    first.id,
+    {
+      decision: 'approved',
+      expected_version: 1,
+      expected_content_version: 2,
+      candidate_token: 'opaque',
+    },
+    expect.any(String),
+    expect.any(AbortSignal),
+  )
+})

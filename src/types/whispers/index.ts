@@ -1,3 +1,4 @@
+import type { CommentReview } from '@/types/comment-review'
 import type { WordlistEvidence } from '../wordlists'
 import type { ContentImage } from '@/services/content-images'
 
@@ -180,6 +181,7 @@ export interface RestrictionCommand {
 }
 
 export interface ReviewCommand {
+  candidate_token?: string
   expected_version: number
   expected_content_version: number
   decision: 'approved' | 'rejected'
@@ -188,6 +190,7 @@ export interface ReviewCommand {
 }
 
 export interface ReviewDetail {
+  commentReview?: CommentReview
   images?: ContentImage[]
   wordlist_evidence?: WordlistEvidence
   title?: string

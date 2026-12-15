@@ -1,3 +1,4 @@
+import { reviewProof, reviewReady } from '@/utils/comment-review'
 import { useRoute, useRouter } from 'vue-router'
 import type { CrisisSummary } from '@/types/crisis'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -65,11 +66,20 @@ export function useModerationReview() {
     fetch,
     () => pageSize.value,
   )
+  const canDecide = computed(() => {
+    const active = detail.value
+    return (
+      workspace.allowed() &&
+      active?.status === 'human_required' &&
+      (active.kind !== 'wish_comment' || reviewReady(active.commentReview))
+    )
+  })
   const valid = computed(
     () =>
-      decision.value === 'approved' ||
-      (validModerationFeedback(reason.value.trim()) &&
-        validModerationFeedback(suggestion.value.trim())),
+      canDecide.value &&
+      (decision.value === 'approved' ||
+        (validModerationFeedback(reason.value.trim()) &&
+          validModerationFeedback(suggestion.value.trim()))),
   )
   const outcomeLabels: Record<BusinessOutcome, string> = {
     published: '已公开',
@@ -112,7 +122,7 @@ export function useModerationReview() {
       error.value = '有审核结果尚未确认，请先核实原请求。'
       return
     }
-    if (task === 'decision' && detail.value.status !== 'human_required' && !pending.value) return
+    if (task === 'decision' && !canDecide.value && !pending.value) return
     if (task === 'crisis' && !canEscalate.value) return
     resetDecision()
     editorTask.value = task
@@ -233,6 +243,15 @@ export function useModerationReview() {
     await workspace.run(
       (signal) => client.detail(id, signal),
       (value) => {
+        const listed = items.value.find((item) => item.id === id)
+        if (listed?.kind === 'wish_comment' && value.kind !== 'wish_comment') {
+          error.value = '未获取心愿评论的审核依据，请重新读取。'
+          return
+        }
+        if (value.status === 'cancelled' || value.status === 'isolated') {
+          error.value = '案件已取消或隔离，请重新读取。'
+          return
+        }
         detail.value = value
       },
       (cause) => {
@@ -315,10 +334,12 @@ export function useModerationReview() {
       current.status !== 'human_required'
     )
       return
+    const proof = reviewProof(current.commentReview, current.content_version)
     const input: ReviewDecision =
       decision.value === 'approved'
-        ? { decision: 'approved', expected_version: current.version }
+        ? { decision: 'approved', expected_version: current.version, ...proof }
         : {
+            ...proof,
             decision: 'rejected',
             expected_version: current.version,
             reason: reason.value.trim(),
@@ -355,6 +376,7 @@ export function useModerationReview() {
     editorOpen,
     editorTask,
     escalating,
+    canDecide,
     canEscalate,
     items,
     nextCursor,

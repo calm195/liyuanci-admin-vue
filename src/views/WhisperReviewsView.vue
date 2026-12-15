@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CommentReviewNickname from '@/components/CommentReviewNickname.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
@@ -229,6 +230,10 @@ useAutomaticRefresh(
             {{ whisperKindLabels[detail.source.kind] }} · 案件版本 {{ detail.version }} · 正文版本
             {{ detail.source.content_version }}
           </p>
+          <CommentReviewNickname
+            v-if="task === 'decision' && !uncertain && detail.commentReview"
+            :review="detail.commentReview"
+          />
           <p v-if="detail.source.kind === 'whisper_capsule'" class="banner">
             私密胶囊仅供当前命中案件复核；通过不等于立即解锁。
           </p>

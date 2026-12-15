@@ -75,3 +75,28 @@ it('用中文展示内置词库命中标签，并保留未识别的标签', () =
   const labels = wrapper.findAll('tbody td span').map((cell) => cell.text())
   expect(labels).toEqual(['· 低俗口头语', '· future_label'])
 })
+
+it('评论原文含表情，显示字段和 UTF-16 半开区间，不从替换后的昵称或正文取片段', () => {
+  const match = {
+    source: 'custom',
+    kind: 'school',
+    disposition: 'review',
+    word: '合成',
+    start: 2,
+    end: 4,
+  } as const
+  const view = mount(WordlistMatches, {
+    props: {
+      positionsOnly: true,
+      body: '🐟错位正文',
+      matches: [
+        { ...match, field: 'nickname' },
+        { ...match, field: 'body' },
+      ],
+    },
+  })
+  expect(view.get('thead').text()).toContain('UTF-16')
+  expect(view.get('tbody').text()).toContain('资料昵称 [2, 4)')
+  expect(view.get('tbody').text()).toContain('正文 [2, 4)')
+  expect(view.find('mark').exists()).toBe(false)
+})

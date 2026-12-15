@@ -1,3 +1,4 @@
+import { reviewProof, reviewReady } from '@/utils/comment-review'
 import { useCursorProgress } from './useCursorProgress'
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError } from '@/services/admin'
@@ -75,6 +76,7 @@ export function useWhisperReviews() {
     () =>
       workspace.allowed() &&
       detail.value?.status === 'pending' &&
+      (detail.value.source.kind !== 'whisper_comment' || reviewReady(detail.value.commentReview)) &&
       detail.value.allowed_actions.includes('whisperAdminReviewDecide') === true,
   )
   const canEscalate = computed(
@@ -94,6 +96,7 @@ export function useWhisperReviews() {
   const valid = computed(() => {
     const current = detail.value
     if (!current) return false
+    if (task.value === 'decision' && !canDecide.value) return false
     if (task.value === 'decision' && decision.value === 'approved' && !canApprove.value)
       return false
     try {
@@ -109,6 +112,7 @@ export function useWhisperReviews() {
     return {
       expected_version: current.version,
       expected_content_version: current.source.content_version,
+      ...reviewProof(current.commentReview, current.source.content_version),
       decision: decision.value,
       ...(decision.value === 'rejected'
         ? { reason: reason.value, revision_suggestion: suggestion.value }
@@ -222,6 +226,11 @@ export function useWhisperReviews() {
     await workspace.run(
       (signal) => client.whisperAdminReviewGet(id, signal),
       (value) => {
+        const listed = items.value.find((item) => item.id === id)
+        if (listed?.source.kind === 'whisper_comment' && value.source.kind !== 'whisper_comment') {
+          error.value = '未获取暖评的审核依据，请重新读取。'
+          return
+        }
         if (value.status === 'cancelled') {
           notice.value = '案件已取消，已清除正文，不能继续处理。'
           return
@@ -273,7 +282,7 @@ export function useWhisperReviews() {
     if (!writing.value && !uncertain.value) confirming.value = false
   }
   async function reread() {
-    if (writing.value) return
+    if (writing.value || uncertain.value) return
     const id = selectedId.value
     cancelReads()
     clearDetail()

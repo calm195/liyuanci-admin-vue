@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CommentReviewNickname from '@/components/CommentReviewNickname.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { useTemplateRef } from 'vue'
 import { onBeforeRouteUpdate } from 'vue-router'
@@ -25,6 +26,7 @@ const {
   editorOpen,
   editorTask,
   escalating,
+  canDecide,
   canEscalate,
   items,
   nextCursor,
@@ -270,7 +272,7 @@ useAutomaticRefresh(
               升级危机
             </button>
             <button
-              v-if="detail && (detail.status === 'human_required' || pending?.id === detail.id)"
+              v-if="detail && (canDecide || pending?.id === detail.id)"
               class="business-primary"
               :disabled="writing || escalating"
               @click="startProcessing('decision')"
@@ -293,6 +295,10 @@ useAutomaticRefresh(
       >
         <template v-if="detail">
           <p>案件版本 {{ detail.version }} · 正文版本 {{ detail.content_version }}</p>
+          <CommentReviewNickname
+            v-if="editorTask === 'decision' && !pending && detail.commentReview"
+            :review="detail.commentReview"
+          />
           <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
           <CrisisEscalation
             v-if="editorTask === 'crisis'"
@@ -370,7 +376,7 @@ useAutomaticRefresh(
                 原因：{{ reason.trim() }}；建议：{{ suggestion.trim() }}
               </p>
               <p>提交后以服务返回状态为准；版本变化需重新核对。</p>
-              <button :disabled="writing" @click="submit">
+              <button :disabled="writing || !valid" @click="submit">
                 {{ writing ? '正在提交…' : '确认提交' }}
               </button>
               <button :disabled="writing" @click="confirming = false">返回修改</button>

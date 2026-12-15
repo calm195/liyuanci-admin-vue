@@ -242,3 +242,53 @@ describe('WA-01 传输与会话保护', () => {
     await expect(client.whisperAdminReviewsList(null, signal())).rejects.toThrow('状态码')
   })
 })
+
+it('暖评署名仅在授权详情返回。拒绝决定仅上传双版本和同版凭据', async () => {
+  const candidate = {
+    id,
+    version: 7,
+    created_at: '2026-10-28T04:00:00Z',
+    source: { kind: 'whisper_comment', id: other, content_version: 3 },
+    body: '合成正文',
+    status: 'pending',
+    allowed_actions: ['whisperAdminReviewDecide'],
+    school_related: false,
+    privacy_recheck: false,
+    requires_nickname_review: true,
+    processing_status: 'ready',
+    nickname_result: 'unchanged',
+    profile_nickname: '合成昵称',
+    candidate_token: 'opaque',
+  }
+  expect(
+    P.parseReviewDetail({ ...candidate, processing_status: 'unavailable' }).commentReview,
+  ).toEqual({ state: 'blocked' })
+  expect(() => P.parseReviewSummary(candidate)).toThrow()
+  const transport = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(wrap(candidate))
+    .mockResolvedValueOnce(
+      wrap({ ...outcome, version: 8, content_decision: 'rejected', business_outcome: 'rejected' }),
+    )
+    .mockResolvedValueOnce(wrap({ ...outcome, version: 8 }))
+  const client = createWhispersClient('token', () => true, transport)
+  expect((await client.whisperAdminReviewGet(id, signal())).commentReview).toEqual({
+    state: 'unchanged',
+    nickname: '合成昵称',
+    token: 'opaque',
+  })
+  const rejected = {
+    ...command,
+    decision: 'rejected' as const,
+    candidate_token: 'opaque',
+    reason: '不通过',
+    revision_suggestion: '修改署名',
+  }
+  await client.whisperAdminReviewDecide(id, rejected, id, signal())
+  const sent = transport.mock.calls[1]?.[1]?.body
+  expect(typeof sent === 'string' ? JSON.parse(sent) : null).toEqual(rejected)
+  for (const [, init] of transport.mock.calls)
+    expect(new Headers(init?.headers).get('X-Comment-Experience-Version')).toBe('1')
+  await expect(client.whisperAdminReviewDecide(id, rejected, id, signal())).rejects.toThrow('回执')
+  expect(() => P.parseReviewCommand({ ...rejected, candidate_token: ' ' })).toThrow()
+})

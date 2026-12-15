@@ -1,3 +1,4 @@
+import type { CommentReview } from '@/types/comment-review'
 import type { ContentImage } from '@/services/content-images'
 import type { WordlistEvidence } from './wordlists'
 
@@ -9,6 +10,8 @@ export interface ModerationSummary {
   content_version?: number
 }
 export interface ModerationCase {
+  kind?: string
+  commentReview?: CommentReview
   images?: ContentImage[]
   title?: string
   reward_text?: string
@@ -27,9 +30,19 @@ export interface CursorPage<T> {
   page_size?: number
   total?: number
 }
-export type ReviewDecision =
-  | { decision: 'approved'; expected_version: number }
-  | { decision: 'rejected'; expected_version: number; reason: string; revision_suggestion: string }
+export type ReviewDecision = (
+  | { candidate_token: string; expected_content_version: number }
+  | { candidate_token?: never; expected_content_version?: never }
+) &
+  (
+    | { decision: 'approved'; expected_version: number }
+    | {
+        decision: 'rejected'
+        expected_version: number
+        reason: string
+        revision_suggestion: string
+      }
+  )
 export const businessOutcomes = [
   'published',
   'delivered',

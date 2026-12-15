@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CommentReviewNickname from './CommentReviewNickname.vue'
 import { whisperStatusLabels } from '@/utils/dictionary-labels'
 import { computed } from 'vue'
 
@@ -52,8 +53,23 @@ defineEmits<{
         本案件需要隐私复核，内容通过不能替代隐私屏障检查。
       </p>
       <h3 v-if="detail.title">{{ detail.title }}</h3>
-      <p v-if="detail.profile_nickname">待审核署名 {{ detail.profile_nickname }}</p>
-      <blockquote class="workflow-body">{{ detail.body }}</blockquote>
+      <p
+        v-if="detail.profile_nickname && detail.source.kind !== 'whisper_comment'"
+        class="profile-nickname"
+      >
+        待审核署名 {{ detail.profile_nickname }}
+      </p>
+      <CommentReviewNickname
+        v-if="detail.source.kind === 'whisper_comment'"
+        :review="detail.commentReview"
+        @retry="$emit('retry')"
+      />
+      <blockquote
+        class="workflow-body"
+        :class="{ 'profile-nickname': detail.source.kind === 'whisper_nickname' }"
+      >
+        {{ detail.body }}
+      </blockquote>
       <template v-if="detail.images?.length">
         <h3>帖子配图</h3>
         <ContentImages
@@ -68,6 +84,7 @@ defineEmits<{
       </template>
       <WordlistEvidence
         v-if="detail.wordlist_evidence"
+        :positions-only="detail.source.kind === 'whisper_comment'"
         :evidence="detail.wordlist_evidence"
         :body="detail.body"
         :title="detail.title"
@@ -77,3 +94,11 @@ defineEmits<{
     <p v-else-if="!loading && !selectedId">选择案件，按需读取当前命中版本正文。</p>
   </section>
 </template>
+
+<style scoped>
+.profile-nickname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

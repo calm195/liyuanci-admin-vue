@@ -1,3 +1,4 @@
+import { commentHeaders, candidateToken, checkDecisionReceipt } from './comment-review'
 import { createContentRequest } from './content-request'
 import { parseModerationCase, parseModerationOutcome, parseModerationPage } from './moderation'
 import {
@@ -21,11 +22,15 @@ function query(cursor: string | null, pageSize: () => number): string {
   if (cursor !== null) params.set('cursor', cursor)
   return params.toString()
 }
-function command(input: unknown, key: string): RequestInit {
+function command(input: unknown, key: string, withCandidate = false): RequestInit {
   if (!key.trim() || key.length > 128 || /[\r\n]/u.test(key)) throw new Error('缺少有效操作标识')
   return {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+    headers: {
+      ...(withCandidate ? commentHeaders : {}),
+      'Content-Type': 'application/json',
+      'Idempotency-Key': key,
+    },
     body: JSON.stringify(input),
   }
 }
@@ -65,7 +70,9 @@ export function createModerationTransport(
       )
     },
     async detail(id, signal) {
-      const value = parseModerationCase(await request(resource('moderation-tasks', id), signal))
+      const value = parseModerationCase(
+        await request(resource('moderation-tasks', id), signal, { headers: commentHeaders }),
+      )
       if (value.id !== id) throw new Error('审核案件响应不匹配')
       return value
     },
@@ -86,9 +93,22 @@ export function createModerationTransport(
               reason: input.reason,
               revision_suggestion: input.revision_suggestion,
             }
-      return parseModerationOutcome(
-        await request(`${resource('moderation-tasks', id)}/decision`, signal, command(body, key)),
+      const proof =
+        input.candidate_token === undefined
+          ? undefined
+          : {
+              candidate_token: candidateToken(input.candidate_token),
+              expected_content_version: reviewVersion(input.expected_content_version),
+            }
+      const result = parseModerationOutcome(
+        await request(
+          `${resource('moderation-tasks', id)}/decision`,
+          signal,
+          command({ ...body, ...proof }, key, !!proof),
+        ),
       )
+      checkDecisionReceipt(input, result)
+      return result
     },
   }
 }

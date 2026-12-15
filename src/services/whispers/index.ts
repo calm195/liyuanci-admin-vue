@@ -1,3 +1,4 @@
+import { commentHeaders, checkDecisionReceipt } from '../comment-review'
 import { ApiError } from '@/services/admin'
 import type * as T from '@/types/whispers'
 import * as P from './parsers'
@@ -27,14 +28,18 @@ function pageQuery(cursor: string | null, pageSize: () => number, page?: number)
   else if (page !== undefined) query.set('page', String(page))
   return query.toString()
 }
-function command(method: string, input: unknown, key: string): RequestInit {
+function command(method: string, input: unknown, key: string, withCandidate = false): RequestInit {
   const body = JSON.stringify(input)
   if (body === undefined || new TextEncoder().encode(body).length > 16384)
     throw new Error('悄悄话请求超过允许大小')
   return {
     method,
     body,
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': uuid(key) },
+    headers: {
+      ...(withCandidate ? commentHeaders : {}),
+      'Content-Type': 'application/json',
+      'Idempotency-Key': uuid(key),
+    },
   }
 }
 
@@ -111,7 +116,9 @@ export function createWhispersClient(
     },
     async whisperAdminReviewGet(review_id: string, signal: AbortSignal) {
       const result = P.parseReviewDetail(
-        await request(`reviews/${uuid(review_id)}`, 'admin-review', signal, 200),
+        await request(`reviews/${uuid(review_id)}`, 'admin-review', signal, 200, {
+          headers: commentHeaders,
+        }),
       )
       if (result.id !== review_id) throw new Error('悄悄话资源回执不匹配')
       return result
@@ -128,10 +135,11 @@ export function createWhispersClient(
           'admin-review',
           signal,
           200,
-          command('POST', P.parseReviewCommand(input), key),
+          command('POST', P.parseReviewCommand(input), key, input.candidate_token !== undefined),
         ),
       )
       if (result.id !== review_id) throw new Error('悄悄话资源回执不匹配')
+      checkDecisionReceipt(input, result)
       return result
     },
     async whisperAdminReviewEscalate(

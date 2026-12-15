@@ -1,3 +1,4 @@
+import { commentFields, parseCommentReview, candidateToken } from '../comment-review'
 import { parseNumberedPage } from '../numbered-page'
 import { parseWordlistEvidence } from '../wordlists'
 import { parseContentImages } from '../content-images'
@@ -344,6 +345,7 @@ export function parseRestrictionCommand(value: unknown): T.RestrictionCommand {
 
 export function parseReviewCommand(value: unknown): T.ReviewCommand {
   const data = object(value, [
+    'candidate_token',
     'expected_version',
     'expected_content_version',
     'decision',
@@ -356,6 +358,9 @@ export function parseReviewCommand(value: unknown): T.ReviewCommand {
   )
     throw new Error('驳回必须填写原因和修改建议')
   return {
+    ...(data['candidate_token'] === undefined
+      ? {}
+      : { candidate_token: candidateToken(data['candidate_token']) }),
     expected_version: integer(data['expected_version'], 1),
     expected_content_version: integer(data['expected_content_version'], 1),
     decision: choice(data['decision'], ['approved', 'rejected']),
@@ -387,11 +392,14 @@ export function parseReviewDetail(value: unknown): T.ReviewDetail {
     'school_related',
     'privacy_recheck',
     'profile_nickname',
+    ...commentFields,
     'wordlist_evidence',
     'images',
   ])
   const id = uuid(data['id'])
   const source = parseContentRef(data['source'])
+  if (source.kind !== 'whisper_comment' && commentFields.some((key) => key in data))
+    throw new Error('署名与案件类型不匹配')
   const images = data['images'] === undefined ? undefined : parseContentImages(data['images'])
   if (
     images &&
@@ -425,15 +433,17 @@ export function parseReviewDetail(value: unknown): T.ReviewDetail {
     ...(data['title'] === undefined
       ? {}
       : { title: text(data['title'], { minLength: 1, maxLength: 40, pattern: '\\S' }) }),
-    ...(data['profile_nickname'] === undefined
-      ? {}
-      : {
-          profile_nickname: text(data['profile_nickname'], {
-            minLength: 1,
-            maxLength: 40,
-            pattern: '\\S',
+    ...(source.kind === 'whisper_comment'
+      ? { commentReview: parseCommentReview(data) }
+      : data['profile_nickname'] === undefined
+        ? {}
+        : {
+            profile_nickname: text(data['profile_nickname'], {
+              minLength: 1,
+              maxLength: 40,
+              pattern: '\\S',
+            }),
           }),
-        }),
     body: text(data['body'], { minLength: 1, maxLength: 500, pattern: '\\S' }),
     school_related: boolean(data['school_related']),
     privacy_recheck: boolean(data['privacy_recheck']),

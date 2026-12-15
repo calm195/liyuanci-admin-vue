@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CommentReviewNickname from './CommentReviewNickname.vue'
 import ContentImages from '@/components/ContentImages.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import WordlistEvidence from '@/components/WordlistEvidence.vue'
@@ -32,6 +33,11 @@ defineEmits<{ retry: [] }>()
       </p>
       <h3 v-if="detail.title">{{ detail.title }}</h3>
       <p v-if="detail.reward_text">报答方式 {{ detail.reward_text }}</p>
+      <CommentReviewNickname
+        v-if="detail.kind === 'wish_comment'"
+        :review="detail.commentReview"
+        @retry="$emit('retry')"
+      />
       <blockquote class="workflow-body">{{ detail.body }}</blockquote>
       <section v-if="detail.images?.length" aria-label="待审图片">
         <h3>同版本图片</h3>
@@ -40,6 +46,7 @@ defineEmits<{ retry: [] }>()
       </section>
       <WordlistEvidence
         v-if="detail.wordlist_evidence"
+        :positions-only="detail.kind === 'wish_comment'"
         :evidence="detail.wordlist_evidence"
         :body="detail.body"
         :title="detail.title"

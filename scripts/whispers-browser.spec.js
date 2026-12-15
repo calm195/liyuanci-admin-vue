@@ -130,11 +130,24 @@ try {
     const requests = []
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
+    let session
+    let checkingComment = false
+    let missingToken = false
     let completed = false
     let ordinarySubmitted = false
     let whisperSubmitted = false
     let anonymousRead = false
     await page.route('**/api/v1/**', async (route) => {
+      if (
+        session &&
+        route.request().method() === 'GET' &&
+        new URL(route.request().url()).pathname === '/api/v1/admin/session'
+      ) {
+        await route.fulfill({
+          json: { code: 0, data: session, message: '合成响应', request_id: 'synthetic-browser' },
+        })
+        return
+      }
       if (await handleSessionAndDashboard(route)) return
       const request = route.request()
       const url = new URL(request.url())
@@ -153,7 +166,9 @@ try {
             roles: [role],
           },
         }
+        session = data
       } else if (api === '/session' && method === 'DELETE') {
+        session = undefined
         await route.fulfill({ status: 204 })
         return
       } else if (url.pathname === `/api/v1/deletion-receipts/${anonymousReceipt}`) {
@@ -162,12 +177,59 @@ try {
         data = { status: 'completed' }
       } else {
         assert.equal(request.headers()['authorization'], 'Bearer synthetic-browser-token')
-        if (api === '/whispers/reviews') data = { items: [metadata(review)], next_cursor: null }
+        if (
+          checkingComment &&
+          (api.startsWith('/moderation-tasks') || api.startsWith('/whispers/reviews'))
+        ) {
+          const warm = api.startsWith('/whispers/reviews')
+          const queue = warm ? '/whispers/reviews' : '/moderation-tasks'
+          const summary = warm
+            ? { ...metadata(review), source: { ...source, kind: 'whisper_comment' } }
+            : { id, kind: 'wish_comment', version: 4, content_version: 7, status: 'human_required' }
+          if (api === queue) data = { items: [summary], next_cursor: null }
+          else {
+            assert.equal(request.headers()['x-comment-experience-version'], '1')
+            if (api === queue + '/' + id) {
+              data = {
+                ...(warm ? review : {}),
+                ...summary,
+                ...(warm ? { allowed_actions: ['whisperAdminReviewDecide'] } : {}),
+                body: '这一版的合成回复',
+                school_related: false,
+                requires_nickname_review: true,
+                processing_status: 'ready',
+                nickname_result: warm ? 'unchanged' : 'masked',
+                profile_nickname: '今夜图书馆窗外的晚霞和细雨' + (warm ? '微风' : '[已替换]'),
+                ...(missingToken ? {} : { candidate_token: 'opaque-proof' }),
+              }
+            } else {
+              assert.equal(api, queue + '/' + id + '/decision')
+              const body = request.postDataJSON()
+              assert.equal(body.expected_version, 4)
+              assert.equal(body.expected_content_version, 7)
+              assert.equal(body.candidate_token, 'opaque-proof')
+              assert.equal(body.profile_nickname, undefined)
+              assert.equal(body.decision, warm ? 'rejected' : 'approved')
+              data = {
+                ...(warm ? { id } : {}),
+                version: 5,
+                content_decision: body.decision,
+                business_outcome: warm ? 'rejected' : 'published',
+              }
+            }
+          }
+        } else if (api === '/whispers/reviews')
+          data = { items: [metadata(review)], next_cursor: null }
         else if (api === `/whispers/reviews/${id}`) data = review
         else if (api === `/whispers/reviews/${id}/decision`) {
           assert.equal(request.postDataJSON().expected_version, 4)
           assert.equal(request.postDataJSON().expected_content_version, 7)
-          data = { ...example('whisperAdminReviewDecide'), business_outcome: 'capsule_locked' }
+          data = {
+            ...example('whisperAdminReviewDecide'),
+            version: 5,
+            content_decision: request.postDataJSON().decision,
+            business_outcome: 'rejected',
+          }
         } else if (api === '/whispers/reports')
           data = { items: [metadata(report)], next_cursor: null }
         else if (api === `/whispers/reports/${id}`) data = report
@@ -329,6 +391,70 @@ try {
       ['dark', '深色'],
     ]) {
       await page.getByText(themeLabel, { exact: true }).click()
+      checkingComment = true
+      for (const warm of [false, true]) {
+        const item = { group: '内容治理', title: warm ? '悄悄话审核' : '内容审核' }
+        const processButton = page.getByRole('button', {
+          name: warm ? '处理悄悄话审核' : '处理内容审核',
+          exact: true,
+        })
+        missingToken = true
+        await openMenuPage(item)
+        await page.getByRole('button', { name: '查看第 1 条案件', exact: true }).click()
+        await page.getByText(/暂不能通过或驳回/).waitFor()
+        assert.equal(await processButton.count(), 0)
+        missingToken = false
+        await page.getByRole('button', { name: '重新读取案件', exact: true }).click()
+        const candidate = page.locator('.review-nickname')
+        await candidate.waitFor()
+        assert.equal(await candidate.locator('.result').innerText(), warm ? '无需替换' : '已替换')
+        for (const width of [1440, 320]) {
+          await page.setViewportSize({ width, height: 900 })
+          await page.waitForFunction(
+            () => {
+              const el = globalThis.document.querySelector('.review-nickname')
+              if (!el) return false
+              const rect = el.getBoundingClientRect()
+              return (
+                rect.left >= 0 &&
+                rect.right <= globalThis.innerWidth &&
+                !globalThis.document.querySelector('.floating-notice')
+              )
+            },
+            undefined,
+            { timeout: 6000 },
+          )
+          assert.ok(
+            await candidate
+              .locator('strong')
+              .evaluate(
+                (el) =>
+                  globalThis.getComputedStyle(el).textOverflow === 'ellipsis' &&
+                  el.scrollWidth > el.clientWidth &&
+                  el.clientWidth > 0,
+              ),
+          )
+          assert.ok(await candidate.evaluate((el) => el.scrollWidth <= el.clientWidth))
+          await page.screenshot({
+            path: path.join(output, `comment-${warm ? 'warm' : 'wish'}-${width}-${theme}.png`),
+          })
+        }
+        await page.setViewportSize({ width: 1440, height: 1100 })
+        await processButton.click()
+        const dialog = page.locator('.el-dialog').filter({ has: page.locator('form') })
+        if (warm) {
+          await dialog.locator('input[value="rejected"]').check()
+          await dialog.locator('textarea').first().fill('合成理由')
+          await dialog.locator('textarea').nth(1).fill('建议')
+        }
+        await dialog.getByRole('button', { name: '核对操作', exact: true }).click()
+        await dialog.getByRole('button', { name: '确认提交', exact: true }).click()
+        await dialog.waitFor({ state: 'detached' })
+        await page.getByText(warm ? '内容判定：驳回' : '内容判定：通过', { exact: true }).waitFor()
+        results.push({ page: item.title, theme, comment: true })
+      }
+      await nav.getByRole('link', { name: '首页', exact: true }).click()
+      checkingComment = false
       for (const item of routes) {
         const name = item.path.split('/').at(-1)
         await page.setViewportSize({ width: 1440, height: 1100 })
@@ -423,9 +549,7 @@ try {
       await dialog.waitFor({ state: 'detached' })
       await page.getByRole('button', { name: '查看删除任务', exact: true }).click()
       await page.waitForURL(`${base}/deletion-receipts`)
-      await page
-        .getByText('正在清理，尚未全部完成；请稍后手动刷新查询。', { exact: true })
-        .waitFor()
+      await page.getByText('正在清理，尚未全部完成。', { exact: true }).waitFor()
     }
     await submitDeletion('合成证据删除理由', 'DELETE_EVIDENCE_SCOPE')
     assert.ok(requests.some(({ path }) => path === `/whispers/deletions/${whisperJob.id}`))
@@ -454,9 +578,9 @@ try {
     await tasks.getByText('第 1 / 2 页', { exact: false }).waitFor()
     const whisperRow = tasks.getByRole('row').filter({ hasText: '悄悄话证据' })
     await whisperRow.getByRole('button', { name: '查看进度', exact: true }).click()
-    await page.getByText('正在清理，尚未全部完成；请稍后手动刷新查询。', { exact: true }).waitFor()
+    await page.getByText('正在清理，尚未全部完成。', { exact: true }).waitFor()
     completed = true
-    await page.getByRole('button', { name: '刷新任务进度', exact: true }).click()
+    await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('focus')))
     await page.getByText('清理已完成（后端确认）。', { exact: true }).waitFor()
     const receipt = page.getByLabel('本人主动提供的完整删除回执', { exact: true })
     await Promise.all([
@@ -485,6 +609,8 @@ try {
     assert.deepEqual(stored.session, {})
     assert.deepEqual(Object.keys(stored.local), ['liyuanci-theme'])
     assert.deepEqual(errors, [])
+    // 模拟服务端会话已到期，验证刷新后不恢复旧证据。
+    session = undefined
     await page.reload()
     await page.waitForURL(`${base}/login`)
     assert.equal(await page.locator('blockquote').count(), 0)

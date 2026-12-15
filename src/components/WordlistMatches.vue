@@ -3,6 +3,7 @@ import type { WordlistKind, WordlistMatch } from '@/types/wordlists'
 import { builtinWordlistLabel } from '@/utils/builtin-wordlist-label'
 
 const props = defineProps<{
+  positionsOnly?: boolean
   matches: WordlistMatch[]
   body?: string
   title?: string | undefined
@@ -23,7 +24,7 @@ const fields = {
   topic: '话题',
 }
 function fragment(match: WordlistMatch) {
-  if (match.field === 'nickname') return ''
+  if (props.positionsOnly || match.field === 'nickname') return ''
   const value = {
     body: props.body,
     title: props.title,
@@ -43,7 +44,7 @@ function fragment(match: WordlistMatch) {
           <th scope="col">词条</th>
           <th scope="col">来源与分类</th>
           <th scope="col">处置</th>
-          <th scope="col">原文位置</th>
+          <th scope="col">原文位置{{ positionsOnly ? '（UTF-16）' : '' }}</th>
         </tr>
       </thead>
       <tbody>
@@ -60,7 +61,8 @@ function fragment(match: WordlistMatch) {
                 ? '话题 ' + match.topic_number + ' ·'
                 : fields[match.field ?? 'body']
             }}
-            {{ match.start }}–{{ match.end }}
+            <template v-if="positionsOnly">[{{ match.start }}, {{ match.end }})</template>
+            <template v-else>{{ match.start }}–{{ match.end }}</template>
             <mark v-if="fragment(match)">{{ fragment(match) }}</mark>
           </td>
         </tr>

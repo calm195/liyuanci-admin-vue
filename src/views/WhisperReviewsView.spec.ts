@@ -526,3 +526,35 @@ it.each(['editing', 'pending', 'uncertain'] as const)(
     expect(mocks.whisperAdminReviewEscalate).toHaveBeenCalledTimes(mode === 'editing' ? 0 : 1)
   },
 )
+
+it('暖评缺少同版核对依据时禁用处理，重读后原凭据原键核实未确认的决定', async () => {
+  await flushPromises()
+  const comment = { ...first, source: { ...first.source, kind: 'whisper_comment' } }
+  mocks.whisperAdminReviewGet
+    .mockResolvedValueOnce({ ...comment, commentReview: { state: 'blocked' } })
+    .mockResolvedValueOnce({
+      ...comment,
+      commentReview: { state: 'unchanged', nickname: '木棉', token: 'opaque' },
+    })
+  await open()
+  expect(view().text()).toContain('暂不能通过或驳回')
+  expect(view().text()).not.toContain('处理悄悄话审核')
+  await button('重新读取案件').trigger('click')
+  await flushPromises()
+  expect(view().text()).toContain('无需替换')
+  mocks.whisperAdminReviewDecide
+    .mockRejectedValueOnce(new TypeError('网络中断'))
+    .mockResolvedValueOnce(receipt)
+  await processing()
+  await confirm()
+  await button('使用原请求重试').trigger('click')
+  await flushPromises()
+  const calls = mocks.whisperAdminReviewDecide.mock.calls
+  expect(calls[0]?.[1]).toEqual({
+    expected_version: 3,
+    expected_content_version: 7,
+    candidate_token: 'opaque',
+    decision: 'approved',
+  })
+  expect(calls[1]?.slice(0, 3)).toEqual(calls[0]?.slice(0, 3))
+})

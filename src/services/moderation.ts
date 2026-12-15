@@ -1,3 +1,4 @@
+import { commentFields, parseCommentReview } from './comment-review'
 import { parseContentImages } from './content-images'
 import { parseWordlistEvidence } from './wordlists'
 import { reviewPage, reviewRecord, reviewText, reviewVersion } from './review-boundary'
@@ -25,6 +26,10 @@ export function parseModerationCase(value: unknown): ModerationCase {
     content_version: reviewVersion(data['content_version']),
     body: reviewText(data['body']),
   }
+  if (data['kind'] !== undefined) result.kind = reviewText(data['kind'])
+  if (result.kind === 'wish_comment') result.commentReview = parseCommentReview(data)
+  else if (commentFields.some((key) => key in data) || 'profile_nickname' in data)
+    throw new Error('署名与案件类型不匹配')
   if (data['images'] !== undefined) result.images = parseContentImages(data['images'])
   if (data['wordlist_evidence'] !== undefined)
     result.wordlist_evidence = parseWordlistEvidence(data['wordlist_evidence'])

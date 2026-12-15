@@ -107,3 +107,58 @@ it('拒绝不安全图片地址并保留同版本合法图片', () => {
     }),
   ).toThrow()
 })
+
+describe('心愿评论署名审核', () => {
+  const detail = {
+    id: 'comment',
+    kind: 'wish_comment',
+    version: 2,
+    content_version: 3,
+    status: 'human_required',
+    body: '合成评论',
+    requires_nickname_review: true,
+    processing_status: 'ready',
+    nickname_result: 'masked',
+    profile_nickname: '🌊[已替换]的猫',
+    candidate_token: '同版候选',
+  }
+  it.each(['masked', 'unchanged'])('仅接收核对完成的候选 %s', (result) => {
+    expect(parseModerationCase({ ...detail, nickname_result: result }).commentReview).toEqual({
+      state: result,
+      nickname: detail.profile_nickname,
+      token: detail.candidate_token,
+    })
+  })
+  it.each([
+    { candidate_token: '' },
+    { processing_status: 'unavailable' },
+    { requires_nickname_review: false },
+    { nickname_result: 'absent' },
+    { profile_nickname: '  ' },
+    { profile_nickname: '鱼'.repeat(41) },
+  ])('缺失或矛盾依据不泄露署名 %#', (changes) => {
+    const parsed = parseModerationCase({ ...detail, ...changes })
+    expect(parsed.commentReview).toEqual({ state: 'blocked' })
+    expect(JSON.stringify(parsed)).not.toContain('已替换')
+  })
+  it('旧包遗漏结论不能当作无昵称，只有明确无需审核时才沿用原决定', () => {
+    const base = {
+      id: 'comment',
+      kind: 'wish_comment',
+      version: 1,
+      content_version: 1,
+      status: 'human_required',
+      body: '匿名',
+    }
+    expect(parseModerationCase(base).commentReview).toEqual({ state: 'blocked' })
+    expect(
+      parseModerationCase({
+        ...base,
+        requires_nickname_review: false,
+        processing_status: 'ready',
+        nickname_result: 'absent',
+      }).commentReview,
+    ).toEqual({ state: 'absent' })
+    expect(() => parseModerationCase({ ...detail, kind: 'message' })).toThrow()
+  })
+})
