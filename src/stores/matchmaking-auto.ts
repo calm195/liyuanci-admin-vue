@@ -12,7 +12,12 @@ export const useAutoPairingCommands = defineStore('matchmaking-auto-commands', (
     command.value = null
   }
   watch(
-    () => [admin.session, admin.forbidden, matchmakingRoles.some((role) => admin.can(role))],
+    [
+      () => admin.session,
+      () => admin.forbidden,
+      () => admin.authenticated,
+      ...matchmakingRoles.map((role) => () => admin.can(role)),
+    ],
     clear,
     { flush: 'sync' },
   )

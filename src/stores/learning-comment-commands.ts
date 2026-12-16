@@ -17,11 +17,11 @@ export const useLearningCommentCommands = defineStore('learning-comment-decision
     delete pending[kind]
   }
   watch(
-    () => [
-      admin.session,
-      admin.forbidden,
-      admin.can('review_operator'),
-      admin.can('crisis_operator'),
+    [
+      () => admin.session,
+      () => admin.forbidden,
+      () => admin.can('review_operator'),
+      () => admin.can('crisis_operator'),
     ],
     () => {
       clear('comments')

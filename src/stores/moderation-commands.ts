@@ -17,7 +17,7 @@ export const useModerationCommands = defineStore('moderation-commands', () => {
   function clear() {
     command.value = null
   }
-  watch(() => [admin.session, admin.forbidden, admin.can('review_operator')], clear, {
+  watch([() => admin.session, () => admin.forbidden, () => admin.can('review_operator')], clear, {
     flush: 'sync',
   })
   function save(value: ModerationCommand) {

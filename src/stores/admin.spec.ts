@@ -1,3 +1,6 @@
+import { useUserNavigation } from './userNavigation'
+import { useModerationCommands } from './moderation-commands'
+import { useLearningCommentCommands } from './learning-comment-commands'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAdminStore } from './admin'
@@ -283,4 +286,32 @@ it('岗位复核网络失败保留当前会话，401 后清除', async () => {
   await admin.refreshPermissions()
   expect(admin.session).toBeNull()
   expect(admin.refreshError).toBe('')
+})
+
+it('岗位不变时保留审核原请求及定位，撤权时立即清空', async () => {
+  const admin = useAdminStore()
+  vi.mocked(service.loginAdmin).mockResolvedValue(session)
+  await admin.login({ login_name: 'synthetic-operator', password: 'generated-in-test' })
+  const links = useUserNavigation()
+  links.target = 'target'
+  const moderation = useModerationCommands()
+  const learning = useLearningCommentCommands()
+  const body = { decision: 'approved' as const, expected_version: 2 }
+  moderation.save({ id: 'case', key: 'key', body })
+  learning.save('comments', 'comment', body)
+  const original = learning.pending.comments?.key
+  expect(original).toBeTruthy()
+  vi.mocked(service.restoreAdmin).mockResolvedValueOnce(structuredClone(session))
+  await admin.refreshPermissions()
+  expect(links.target).toBe('target')
+  expect(moderation.pending?.key).toBe('key')
+  expect(learning.pending.comments?.key).toBe(original)
+  vi.mocked(service.restoreAdmin).mockResolvedValueOnce({
+    ...session,
+    account: { ...session.account, roles: [] },
+  })
+  await admin.refreshPermissions()
+  expect(links.target).toBeNull()
+  expect(moderation.pending).toBeNull()
+  expect(learning.pending.comments).toBeUndefined()
 })

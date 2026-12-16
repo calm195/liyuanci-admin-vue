@@ -7,7 +7,7 @@ export const useUserNavigation = defineStore('user-navigation', () => {
   const target = ref<string | null>(null)
   const admin = useAdminStore()
   watch(
-    () => [admin.session, admin.forbidden, admin.session?.account.roles.join(',')],
+    [() => admin.session, () => admin.forbidden, () => admin.session?.account.roles.join(',')],
     () => {
       target.value = null
     },
