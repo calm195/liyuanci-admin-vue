@@ -43,14 +43,17 @@ try {
     },
   ]
   page.on('pageerror', (error) => errors.push(error.message))
+  let signedIn = false
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     const pathname = url.pathname
+    if (pathname === '/api/v1/admin/sessions') signedIn = true
+    const restored = signedIn && pathname === '/api/v1/admin/session' && request.method() === 'GET'
     let data
     if (pathname === '/api/v1/dictionaries') data = { version, items: [dictionary] }
-    else if (await handleSessionAndDashboard(route)) return
-    else if (pathname === '/api/v1/admin/sessions')
+    else if (!restored && (await handleSessionAndDashboard(route))) return
+    else if (restored || pathname === '/api/v1/admin/sessions')
       data = {
         token: 'synthetic-browser-token',
         account: {
@@ -136,11 +139,12 @@ try {
   await page.getByRole('cell', { name: '确有帮助', exact: true }).waitFor()
   assert.equal(commands.length, 2)
   assert.deepEqual(commands[0], commands[1])
-  await page.getByRole('button', { name: '刷新字典', exact: true }).click()
-  const refreshed = page.locator('.floating-notice').filter({ hasText: '字典已刷新' })
+  const refreshed = page.locator('.floating-notice').filter({ hasText: '字典已保存' })
   await refreshed.waitFor()
   await refreshed.getByRole('button', { name: '关闭提示' }).click()
-  await page.getByRole('button', { name: '刷新字典', exact: true }).click()
+  await page.getByRole('button', { name: '编辑', exact: true }).click()
+  await page.getByLabel('名称', { exact: true }).fill('有帮助')
+  await page.getByRole('button', { name: '保存', exact: true }).click()
   await refreshed.waitFor()
   await page.screenshot({ path: path.join(output, 'dictionaries-desktop.png'), fullPage: true })
   await page.getByRole('link', { name: '管理举报类型', exact: true }).click()
@@ -186,7 +190,7 @@ try {
           '窄屏登录提示期间菜单首次触控',
           '课程原因与旧通用原因的适用范围和排序',
           '未知结果原样重试',
-          '刷新通知关闭后再次出现',
+          '保存通知关闭后再次出现',
           '举报类型新增默认停用',
           '历史代码不可修改',
           '举报类型发布',

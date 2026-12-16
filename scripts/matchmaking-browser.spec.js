@@ -27,6 +27,7 @@ try {
     timezoneId: 'America/Los_Angeles',
   })
   const page = await context.newPage()
+  page.setDefaultTimeout(9000)
   const errors = []
   const unexpected = []
   const commands = []
@@ -36,13 +37,17 @@ try {
   let failOnce = true
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('dialog', (dialog) => dialog.accept())
+  let signedIn = false
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     const pathname = url.pathname
     let data
-    if (await handleSessionAndDashboard(route)) return
-    if (pathname === '/api/v1/admin/sessions') {
+    const restore =
+      signedIn && request.method() === 'GET' && url.pathname === '/api/v1/admin/session'
+    if (!restore && (await handleSessionAndDashboard(route))) return
+    if (restore || url.pathname === '/api/v1/admin/sessions') {
+      signedIn = true
       data = {
         token: 'synthetic-matchmaking-token',
         account: {
@@ -114,7 +119,7 @@ try {
   await page.getByRole('button', { name: '登录后台', exact: true }).click()
   await page.waitForURL(`${base}/`)
   const menu = page.getByRole('navigation', { name: '管理菜单' })
-  const activities = menu.getByRole('link', { name: '活动维护', exact: true })
+  const activities = menu.getByRole('link', { name: '活动列表', exact: true })
   if (!(await activities.isVisible()))
     await menu.getByRole('button', { name: '包分配', exact: true }).click()
   await activities.click()
@@ -123,7 +128,7 @@ try {
     .filter({ hasText: activity.title })
     .getByRole('button', { name: '管理活动', exact: true })
     .click()
-  assert.equal(await page.getByLabel('首日任务开始（北京时间）').inputValue(), '2026-12-07T09:00')
+  assert.equal(await page.getByLabel('首日任务开始').inputValue(), '2026-12-07T09:00')
   await page.getByLabel('活动名称', { exact: true }).fill('一起度过冬天')
   await page.getByRole('button', { name: '保存活动草稿', exact: true }).click()
   await page.getByRole('button', { name: '核实本次操作', exact: true }).waitFor()
@@ -160,8 +165,12 @@ try {
   workspace.templates_locked = true
   workspace.pairs = []
   workspace.pair_total = 21
-  await page.getByRole('button', { name: '重新读取', exact: true }).click()
-  await page.getByText('页面数据已刷新', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '返回活动列表' }).click()
+  await page
+    .getByRole('row')
+    .filter({ hasText: activity.title })
+    .getByRole('button', { name: '管理活动', exact: true })
+    .click()
   await page.getByRole('button', { name: '每日任务', exact: true }).click()
   await page.getByText('已有配对结果发布，活动任务池与模板已冻结。', { exact: true }).waitFor()
   assert.equal(

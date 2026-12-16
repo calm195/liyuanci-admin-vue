@@ -57,14 +57,18 @@ const queries = [],
 let failOnce = true
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+  page.setDefaultTimeout(9000)
   page.on('pageerror', (error) => errors.push(error.message))
+  let signedIn = false
   await page.route('**/api/v1/**', async (route) => {
-    if (await handleSessionAndDashboard(route)) return
     const request = route.request(),
       url = new URL(request.url())
     let data
-    if (url.pathname === '/api/v1/admin/content/hot') data = { items: [] }
-    else if (url.pathname === '/api/v1/admin/sessions')
+    const restore =
+      signedIn && request.method() === 'GET' && url.pathname === '/api/v1/admin/session'
+    if (!restore && (await handleSessionAndDashboard(route))) return
+    if (restore || url.pathname === '/api/v1/admin/sessions') {
+      signedIn = true
       data = {
         token: 'synthetic-traits',
         account: {
@@ -75,7 +79,7 @@ try {
           roles: ['review_operator'],
         },
       }
-    else if (request.method() === 'POST' && url.pathname.endsWith('/review')) {
+    } else if (request.method() === 'POST' && url.pathname.endsWith('/review')) {
       writes.push({ body: request.postDataJSON(), key: request.headers()['idempotency-key'] })
       if (failOnce) {
         failOnce = false
@@ -126,7 +130,7 @@ try {
   await page.waitForURL(`${base}/`)
   // 使用站内路由导航，保留当前内存会话。
   await page.getByRole('button', { name: /包分配/ }).click()
-  await page.getByRole('link', { name: '特质标签', exact: true }).click()
+  await page.getByRole('link', { name: '特质标签图云', exact: true }).click()
   await page.getByText(/当前筛选匹配 24 个词条/).waitFor()
   await page.getByRole('button', { name: '热度词云' }).click()
   const cloud = page.getByRole('list', { name: /^特质标签词云/ })
@@ -198,13 +202,15 @@ try {
   await page.getByRole('button', { name: '标签列表' }).click()
   await page.getByRole('button', { name: '查看与审核', exact: true }).click()
   await page.getByRole('heading', { name: '词库命中依据' }).waitFor()
-  await page.getByRole('button', { name: '驳回词条', exact: true }).click()
+  await page.getByRole('button', { name: '处理审核', exact: true }).click()
+  const review = page.getByRole('dialog', { name: '审核特质词条', exact: true })
+  await review.getByRole('button', { name: '驳回词条', exact: true }).click()
   assert.equal(writes.length, 0)
   await page.getByLabel('审核说明（驳回必填）').fill('词条不符合规则')
   await page.getByRole('button', { name: '驳回词条', exact: true }).click()
-  await page.getByRole('button', { name: '原样重试', exact: true }).waitFor()
+  await review.getByRole('button', { name: '核实词条操作', exact: true }).waitFor()
   await page.screenshot({ path: path.join(output, 'mobile-review.png'), fullPage: true })
-  await page.getByRole('button', { name: '原样重试', exact: true }).click()
+  await review.getByRole('button', { name: '核实词条操作', exact: true }).click()
   await page.getByText(/当前筛选匹配 0 个词条/).waitFor()
   assert.deepEqual(writes[0], writes[1])
   assert.equal(writes.length, 2)

@@ -230,7 +230,9 @@ try {
             content_decision: request.postDataJSON().decision,
             business_outcome: 'rejected',
           }
-        } else if (api === '/whispers/reports')
+        } else if (api === '/reports' && request.method() === 'GET')
+          data = { items: [], next_cursor: null }
+        else if (api === '/whispers/reports')
           data = { items: [metadata(report)], next_cursor: null }
         else if (api === `/whispers/reports/${id}`) data = report
         else if (api === `/whispers/contents/whisper_post/${id}`) data = control
@@ -331,9 +333,37 @@ try {
     await page.waitForURL(`${base}/`)
     const nav = page.getByRole('navigation', { name: '管理菜单' })
     const openMenuPage = async (item) => {
-      const group = nav.getByRole('button', { name: item.group, exact: true })
+      const scope =
+        item.title === '悄悄话审核'
+          ? '悄悄话管理'
+          : item.title === '内容审核'
+            ? '心愿管理'
+            : '安全管理'
+      const group = nav.getByRole('button', { name: scope, exact: true })
       if ((await group.getAttribute('aria-expanded')) === 'false') await group.click()
-      await nav.getByRole('link', { name: item.title, exact: true }).click()
+      const section = group.locator('xpath=ancestor::section[1]')
+      if (item.title === '悄悄话举报') {
+        const folder = section.getByRole('button', { name: '举报管理', exact: true })
+        if ((await folder.getAttribute('aria-expanded')) === 'false') await folder.click()
+      }
+      const label =
+        scope !== '安全管理' ? '审核管理' : item.title === '悄悄话举报' ? '举报列表' : '危机处置'
+      await section.getByRole('link', { name: label, exact: true }).click()
+      if (item.title === '悄悄话危机' || item.title === '悄悄话举报' || item === taskMenu) {
+        await page
+          .getByRole('navigation', { name: '业务视图' })
+          .locator(
+            'a[href="' +
+              (item === taskMenu
+                ? '/crisis/cleanup'
+                : item.title === '悄悄话举报'
+                  ? '/whispers/reports'
+                  : '/whispers/crises') +
+              '"]',
+          )
+          .click()
+      }
+      if (item === taskMenu) return
       await page.getByRole('main', { name: item.title, exact: true }).waitFor()
     }
     for (const item of routes) {
@@ -342,12 +372,18 @@ try {
         role === 'super_admin' ||
         (item.path === '/whispers/reviews' && role === 'review_operator') ||
         (item.path === '/whispers/crises' && role === 'crisis_operator')
-      assert.equal(await nav.locator(`a[href='${item.path}']`).count(), allowed ? 1 : 0)
+      const destination =
+        item.path === '/whispers/crises'
+          ? '/crisis'
+          : item.path === '/whispers/reports'
+            ? '/safety/reports'
+            : item.path
+      assert.equal(await nav.locator(`a[href='${destination}']`).count(), allowed ? 1 : 0)
     }
     for (const path of ['/whispers/evidence', '/evidence-deletion'])
       assert.equal(await nav.locator(`a[href='${path}']`).count(), 0)
     assert.equal(
-      await nav.locator("a[href='/deletion-receipts']").count(),
+      await nav.locator("a[href='/users/receipt']").count(),
       role === 'super_admin' ? 1 : 0,
     )
     if (role !== 'super_admin') {
@@ -465,7 +501,13 @@ try {
           await page.locator('html').evaluate((element) => element.classList.contains('dark')),
           theme === 'dark',
         )
-        assert.equal(await page.title(), `${item.title} · 鲤源池`)
+        const pageTitle =
+          item.title === '悄悄话审核'
+            ? '审核管理'
+            : item.title === '悄悄话举报'
+              ? '举报列表'
+              : '危机处置'
+        assert.equal(await page.title(), `${pageTitle} · 鲤源池`)
         await page.screenshot({
           path: path.join(output, `${name}-${theme}-desktop.png`),
           fullPage: true,
@@ -548,7 +590,7 @@ try {
       await dialog.getByRole('button', { name: '确认删除证据范围', exact: true }).click()
       await dialog.waitFor({ state: 'detached' })
       await page.getByRole('button', { name: '查看删除任务', exact: true }).click()
-      await page.waitForURL(`${base}/deletion-receipts`)
+      await page.waitForURL(`${base}/crisis/cleanup`)
       await page.getByText('正在清理，尚未全部完成。', { exact: true }).waitFor()
     }
     await submitDeletion('合成证据删除理由', 'DELETE_EVIDENCE_SCOPE')
@@ -582,6 +624,9 @@ try {
     completed = true
     await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('focus')))
     await page.getByText('清理已完成（后端确认）。', { exact: true }).waitFor()
+    const users = nav.getByRole('button', { name: '用户管理', exact: true })
+    if ((await users.getAttribute('aria-expanded')) === 'false') await users.click()
+    await nav.getByRole('link', { name: '注销回执查询' }).click()
     const receipt = page.getByLabel('本人主动提供的完整删除回执', { exact: true })
     await Promise.all([
       page.waitForResponse((response) =>

@@ -382,7 +382,7 @@ try {
     await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('focus')))
     await page.getByRole('alert').filter({ hasText: '服务暂不可用' }).waitFor()
     assert.equal(await page.getByText('暂无符合条件的资料', { exact: true }).count(), 0)
-    await page.getByRole('link', { name: '资料分类', exact: true }).click()
+    await page.getByRole('link', { name: '分类管理', exact: true }).click()
     await page.getByRole('button', { name: `编辑分类 ${category.name}`, exact: true }).click()
     await page.getByLabel('启用此分类').uncheck()
     await page.getByRole('button', { name: '确认保存', exact: true }).click()

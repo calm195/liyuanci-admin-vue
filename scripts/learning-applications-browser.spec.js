@@ -359,7 +359,7 @@ try {
   await detail.getByText('文本已确认合规', { exact: true }).waitFor()
   await button('通过并发布').click()
   await clickDialog('确认通过并发布')
-  await clickDialog('用原请求重试')
+  await clickDialog('核实本次审核')
   await detail.getByText('新建并发布', { exact: true }).waitFor()
   const attempts = writes.filter(
     (w) => w.command.action === 'create' && w.command.review_token === 'after-text-check',

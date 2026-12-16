@@ -69,6 +69,14 @@ export async function handleSessionAndDashboard(route) {
     await route.fulfill({ json: { code: 0, data: { items: [] } } })
     return true
   }
+  if (url.pathname === '/api/v1/admin/dashboard/overview') {
+    const range = url.searchParams.get('range')
+    if (!['month', 'year'].includes(range)) return false
+    await route.fulfill({
+      json: { code: 0, message: '成功', request_id: 'dashboard', data: overviewSample(range) },
+    })
+    return true
+  }
   if (url.pathname === '/api/v1/admin/dashboard') {
     const summary = {
       registered_users: 0,
@@ -94,4 +102,33 @@ export async function handleSessionAndDashboard(route) {
     return true
   }
   return false
+}
+
+export function overviewSample(range) {
+  const series = Array.from({ length: range === 'month' ? 30 : 12 }, (_, i) => ({
+    date: new Date(range === 'month' ? Date.UTC(2026, 11, i - 13) : Date.UTC(2026, i, 1))
+      .toISOString()
+      .slice(0, 10),
+    new_registered_users: 0,
+    first_verified_users: 0,
+    new_wishes: 0,
+    new_whispers: 0,
+    new_guides: 0,
+    new_resources: 0,
+  }))
+  return {
+    range,
+    generated_at: '2026-12-16T15:30:00+08:00',
+    series,
+    summary: {
+      registered_users: 0,
+      verified_users: 0,
+      today_registered_users: 0,
+      today_verified_users: 0,
+      wishes: 0,
+      whispers: 0,
+      guides: 0,
+      resources: 0,
+    },
+  }
 }

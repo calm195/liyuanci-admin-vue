@@ -72,12 +72,18 @@ try {
     }
     const queries = []
     const historyQueries = []
+    let signedIn = false
     await page.route('**/api/v1/**', async (route) => {
-      if (await handleSessionAndDashboard(route)) return
+      const restored =
+        signedIn &&
+        route.request().method() === 'GET' &&
+        new URL(route.request().url()).pathname === '/api/v1/admin/session'
+      if (!restored && (await handleSessionAndDashboard(route))) return
       const request = route.request()
       const url = new URL(request.url())
       let data
-      if (url.pathname === '/api/v1/admin/sessions')
+      if (url.pathname === '/api/v1/admin/sessions') signedIn = true
+      if (restored || url.pathname === '/api/v1/admin/sessions')
         data = {
           token: 'synthetic',
           account: {
@@ -89,6 +95,7 @@ try {
           },
         }
       else if (request.method() === 'DELETE' && url.pathname === '/api/v1/admin/session') {
+        signedIn = false
         await route.fulfill({ status: 204 })
         return
       } else {
@@ -206,7 +213,7 @@ try {
     await page.getByRole('button', { name: '登录后台', exact: true }).click()
     await page.waitForURL(`${base}/`)
     await page.getByRole('button', { name: '用户管理', exact: true }).click()
-    await page.getByRole('link', { name: '平台用户', exact: true }).click()
+    await page.getByRole('link', { name: '用户列表', exact: true }).click()
     await page.locator('tbody tr').first().waitFor()
     assert.equal(await page.locator('tbody img').count(), 0)
     for (const [theme, label] of [
@@ -327,7 +334,7 @@ try {
       false,
     )
     fail = true
-    await page.getByRole('button', { name: '刷新', exact: true }).click()
+    await page.getByLabel('昵称关键词').fill('查询失败样例')
     await page.getByRole('alert').filter({ hasText: '服务暂不可用' }).waitFor()
     assert.equal(await page.locator('tbody').count(), 0)
     await page.getByRole('button', { name: '退出登录', exact: true }).click()

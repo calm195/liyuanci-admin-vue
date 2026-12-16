@@ -192,7 +192,7 @@ export function learningDirectoryFixture(category) {
     await menu.getByRole('button', { name: '学习平台', exact: true }).click()
     const navigationHeadings = menu.locator('.navigation-root-link, .navigation-group-toggle')
     const orderBefore = await navigationHeadings.allTextContents()
-    await menu.getByRole('link', { name: '教师与学院', exact: true }).click()
+    await menu.getByRole('link', { name: '学院老师', exact: true }).click()
     const list = page.getByRole('region', { name: '学院名录' })
     await list.waitFor()
     assert.deepEqual(
@@ -215,7 +215,7 @@ export function learningDirectoryFixture(category) {
       id(3),
     )
     await page.keyboard.press('Escape')
-    await menu.getByRole('link', { name: '课程管理', exact: true }).click()
+    await menu.getByRole('link', { name: '课程列表', exact: true }).click()
     await page
       .getByRole('combobox', { name: '开课教师', exact: true })
       .selectOption({ label: '林澄 · 信息工程学院' })
@@ -326,7 +326,7 @@ export function learningDirectoryFixture(category) {
     await editor.waitFor({ state: 'hidden' })
     assert.equal(offerings[0].classroom_weeks, 8)
     assert.equal(offerings[0].lab_weeks, 0)
-    await menu.getByRole('link', { name: '开课管理', exact: true }).click()
+    await menu.getByRole('link', { name: '任课关系', exact: true }).click()
     await page.waitForURL((url) => url.pathname === '/learning/offerings' && !url.search)
     await page.locator('tbody tr').filter({ hasText: '数据分析导论' }).waitFor()
     await page.goBack()
@@ -335,7 +335,7 @@ export function learningDirectoryFixture(category) {
     assert.equal(await page.locator('tbody tr').filter({ hasText: '数据分析导论' }).count(), 0)
     const resourceGroup = menu.getByRole('button', { name: '资料管理', exact: true })
     if ((await resourceGroup.getAttribute('aria-expanded')) !== 'true') await resourceGroup.click()
-    await menu.getByRole('link', { name: '快捷分区', exact: true }).click()
+    await menu.locator('a[href="/learning/shortcuts"]').click()
     await page
       .locator('tbody tr')
       .filter({ hasText: '四六级' })
@@ -346,7 +346,7 @@ export function learningDirectoryFixture(category) {
     await editor.waitFor({ state: 'hidden' })
     assert.deepEqual(entries[0].category_ids, [])
     await page.getByText('未关联分类', { exact: true }).waitFor()
-    await menu.getByRole('link', { name: '学习专题', exact: true }).click()
+    await menu.locator('a[href="/learning/topics"]').click()
     await page
       .locator('tbody tr')
       .filter({ hasText: '评优资格' })
@@ -368,7 +368,7 @@ export function learningDirectoryFixture(category) {
       [entries[1].draft_guide.audience, entries[1].draft_guide.source],
       ['全校', '本地依据'],
     )
-    await menu.getByRole('link', { name: '教师与学院', exact: true }).click()
+    await menu.getByRole('link', { name: '学院老师', exact: true }).click()
     await page.getByRole('button', { name: '编辑学院 信息工程学院' }).click()
     await editor.getByLabel('状态').selectOption({ label: '停用' })
     await editor.getByRole('button', { name: '保存', exact: true }).click()
