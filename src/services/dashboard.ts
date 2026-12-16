@@ -134,3 +134,81 @@ export async function readHotItems(token: string, kind: HotKind, signal: AbortSi
   if (!response.ok) throw new ApiError(response.status)
   return parseHotItems(await response.json(), kind)
 }
+
+export type Period = 'month' | 'year'
+export type Overview = ReturnType<typeof parseOverview>
+function count(obj: Record<string, unknown>, key: string) {
+  const n = obj[key]
+  if (!isCount(n)) throw new Error('统计数值异常')
+  return n
+}
+/** 北京时间确定窗口，月度序列固定取月初日期。 */
+export function parseOverview(value: unknown, range: Period) {
+  if (!record(value) || value['code'] !== 0 || !record(value['data']))
+    throw new Error('统计响应异常')
+  const data = value['data'],
+    generated = data['generated_at'],
+    points = data['series'],
+    s = data['summary']
+  const daily = range === 'month'
+  if (
+    data['range'] !== range ||
+    typeof generated !== 'string' ||
+    !/(Z|[+-]\d\d:\d\d)$/.test(generated) ||
+    !Number.isFinite(Date.parse(generated)) ||
+    !record(s) ||
+    !Array.isArray(points) ||
+    points.length !== (daily ? 30 : 12)
+  )
+    throw new Error('统计窗口异常')
+  const now = new Date(Date.parse(generated) + 8 * 3600000)
+  const series = points.map((p: unknown, i) => {
+    const offset = i - points.length + 1
+    const date = new Date(
+      Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth() + (daily ? 0 : offset),
+        daily ? now.getUTCDate() + offset : 1,
+      ),
+    )
+      .toISOString()
+      .slice(0, 10)
+    if (!record(p) || p['date'] !== date) throw new Error('统计日期异常')
+    return {
+      date,
+      users: [count(p, 'new_registered_users'), count(p, 'first_verified_users')],
+      content: [
+        count(p, 'new_wishes'),
+        count(p, 'new_whispers'),
+        count(p, 'new_guides'),
+        count(p, 'new_resources'),
+      ],
+    }
+  })
+  const users = [
+    count(s, 'registered_users'),
+    count(s, 'verified_users'),
+    count(s, 'today_registered_users'),
+    count(s, 'today_verified_users'),
+  ]
+  if (daily && series.at(-1)?.users.some((n, i) => n !== users[i + 2]))
+    throw new Error('当日统计不一致')
+  return {
+    range,
+    generated: now.toISOString().slice(0, 19).replace('T', ' '),
+    series,
+    users,
+    content: [count(s, 'wishes'), count(s, 'whispers'), count(s, 'guides'), count(s, 'resources')],
+  }
+}
+export async function readOverview(token: string, range: Period, signal: AbortSignal) {
+  const response = await fetch(`/api/v1/admin/dashboard/overview?range=${range}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal,
+    credentials: 'omit',
+    cache: 'no-store',
+    redirect: 'error',
+  })
+  if (!response.ok) throw new ApiError(response.status)
+  return parseOverview(await response.json(), range)
+}
