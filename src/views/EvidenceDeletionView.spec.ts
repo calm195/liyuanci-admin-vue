@@ -115,7 +115,7 @@ beforeEach(async () => {
     routes: [
       { path: '/crisis', component: pickedEvidence },
       { path: '/evidence-deletion', component: EvidenceDeletionView },
-      { path: '/deletion-receipts', component: DeletionReceiptsView },
+      { path: '/crisis/cleanup', component: DeletionReceiptsView },
     ],
   })
   await router.push('/crisis')
@@ -157,7 +157,7 @@ describe('T032 REQ-018/019 后台证据删除与回执', () => {
 
     await button('查看删除任务').trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe('/deletion-receipts')
+    expect(router.currentRoute.value.fullPath).toBe('/crisis/cleanup')
     expect(mocks.job).toHaveBeenCalledWith(jobId, expect.any(AbortSignal))
     expect(wrapper.get('[aria-label="清理结果"]').text()).toContain('尚未全部完成')
     expect(wrapper.find('#delete-job-id').exists()).toBe(false)
@@ -165,7 +165,7 @@ describe('T032 REQ-018/019 后台证据删除与回执', () => {
 
     await router.push('/evidence-deletion')
     await flushPromises()
-    await router.push('/deletion-receipts')
+    await router.push('/crisis/cleanup')
     await flushPromises()
     expect(mocks.job).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[aria-label="清理结果"]').exists()).toBe(false)
@@ -389,7 +389,7 @@ it('按页读取删除任务，并用各来源原端点查询进度', async () =
   mocks.jobs
     .mockResolvedValueOnce({ items, page: 1, page_size: 10, total: 11 })
     .mockResolvedValueOnce({ items: [taskRows[1]], page: 2, page_size: 10, total: 11 })
-  await router.push('/deletion-receipts?job=untrusted')
+  await router.push('/crisis/cleanup?job=untrusted')
   await flushPromises()
   expect(wrapper.find('#delete-job-id').exists()).toBe(false)
   expect(mocks.jobs).toHaveBeenLastCalledWith(1, 10, expect.any(AbortSignal))
@@ -420,7 +420,7 @@ it('非超管不可读取列表；降权后丢弃迟到任务并清空回执凭�
         finish = resolve
       }),
   )
-  await router.push('/deletion-receipts')
+  await router.push('/crisis/cleanup')
   await flushPromises()
   const session = useAdminStore().session
   if (!session || !finish) throw new Error('未准备查询')
@@ -431,7 +431,7 @@ it('非超管不可读取列表；降权后丢弃迟到任务并清空回执凭�
   expect(wrapper.find('#delete-receipt').exists()).toBe(false)
   expect(wrapper.text()).not.toContain('悄悄话证据')
   await router.push('/crisis')
-  await router.push('/deletion-receipts')
+  await router.push('/crisis/cleanup')
   await flushPromises()
   expect(mocks.jobs).toHaveBeenCalledTimes(1)
 })

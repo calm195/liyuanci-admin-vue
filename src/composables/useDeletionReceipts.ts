@@ -24,6 +24,7 @@ export function useDeletionReceipts() {
   const tasks = ref<EvidenceDeletionTask[]>([])
   const listBusy = ref(false)
   const listError = ref('')
+  const source = ref('')
   const page = ref(1)
   const pageSize = ref(10)
   const total = ref(0)
@@ -75,14 +76,17 @@ export function useDeletionReceipts() {
     { flush: 'sync' },
   )
 
-  async function loadTasks(next = 1, size = pageSize.value) {
+  async function loadTasks(next = 1, size = pageSize.value, filter = source.value) {
     if (listBusy.value) return
     listWorkspace.cancel()
     listBusy.value = true
     listError.value = ''
     await listWorkspace.run(
-      (signal) => listClient.jobs(next, size, signal),
+      (signal) =>
+        filter ? listClient.jobs(next, size, signal, filter) : listClient.jobs(next, size, signal),
       (result) => {
+        if (source.value !== filter) reset()
+        source.value = filter
         tasks.value = result.items
         page.value = result.page
         pageSize.value = result.page_size
@@ -170,6 +174,7 @@ export function useDeletionReceipts() {
     queryTask,
     queryReceipt,
     reset,
+    source,
     tasks,
     listBusy,
     listError,

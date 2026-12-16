@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
@@ -11,7 +11,16 @@ import { usePrivacyHandoff } from '@/composables/usePrivacyHandoff'
 import { validDeletionReceipt } from '@/services/privacy'
 import { displayBeijingTime } from '@/utils/admin-time'
 
+const props = defineProps<{ mode?: 'choose' | 'tasks' | 'receipt' }>()
+const title = computed(() =>
+  props.mode === 'tasks'
+    ? '证据清理'
+    : props.mode === 'receipt'
+      ? '注销回执查询'
+      : '删除任务与回执',
+)
 const {
+  source,
   busy,
   error,
   handle,
@@ -34,10 +43,9 @@ const {
 } = useDeletionReceipts()
 const { consume } = usePrivacyHandoff()
 onMounted(() => {
-  void loadTasks()
+  if (!props.mode || props.mode === 'tasks') void loadTasks()
   const selection = consume()
-  if (selection?.path === '/deletion-receipts' && workspace.allowed())
-    void queryTask(selection.task)
+  if (selection?.path === '/crisis/cleanup' && workspace.allowed()) void queryTask(selection.task)
 })
 const { feedback: readFeedback, run: runRead } = useOperationFeedback(() =>
   Boolean(error.value || listError.value),
@@ -48,6 +56,12 @@ const autoSearch = useAutoSearch(
   },
   () => workspace.allowed() && !busy.value,
 )
+async function changeSource(event: Event) {
+  const field = event.target
+  if (!(field instanceof HTMLSelectElement)) return
+  await loadTasks(1, pageSize.value, field.value)
+  field.value = source.value
+}
 function clearSearch() {
   autoSearch.cancel()
   reset()
@@ -57,8 +71,8 @@ function submitReceiptSearch() {
   void runRead(queryReceipt)
 }
 useAutomaticRefresh(
-  () => loadTasks(),
-  () => workspace.allowed() && !listBusy.value,
+  () => loadTasks(page.value),
+  () => (!props.mode || props.mode === 'tasks') && workspace.allowed() && !listBusy.value,
 )
 
 useAutomaticRefresh(
@@ -77,18 +91,31 @@ useAutomaticRefresh(
     :tone="readFeedback.tone"
     :revision="readFeedback.revision"
   />
-  <main class="experience-page workflow privacy-workspace" aria-label="删除任务与回执">
-    <WorkspaceHeading title="删除任务与回执" />
+  <main class="experience-page workflow privacy-workspace" :aria-label="title">
+    <WorkspaceHeading :title="title" />
+    <section v-if="mode === 'choose'" class="experience-panel workspace-tabs">
+      <RouterLink to="/crisis/cleanup">危机处置 · 证据清理</RouterLink>
+      <RouterLink to="/users/receipt">用户管理 · 注销回执查询</RouterLink>
+    </section>
     <template v-if="workspace.allowed()">
       <section
+        v-if="!mode || mode === 'tasks'"
         class="experience-panel experience-table-panel"
         aria-label="证据删除任务列表"
         :aria-busy="listBusy"
       >
         <div class="experience-toolbar">
           <h2 class="experience-list-title">证据删除任务</h2>
+          <label
+            >证据来源
+            <select :value="source" :disabled="busy || listBusy" @change="changeSource">
+              <option value="">全部来源</option>
+              <option value="legacy">普通危机证据</option>
+              <option value="whispers">悄悄话证据</option>
+            </select></label
+          >
         </div>
-        <p v-if="listBusy" role="status">正在读取删除任务…</p>
+        <p v-if="listBusy && !tasks.length" role="status">正在读取删除任务…</p>
         <FloatingNotice v-if="listError" :message="listError" tone="error">{{
           listError
         }}</FloatingNotice>
@@ -127,7 +154,11 @@ useAutomaticRefresh(
           @resize="resizeTasks"
         />
       </section>
-      <section class="experience-panel" aria-label="匿名删除回执查询">
+      <section
+        v-if="!mode || mode === 'receipt'"
+        class="experience-panel"
+        aria-label="匿名删除回执查询"
+      >
         <h2>查询匿名回执</h2>
         <form id="receipt-query" class="experience-editor" @submit.prevent="submitReceiptSearch">
           <fieldset :disabled="busy">

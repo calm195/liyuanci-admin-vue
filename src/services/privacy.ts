@@ -98,11 +98,17 @@ export function createPrivacyClient(
     return value['data']
   }
   return {
-    async jobs(page: number, limit: number, signal: AbortSignal): Promise<EvidenceDeletionPage> {
+    async jobs(
+      page: number,
+      limit: number,
+      signal: AbortSignal,
+      filter = '',
+    ): Promise<EvidenceDeletionPage> {
       reviewVersion(page)
       reviewVersion(limit)
       if (limit > 50) throw new Error('分页大小超出范围')
       const query = new URLSearchParams({ page: String(page), limit: String(limit) })
+      if (filter) query.set('source_module', filter)
       const data = reviewRecord(await request(`admin/evidence-deletion-jobs?${query}`, signal))
       if (!Array.isArray(data['items']) || data['next_cursor'] !== null)
         throw new Error('删除任务列表不符合约定')
@@ -111,6 +117,7 @@ export function createPrivacyClient(
         const createdAt = reviewText(item['created_at'])
         const source = item['source_module']
         if (
+          (filter !== '' && filter !== source) ||
           (source !== 'legacy' && source !== 'whispers') ||
           !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u.test(
             createdAt,

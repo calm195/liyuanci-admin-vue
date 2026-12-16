@@ -103,8 +103,8 @@ async function confirm() {
   await flushPromises()
 }
 async function query() {
-  if (router.currentRoute.value.path !== '/deletion-receipts') {
-    await router.push('/deletion-receipts')
+  if (router.currentRoute.value.path !== '/crisis/cleanup') {
+    await router.push('/crisis/cleanup')
     await flushPromises()
   }
   await button('查看进度').trigger('click')
@@ -140,7 +140,7 @@ beforeEach(async () => {
     routes: [
       { path: '/whispers/crises', component: crisisView },
       { path: '/whispers/evidence', component: WhisperEvidenceView },
-      { path: '/deletion-receipts', component: DeletionReceiptsView },
+      { path: '/crisis/cleanup', component: DeletionReceiptsView },
     ],
   })
   await router.push('/whispers/crises')
@@ -162,7 +162,7 @@ describe('WA-04 REQ-018/019 悄悄话证据范围', () => {
     mocks.whisperAdminDeletionGet.mockResolvedValueOnce({ ...job, status: 'completed' })
     await button('查看删除任务').trigger('click')
     await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe('/deletion-receipts')
+    expect(router.currentRoute.value.fullPath).toBe('/crisis/cleanup')
     expect(mocks.whisperAdminDeletionGet).toHaveBeenCalledWith(job.id, expect.any(AbortSignal))
     expect(view().get('[aria-label="清理结果"]').text()).toContain('清理已完成（后端确认）')
   })
@@ -224,7 +224,7 @@ describe('WA-04 REQ-018/019 悄悄话证据范围', () => {
     await query()
     expect(view().get('[aria-label="清理结果"]').text()).toContain('清理已完成（后端确认）')
     await router.push('/whispers/evidence')
-    await router.push('/deletion-receipts')
+    await router.push('/crisis/cleanup')
     await flushPromises()
     expect(view().find('[aria-label="清理结果"]').exists()).toBe(false)
     expect(mocks.whisperAdminEvidenceDelete).not.toHaveBeenCalled()

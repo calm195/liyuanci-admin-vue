@@ -43,6 +43,7 @@ type Editor =
   | { mode: 'edit'; row: Row; label: string }
   | { mode: 'replace'; row: AvatarRow; file: File | null }
 
+const props = defineProps<{ mode?: 'names' | 'avatars' }>()
 const pools = [
   { key: 'avatars', label: '头像' },
   { key: 'adjectives', label: '形容词' },
@@ -50,7 +51,7 @@ const pools = [
 ] as const
 const admin = useAdminStore()
 const snapshot = shallowRef<RandomProfileSnapshot | null>(null)
-const pool = ref<RandomPool>('avatars')
+const pool = ref<RandomPool>(props.mode === 'names' ? 'adjectives' : 'avatars')
 const query = ref('')
 const status = ref<'all' | 'enabled' | 'disabled'>('all')
 const busy = ref(false)
@@ -362,7 +363,7 @@ function closeDraw() {
 
 onBeforeRouteLeave(async () =>
   attempt.value
-    ? !busy.value
+    ? !busy.value && !props.mode
     : !drawerDirty.value || (await confirmDiscardChanges('离开将放弃尚未保存的配置。')),
 )
 onMounted(() => {
@@ -377,7 +378,7 @@ useAutomaticRefresh(
 <template>
   <main class="experience-page" aria-label="随机资料管理">
     <WorkspaceHeading
-      title="随机资料"
+      :title="mode === 'names' ? '昵称配置' : mode === 'avatars' ? '头像列表' : '随机资料'"
       description="小程序从已启用的头像、形容词和名词中各抽取一项。"
     >
       <button
@@ -401,7 +402,9 @@ useAutomaticRefresh(
     >
       <div class="random-pool-tabs" role="group" aria-label="素材分类">
         <button
-          v-for="tab in pools"
+          v-for="tab in pools.filter(
+            (item) => !mode || (item.key === 'avatars') === (mode === 'avatars'),
+          )"
           :key="tab.key"
           type="button"
           :aria-pressed="pool === tab.key"

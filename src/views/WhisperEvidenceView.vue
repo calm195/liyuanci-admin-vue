@@ -107,14 +107,14 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
         :disabled="privacyPending"
         @click="
           openPrivacy({
-            path: '/deletion-receipts',
+            path: '/crisis/cleanup',
             task: { id: acceptedId, source_module: 'whispers' },
           })
         "
       >
         查看删除任务
       </button>
-      <RouterLink v-else to="/deletion-receipts">查看删除任务</RouterLink>
+      <RouterLink v-else to="/crisis/cleanup">查看删除任务</RouterLink>
       <WorkspaceDrawer
         v-if="editorOpen"
         presentation="dialog"

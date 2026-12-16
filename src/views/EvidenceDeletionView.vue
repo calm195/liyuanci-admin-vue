@@ -112,7 +112,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
                     :disabled="privacyPending"
                     @click="
                       openPrivacy({
-                        path: '/deletion-receipts',
+                        path: '/crisis/cleanup',
                         task: { id: accepted.id, source_module: 'legacy' },
                       })
                     "
@@ -128,7 +128,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
       <FloatingNotice v-if="privacyError" :message="privacyError" tone="error">{{
         privacyError
       }}</FloatingNotice>
-      <RouterLink v-if="!accepted" to="/deletion-receipts">查看删除任务</RouterLink>
+      <RouterLink v-if="!accepted" to="/crisis/cleanup">查看删除任务</RouterLink>
       <WorkspaceDrawer
         v-if="editorOpen"
         presentation="dialog"

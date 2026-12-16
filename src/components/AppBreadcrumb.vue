@@ -3,29 +3,20 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElBreadcrumb, ElBreadcrumbItem } from 'element-plus'
 
+import { pageInfo } from '@/router/navigation'
 const route = useRoute()
-const title = computed(() =>
-  typeof route.meta['title'] === 'string' ? route.meta['title'] : '页面不存在',
-)
-const group = computed(() => (typeof route.meta['group'] === 'string' ? route.meta['group'] : ''))
-</script>
 
+const page = computed(() => pageInfo(route))
+</script>
 <template>
   <ElBreadcrumb separator="/" aria-label="面包屑导航">
     <ElBreadcrumbItem v-if="route.path !== '/'"
       ><RouterLink to="/">首页</RouterLink></ElBreadcrumbItem
     >
-    <ElBreadcrumbItem v-if="group && group !== '总览'">{{ group }}</ElBreadcrumbItem>
+    <ElBreadcrumbItem v-if="page.group">{{ page.group }}</ElBreadcrumbItem>
+    <ElBreadcrumbItem v-if="page.parent">{{ page.parent }}</ElBreadcrumbItem>
     <ElBreadcrumbItem
-      v-if="
-        typeof route.meta['parentPath'] === 'string' &&
-        typeof route.meta['parentTitle'] === 'string'
-      "
-    >
-      <RouterLink :to="route.meta['parentPath']">{{ route.meta['parentTitle'] }}</RouterLink>
-    </ElBreadcrumbItem>
-    <ElBreadcrumbItem
-      ><span aria-current="page">{{ title }}</span></ElBreadcrumbItem
+      ><span aria-current="page">{{ page.title }}</span></ElBreadcrumbItem
     >
   </ElBreadcrumb>
 </template>

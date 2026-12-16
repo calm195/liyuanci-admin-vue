@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pageInfo } from '@/router/navigation'
 import { useDictionariesStore } from '@/stores/dictionaries'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import { watch, ref, onMounted, onBeforeUnmount } from 'vue'
@@ -67,7 +68,7 @@ watch(
   },
 )
 watch(
-  () => route.meta['title'],
+  () => pageInfo(route).title,
   (title) => {
     globalThis.document.title = `${typeof title === 'string' ? title : '管理端'} · 鲤源池`
   },
@@ -101,7 +102,7 @@ watch(
     </main>
     <p v-else-if="admin.restoring" role="status">正在恢复登录…</p>
     <AdminLayout v-else-if="admin.authenticated">
-      <RouterView />
+      <RouterView :key="route.path" />
       <template #footer><SiteFooter /></template>
     </AdminLayout>
     <div v-else class="public-shell">

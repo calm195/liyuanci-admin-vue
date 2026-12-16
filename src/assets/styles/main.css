@@ -1,24 +1,24 @@
 @import 'element-plus/theme-chalk/base.css';
 
 :root {
-  --page-background: #f6f7fb;
+  --page-background: #f5f6fa;
   --surface: #ffffff;
   --surface-muted: #faf9fd;
-  --text-primary: #111827;
-  --text-secondary: #545d70;
-  --border-color: #dce3eb;
+  --text-primary: #192135;
+  --text-secondary: #606c82;
+  --border-color: #e5e8f0;
   --control-border: #a0aebc;
-  --accent-color: #6d28d9;
+  --accent-color: #6742d9;
   --on-accent: #ffffff;
-  --selected-surface: #f0e8ff;
+  --selected-surface: #f0ebff;
   --warning-surface: #fff3ce;
   --warning-text: #715000;
   --danger-color: #b32b29;
   --focus-color: #aa6d00;
 }
 html.dark {
-  --page-background: #0f1117;
-  --surface: #171a24;
+  --page-background: #11141e;
+  --surface: #1a1e2b;
   --surface-muted: #202431;
   --text-primary: #e4ebf4;
   --text-secondary: #a5b5c9;

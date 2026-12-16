@@ -42,6 +42,11 @@ const learningPages = [
   { path: '/learning/shortcuts', title: '快捷分区', group: '资料管理', section: 'shortcuts' },
 ] as const
 export const menu: MenuItem[] = [
+  { path: '/content/stories', group: '心愿管理', title: '还愿故事', role: 'review_operator' },
+  { path: '/care-resources', group: '安全管理', title: '关怀援助配置', role: 'super_admin' },
+  { path: '/random-profiles/nicknames', group: '用户管理', title: '昵称配置', role: 'super_admin' },
+  { path: '/users/receipt', group: '用户管理', title: '注销回执查询', role: 'super_admin' },
+  { path: '/crisis/cleanup', group: '安全管理', title: '证据清理', role: 'super_admin' },
   { path: '/matchmaking/traits', group: '包分配', title: '特质标签', roles: matchmakingRoles },
   { path: '/matchmaking', group: '包分配', title: '活动维护', roles: matchmakingRoles },
   {
@@ -121,6 +126,34 @@ export const router = createRouter({
     return savedPosition ?? (to.path === from.path ? false : { top: 0 })
   },
   routes: [
+    {
+      path: '/content/stories',
+      component: () => import('@/views/StoriesView.vue'),
+      meta: { role: 'review_operator' },
+    },
+    {
+      path: '/care-resources',
+      component: () => import('@/views/CareResourcesView.vue'),
+      meta: { role: 'super_admin' },
+    },
+    {
+      path: '/users/receipt',
+      component: () => import('@/views/DeletionReceiptsView.vue'),
+      props: { mode: 'receipt' },
+      meta: { role: 'super_admin' },
+    },
+    {
+      path: '/crisis/cleanup',
+      component: () => import('@/views/DeletionReceiptsView.vue'),
+      props: { mode: 'tasks' },
+      meta: { role: 'super_admin' },
+    },
+    {
+      path: '/random-profiles/nicknames',
+      component: () => import('@/views/system/RandomProfilesView.vue'),
+      props: { mode: 'names' },
+      meta: { role: 'super_admin' },
+    },
     ...learningPages.map((page) => ({
       path: page.path,
       component: () => import('@/views/LearningView.vue'),
@@ -159,6 +192,7 @@ export const router = createRouter({
     },
     {
       path: '/random-profiles',
+      props: { mode: 'avatars' },
       component: () => import('@/views/system/RandomProfilesView.vue'),
       meta: { role: 'super_admin' },
     },
@@ -364,6 +398,7 @@ export const router = createRouter({
     },
     {
       path: '/deletion-receipts',
+      props: { mode: 'choose' },
       component: () => import('@/views/DeletionReceiptsView.vue'),
       meta: { role: 'super_admin' },
     },

@@ -7,7 +7,7 @@ import type { EvidenceDeletionTaskRef } from '@/types/privacy'
 type PrivacySelection =
   | { path: '/evidence-deletion'; id: string; caseId: string }
   | { path: '/whispers/evidence'; id: string }
-  | { path: '/deletion-receipts'; task: EvidenceDeletionTaskRef }
+  | { path: '/crisis/cleanup'; task: EvidenceDeletionTaskRef }
 const handoffs = new WeakMap<
   RouteLocationNormalizedLoaded,
   { owner: AdminSession; selection: PrivacySelection }

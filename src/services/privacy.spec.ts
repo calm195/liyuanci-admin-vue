@@ -56,6 +56,29 @@ describe('T032 REQ-018/019 删除边界与真实协议', () => {
     )
     expect(transport.mock.calls[0]?.[1]).toMatchObject({ cache: 'no-store', credentials: 'omit' })
   })
+  it('清理来源参与服务端分页，拒绝跨来源响应', async () => {
+    const transport = vi.fn<typeof fetch>().mockResolvedValue(
+      envelope({
+        items: [
+          {
+            id: jobId,
+            source_module: 'legacy',
+            created_at: '2026-12-16T06:00:00Z',
+            status: 'processing',
+          },
+        ],
+        page: 1,
+        page_size: 10,
+        total: 1,
+        next_cursor: null,
+      }),
+    )
+    const client = createPrivacyClient('token', () => true, transport)
+    await expect(client.jobs(1, 10, signal(), 'whispers')).rejects.toThrow('删除任务来源或时间异常')
+    expect(transport.mock.calls[0]?.[0]).toBe(
+      '/api/v1/admin/evidence-deletion-jobs?page=1&limit=10&source_module=whispers',
+    )
+  })
   it.each([
     { source_module: 'account' },
     { created_at: '不是日期' },

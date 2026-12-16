@@ -86,11 +86,11 @@ it('REQ-019 显示当前页面面包屑、标题及按角色过滤的菜单', as
   expect(document.title).toBe('身份审核 · 鲤源池')
   const navigation = view.get('nav[aria-label="管理菜单"]')
   expect(navigation.find('a[href="/accounts"]').exists()).toBe(false)
-  expect(navigation.get('a[href="/users"]').text()).toBe('平台用户')
+  expect(navigation.get('a[href="/users"]').text()).toBe('用户列表')
   expect(navigation.get('a[href="/resources"]').text()).toBe('资料列表')
-  expect(navigation.get('a[href="/resource-categories"]').text()).toBe('资料分类')
+  expect(navigation.get('a[href="/resource-categories"]').text()).toBe('分类管理')
   const matchmaking = navigation.get('a[href="/matchmaking"]')
-  expect(matchmaking.text()).toBe('活动维护')
+  expect(matchmaking.text()).toBe('活动列表')
   expect(matchmaking.element.closest('.navigation-group')?.textContent).toContain('包分配')
   const taskLibrary = navigation.get('a[href="/matchmaking/task-library"]')
   expect(taskLibrary.text()).toBe('每日任务库')
@@ -180,7 +180,7 @@ it('REQ-019 词库子路由继承权限，详情保留菜单高亮与列表面�
   login()
   await router.push('/wordlists/example')
   const view = render()
-  expect(document.title).toBe('词库管理 · 鲤源池')
+  expect(document.title).toBe('敏感词库 · 鲤源池')
   expect(router.currentRoute.value.query['version']).toBe('example')
   expect(view.get('nav[aria-label="管理菜单"] a[href="/wordlists"]').classes()).toContain(
     'router-link-active',
@@ -204,7 +204,7 @@ it('REQ-019 举报管理与申诉管理各自高亮，旧处罚入口显示举�
   expect(router.currentRoute.value.query).toEqual({ status: 'resolved' })
   expect(view.find('nav[aria-label="管理菜单"] a[href="/safety/penalties"]').exists()).toBe(false)
   for (const [path, title] of [
-    ['reports', '举报管理'],
+    ['reports', '举报列表'],
     ['appeals', '申诉管理'],
   ]) {
     await router.push(`/safety/${path}`)
@@ -271,4 +271,88 @@ it('深链展开当前分组，保留用户主动折叠的其他分组', async (
   ).toBe('true')
   expect(view.get('a[href="/resources"]').element.closest('[hidden]')).toBeNull()
   expect(view.get('a[href="/resources"]').attributes('aria-current')).toBe('page')
+})
+
+it('超管导航严格对应全部业务入口，合并页经标签进入，改密只在顶栏', async () => {
+  login()
+  const session = useAdminStore().session
+  if (!session) throw new Error('缺少会话')
+  session.account.roles = ['super_admin']
+  await router.push('/whispers/crises')
+  const view = render()
+  const nav = view.get('nav[aria-label="管理菜单"]')
+  const links = nav.findAll('a')
+  expect(new Set(links.map((link) => link.attributes('href'))).size).toBe(40)
+  expect(links.map((link) => link.text())).toEqual([
+    '首页',
+    '用户列表',
+    '身份审核',
+    '头像列表',
+    '昵称配置',
+    '反馈建议',
+    '注销回执查询',
+    '活动列表',
+    '每日任务库',
+    '特质标签图云',
+    '课程列表',
+    '学院老师',
+    '任课关系',
+    '专题入口',
+    '目录申请审核',
+    '资料列表',
+    '分类管理',
+    '专题入口',
+    '心愿列表',
+    '还愿故事',
+    '审核管理',
+    '悄悄话列表',
+    '审核管理',
+    '攻略列表',
+    '首页推荐列表',
+    '审核管理',
+    '活动列表',
+    '活动投稿',
+    '素材管理',
+    '轮播配置',
+    '敏感词库',
+    '举报列表',
+    '举报类型',
+    '申诉管理',
+    '关怀援助配置',
+    '危机处置',
+    '认证限制配置',
+    '模块使用说明',
+    '后台账号管理',
+    '展示字典',
+  ])
+  expect(nav.get('a.is-current').text()).toBe('危机处置')
+  expect(view.get('.workspace-tabs [aria-current]').text()).toBe('悄悄话')
+  expect(view.get('.workspace-tabs a[href="/crisis/cleanup"]').text()).toBe('证据清理')
+  expect(view.get('.workspace-tools a[href="/password"] + button').text()).toBe('退出登录')
+  await router.push('/safety/reports?source=learning-comments')
+  expect(view.get('.workspace-tabs [aria-current]').text()).toBe('授课体验评论')
+  expect(nav.get('a.is-current').isVisible()).toBe(true)
+  await router.push('/moderation?source=learning-comments')
+  expect(nav.get('a.is-current').text()).toBe('课程列表')
+})
+
+it('危机岗不获得清理、关怀配置、随机资料和故事读取权', async () => {
+  login()
+  const session = useAdminStore().session
+  if (!session) throw new Error('缺少会话')
+  session.account.roles = ['crisis_operator']
+  await router.push('/crisis')
+  const view = render()
+  expect(view.find('.workspace-tabs a[href="/crisis/cleanup"]').exists()).toBe(false)
+  for (const path of [
+    '/users/receipt',
+    '/crisis/cleanup',
+    '/care-resources',
+    '/random-profiles/nicknames',
+    '/content/stories',
+  ]) {
+    expect(view.find('a[href="' + path + '"]').exists()).toBe(false)
+    await router.push(path)
+    expect(router.currentRoute.value.path).toBe('/403')
+  }
 })

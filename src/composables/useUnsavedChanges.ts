@@ -22,7 +22,14 @@ export function useUnsavedChanges(
     }
   }
   onBeforeRouteLeave(allowRoute)
-  onBeforeRouteUpdate((to, from) => to.path === from.path || allowRoute())
+  onBeforeRouteUpdate(
+    (to, from) =>
+      (to.path === from.path &&
+        ['source', 'tab', 'case', 'report', 'banner', 'appeal'].every(
+          (key) => to.query[key] === from.query[key],
+        )) ||
+      allowRoute(),
+  )
   onMounted(() => globalThis.addEventListener('beforeunload', beforeUnload))
   onBeforeUnmount(() => globalThis.removeEventListener('beforeunload', beforeUnload))
   return confirm
