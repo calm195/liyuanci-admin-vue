@@ -224,3 +224,57 @@ export function createContentManagementClient(
     },
   }
 }
+
+function storySummary(value: unknown) {
+  const row = object(value)
+  const version = optionalCount(row['story_version'])
+  if (!version) return invalid()
+  return {
+    id: id(row['wish_id']),
+    version,
+    publishedAt: date(row['published_at']),
+    title: text(row['wish_title']),
+    excerpt: text(row['excerpt']),
+  }
+}
+export type StorySummary = ReturnType<typeof storySummary>
+/** 只从当前公开投影取原文与故事，搜索词不写入 URL。 */
+export function createStoriesClient(
+  token: string,
+  allowed: () => boolean,
+  transport = globalThis.fetch,
+) {
+  const request = createContentRequest(token, allowed, transport)
+  return {
+    async search(keyword: string, page: number, signal: AbortSignal) {
+      const row = object(
+        await request('content/stories/search', signal, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keyword, page, limit: 10 }),
+        }),
+      )
+      const total = optionalCount(row['total']) ?? invalid()
+      const items = array(row['items']).map(storySummary)
+      if (
+        row['page'] !== page ||
+        row['page_size'] !== 10 ||
+        items.length > Math.min(total, 10) ||
+        new Set(items.map((i) => i.id)).size !== items.length
+      )
+        return invalid()
+      return { items, total, page }
+    },
+    async detail(item: StorySummary, signal: AbortSignal) {
+      const row = object(
+        await request(
+          `content/stories/${id(item.id)}?expected_story_version=${item.version}`,
+          signal,
+        ),
+      )
+      const info = storySummary(row)
+      if (info.id !== item.id || info.version !== item.version) return invalid()
+      return { ...info, story: publication(row['story']), original: publication(row['original']) }
+    },
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createContentManagementClient } from './content-management'
+import { createContentManagementClient, createStoriesClient } from './content-management'
 import type { ContentFilters } from './content-management'
 
 const filters: ContentFilters = {
@@ -194,5 +194,44 @@ describe('内容管理传输', () => {
     )
     expect(transport.mock.calls[1]?.[0]).toBe(`/api/v1/admin/content/whispers/${id}/export`)
     expect(transport.mock.calls[1]?.[1]?.method).toBe('POST')
+  })
+})
+
+describe('还愿故事只读投影', () => {
+  const story = {
+    wish_id: id,
+    story_version: 2,
+    published_at: '2026-12-16T01:00:00Z',
+    wish_title: '周末心愿',
+    excerpt: '如期成行',
+  }
+  const list = { total: 1, page: 2, page_size: 10, items: [story] }
+  it('关键词只进请求体，详情携带版本并拒绝错版内容', async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ ...list, total: 11 }))
+      .mockResolvedValueOnce(response({ ...story, story_version: 3 }))
+    const client = createStoriesClient('test', () => true, transport)
+    const [item] = (await client.search('周末', 2, signal)).items
+    if (!item) throw new Error('缺少列表项')
+    expect(transport.mock.calls[0]?.[0]).toBe('/api/v1/admin/content/stories/search')
+    expect(transport.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ keyword: '周末', page: 2, limit: 10 }),
+    )
+    await expect(client.detail(item, signal)).rejects.toThrow()
+    expect(transport.mock.calls[1]?.[0]).toBe(
+      `/api/v1/admin/content/stories/${id}?expected_story_version=2`,
+    )
+  })
+  it('拒绝重复心愿与缺失版本', async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ ...list, total: 12, items: [story, story] }))
+      .mockResolvedValueOnce(
+        response({ ...list, total: 11, items: [{ ...story, story_version: 0 }] }),
+      )
+    const client = createStoriesClient('test', () => true, transport)
+    await expect(client.search('', 2, signal)).rejects.toThrow()
+    await expect(client.search('', 2, signal)).rejects.toThrow()
   })
 })
