@@ -61,6 +61,7 @@ const {
   resolvedOnly,
   filterReports,
   loadList,
+  reloadPage,
   page,
   open,
   openPenaltyFromReceipt,
@@ -86,7 +87,7 @@ onBeforeRouteUpdate(async () => {
   return !editorOpen.value
 })
 useAutomaticRefresh(
-  () => loadList(),
+  reloadPage,
   () =>
     workspace.allowed() && !busy.value && !editorOpen.value && !writing.value && !selected.value,
 )
@@ -148,8 +149,8 @@ useAutomaticRefresh(
             </button>
           </div>
         </div>
-        <p v-if="busy" role="status">正在读取案件…</p>
-        <FloatingNotice v-else-if="listError" :message="listError" tone="error">
+        <p v-if="busy && !items.length" role="status">正在读取案件…</p>
+        <FloatingNotice v-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
           <button :disabled="busy || editorOpen || writing" @click="runRead(() => loadList())">
             重试列表
@@ -158,7 +159,7 @@ useAutomaticRefresh(
         <p v-else-if="!items.length" class="experience-empty">
           {{ resolvedOnly ? '本页暂无已确认举报' : '暂无案件' }}
         </p>
-        <div v-else class="business-table">
+        <div v-if="items.length" class="business-table">
           <table>
             <thead>
               <tr>

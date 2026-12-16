@@ -428,7 +428,7 @@ useAutomaticRefresh(
           <h2>申请队列</h2>
           <small v-if="!listBusy && !listError">{{ total }} 条</small>
         </div>
-        <p v-if="listBusy" role="status">正在读取申请…</p>
+        <p v-if="listBusy && !rows.length" role="status">正在读取申请…</p>
         <p v-else-if="listError" role="alert">
           {{ listError }} <button @click="load()">重试</button>
         </p>

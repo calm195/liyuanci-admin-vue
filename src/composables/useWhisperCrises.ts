@@ -320,6 +320,7 @@ export function useWhisperCrises() {
     admin,
     valid,
     refresh,
+    reloadPage: () => loadList(null, currentPage.value),
     more,
     openCase,
     close,

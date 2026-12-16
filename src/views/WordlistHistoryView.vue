@@ -36,7 +36,7 @@ useAutomaticRefresh(
     />
     <section v-if="workspace.allowed()" class="experience-panel">
       <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
-      <p v-if="busy" role="status">正在读取词库版本…</p>
+      <p v-if="busy && !rows.length" role="status">正在读取词库版本…</p>
       <div class="experience-filters">
         <label>
           词库

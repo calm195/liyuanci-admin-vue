@@ -56,7 +56,7 @@ function closeFromControl(event: MouseEvent) {
 }
 watch(
   () => props.open,
-  async (open) => {
+  async (open, wasOpen) => {
     touched = false
     initial = ''
     if (open) {
@@ -66,9 +66,16 @@ watch(
           : null
       await nextTick()
       captureInitial()
-    } else {
+    } else if (wasOpen) {
       await nextTick()
-      if (opener?.isConnected) opener.focus()
+      if (props.open) return
+      if (opener?.isConnected && !opener.matches(':disabled')) opener.focus({ preventScroll: true })
+      else
+        globalThis.document
+          .querySelector<HTMLElement>(
+            '.workspace-content :is(button:not(:disabled),input:not(:disabled),a[href])',
+          )
+          ?.focus({ preventScroll: true })
     }
   },
   { immediate: true, flush: 'post' },
@@ -179,6 +186,37 @@ defineExpose({ close, closeForRoute: canClose })
   }
   .workspace-drawer .el-drawer__body {
     padding: 20px;
+  }
+}
+
+.workspace-drawer.el-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+  overflow: hidden;
+}
+.workspace-drawer:is(.el-dialog, .el-drawer)
+  :is(.el-dialog__header, .el-dialog__footer, .el-drawer__header, .el-drawer__footer) {
+  flex: none;
+}
+.workspace-drawer:is(.el-dialog, .el-drawer) :is(.el-dialog__body, .el-drawer__body) {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 16px;
+  overflow-wrap: anywhere;
+}
+@media (max-height: 390px) {
+  .workspace-drawer.el-dialog,
+  .workspace-drawer.el-drawer {
+    display: block;
+    max-height: calc(100dvh - 12px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .workspace-drawer:is(.el-dialog, .el-drawer) :is(.el-dialog__body, .el-drawer__body) {
+    overflow: visible;
   }
 }
 </style>

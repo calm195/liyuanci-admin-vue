@@ -482,6 +482,7 @@ export function useWhisperReports() {
     options,
     valid,
     refresh,
+    reloadPage: () => loadList(null, currentPage.value),
     more,
     openCase,
     close,

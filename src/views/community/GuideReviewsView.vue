@@ -355,7 +355,7 @@ useAutomaticRefresh(
           </select>
         </label>
       </div>
-      <p v-if="busy" role="status">正在读取审核记录…</p>
+      <p v-if="busy && !reviews.length && !comments.length" role="status">正在读取审核记录…</p>
       <p
         v-if="!busy && !awaiting && !error && !reviews.length && !comments.length"
         class="experience-empty"

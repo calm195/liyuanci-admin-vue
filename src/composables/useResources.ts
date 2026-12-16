@@ -182,13 +182,15 @@ export function useResources() {
     pageNumber.value = target
     return load()
   }
-  async function load() {
+  async function load(automatic = false) {
     listRequest.abort()
     const request = new AbortController()
     listRequest = request
     busy.value = true
-    items.value = []
-    next.value = null
+    if (!automatic) {
+      items.value = []
+      next.value = null
+    }
     error.value = ''
     await workspace.run(
       (signal) =>
@@ -638,6 +640,7 @@ export function useResources() {
     dirty,
     workspace,
     search,
+    reloadPage: () => load(true),
     page,
     pageNumber,
     total,

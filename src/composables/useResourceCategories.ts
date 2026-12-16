@@ -99,14 +99,16 @@ export function useResourceCategories() {
     pageNumber.value = target
     return load()
   }
-  async function load() {
+  async function load(automatic = false) {
     listRequest.abort()
     const request = new AbortController()
     listRequest = request
     busy.value = true
     error.value = ''
-    items.value = []
-    next.value = null
+    if (!automatic) {
+      items.value = []
+      next.value = null
+    }
     await workspace.run(
       (signal) =>
         client.categories(
@@ -341,6 +343,7 @@ export function useResourceCategories() {
     dirty,
     workspace,
     search,
+    reloadPage: () => load(true),
     page,
     pageNumber,
     total,

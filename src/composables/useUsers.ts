@@ -49,12 +49,14 @@ export function useUsers() {
     error.value = ''
     notice.value = ''
   }
-  async function load() {
+  async function load(automatic = false) {
     listRequest.abort()
     const current = new AbortController()
     listRequest = current
-    items.value = []
-    next.value = null
+    if (!automatic) {
+      items.value = []
+      next.value = null
+    }
     busy.value = true
     error.value = ''
     await workspace.run(
@@ -133,6 +135,7 @@ export function useUsers() {
     dirty,
     workspace,
     search,
+    reloadPage: () => load(true),
     page,
     refreshRestrictions,
   }

@@ -174,11 +174,13 @@ export function useCrisisReview() {
       return '案件不存在、证据已不可访问或危机接口尚未装配，请联系后端核对'
     return reviewErrorMessage(cause)
   }
-  async function loadList() {
+  async function loadList(automatic = false) {
     listBusy.value = true
     listError.value = ''
-    items.value = []
-    nextCursor.value = null
+    if (!automatic) {
+      items.value = []
+      nextCursor.value = null
+    }
     await workspace.run(
       (signal) => client.list(cursor.value, signal, currentPage.value),
       (page) => {
@@ -442,6 +444,7 @@ export function useCrisisReview() {
     eventLabel,
     hideEvidence,
     loadList,
+    reloadPage: () => loadList(true),
     refresh,
     page,
     loadTimeline,

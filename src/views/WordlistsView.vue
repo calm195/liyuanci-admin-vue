@@ -370,7 +370,7 @@ useAutomaticRefresh(
     <template v-if="workspace.allowed()">
       <FloatingNotice v-if="notice" :message="notice" tone="info">{{ notice }}</FloatingNotice>
       <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
-      <p v-if="busy" role="status">正在读取词库版本…</p>
+      <p v-if="busy && !heads.length" role="status">正在读取词库版本…</p>
       <div class="workflow-grid wordlist-grid">
         <section class="experience-panel wordlist-kinds" aria-labelledby="wordlist-choices">
           <h2 id="wordlist-choices">选择词库</h2>

@@ -224,7 +224,7 @@ useAutomaticRefresh(
           {{ option.label }}
         </button>
       </div>
-      <p v-if="busy" role="status">正在读取治理对象…</p>
+      <p v-if="busy && !guides.length && !comments.length" role="status">正在读取治理对象…</p>
       <p v-if="!busy && !error && !guides.length && !comments.length" class="experience-empty">
         暂无可处置的对象
       </p>

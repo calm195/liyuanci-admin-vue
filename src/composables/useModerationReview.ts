@@ -172,11 +172,13 @@ export function useModerationReview() {
     listBusy.value = false
     listError.value = ''
   }
-  async function loadList() {
+  async function loadList(automatic = false) {
     listBusy.value = true
     listError.value = ''
-    items.value = []
-    nextCursor.value = null
+    if (!automatic) {
+      items.value = []
+      nextCursor.value = null
+    }
     await workspace.run(
       (signal) =>
         pageNumber.value > 1 && cursor.value === null
@@ -400,6 +402,7 @@ export function useModerationReview() {
     stateLabel,
     refresh,
     loadList,
+    reloadPage: () => loadList(true),
     page,
     openCase,
     close,

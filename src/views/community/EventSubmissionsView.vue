@@ -170,7 +170,7 @@ useAutomaticRefresh(
           </select>
         </label>
       </div>
-      <p v-if="busy" role="status">正在读取稿件…</p>
+      <p v-if="busy && !items.length" role="status">正在读取稿件…</p>
       <template v-else-if="!items.length && !error">
         <p v-if="hasSubmissions === false" class="experience-empty">活动尚未收稿</p>
         <p v-else-if="hasSubmissions" class="experience-empty">该状态下暂无稿件</p>

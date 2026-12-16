@@ -159,14 +159,16 @@ async function references() {
     },
   )
 }
-async function load() {
+async function load(automatic = false) {
   listRequest.abort()
   listRequest = new AbortController()
   const current = listRequest
   busy.value = true
   listError.value = ''
-  rows.value = []
-  total.value = 0
+  if (!automatic) {
+    rows.value = []
+    total.value = 0
+  }
   let credits: number | undefined
   if (props.section === 'courses') {
     try {
@@ -367,7 +369,7 @@ onMounted(() => {
   void openRouteRecord()
 })
 useAutomaticRefresh(
-  () => load(),
+  () => load(true),
   () => workspace.allowed() && !busy.value && !editor.value && !pending.value,
 )
 </script>
@@ -520,7 +522,7 @@ useAutomaticRefresh(
           >
         </div>
         <p v-if="listError" role="alert">{{ listError }}</p>
-        <p v-else-if="busy" role="status">正在查询…</p>
+        <p v-else-if="busy && !rows.length" role="status">正在查询…</p>
         <p v-else-if="!rows.length" class="experience-empty">
           暂无符合条件的{{ catalogNames[section] }}
         </p>

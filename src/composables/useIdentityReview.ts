@@ -160,6 +160,7 @@ export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
   async function loadList(
     cursor: string | null = currentCursor.value,
     numbered = cursor === null ? pageNumber.value : 1,
+    automatic = false,
   ) {
     if (!allowed()) return clearAll()
     listController?.abort()
@@ -169,8 +170,10 @@ export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
     if (cursor === null) pageNumber.value = numbered
     listBusy.value = true
     listError.value = ''
-    items.value = []
-    nextCursor.value = null
+    if (!automatic) {
+      items.value = []
+      nextCursor.value = null
+    }
     try {
       const result = filters.value
         ? await client.list(cursor, controller.signal, view.value, numbered, filters.value)
@@ -414,6 +417,7 @@ export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
     clearCase,
     loadList,
     refreshList,
+    reloadPage: () => loadList(undefined, undefined, true),
     search,
     nextPage,
     previousPage,

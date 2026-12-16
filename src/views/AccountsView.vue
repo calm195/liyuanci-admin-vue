@@ -96,6 +96,7 @@ watch(
 )
 function create() {
   if (!canOperate() || uncertain.value) return
+  workspace.cancel()
   resetForm()
   editorOpen.value = true
   error.value = ''
@@ -107,6 +108,7 @@ function closeEditor() {
 }
 function edit(account: AdminAccount, permissions = false) {
   if (!canOperate() || uncertain.value) return
+  workspace.cancel()
   resetForm()
   selected.value = { ...account, roles: [...account.roles] }
   selectedRoles.value = [...account.roles]
@@ -116,17 +118,25 @@ function edit(account: AdminAccount, permissions = false) {
   error.value = ''
   notice.value = ''
 }
-async function load(target: string | null = null, previous: (string | null)[] = [], numbered = 1) {
+async function load(
+  target: string | null = null,
+  previous: (string | null)[] = [],
+  numbered = 1,
+  automatic = false,
+) {
   if (!canOperate() || uncertain.value) return
-  busy.value = true
-  error.value = ''
-  resetForm()
-  items.value = []
-  nextCursor.value = null
+  workspace.cancel()
+  busy.value = !automatic
+  if (!automatic) {
+    error.value = ''
+    resetForm()
+  }
   await workspace.run(
     (signal) =>
       numbered > 1 ? client.list(target, signal, numbered) : client.list(target, signal),
     (page) => {
+      if (automatic && editorOpen.value) return
+      error.value = ''
       items.value = page.items
       total.value = page.total ?? null
       pageNumber.value = page.page ?? previous.length + 1
@@ -255,13 +265,8 @@ onMounted(() => {
 })
 const { feedback: readFeedback } = useOperationFeedback(() => Boolean(error.value))
 useAutomaticRefresh(
-  () => load(),
-  () =>
-    workspace.allowed() &&
-    !busy.value &&
-    !editorOpen.value &&
-    !uncertain.value &&
-    pageNumber.value === 1,
+  () => load(cursor.value, history.value, cursor.value === null ? pageNumber.value : 1, true),
+  () => workspace.allowed() && !busy.value && !editorOpen.value && !uncertain.value,
 )
 </script>
 
@@ -289,7 +294,7 @@ useAutomaticRefresh(
         <div class="experience-toolbar">
           <span class="experience-muted">账号、角色与当前版本</span>
         </div>
-        <p v-if="busy" role="status">正在处理…</p>
+        <p v-if="busy && !items.length" role="status">正在处理…</p>
         <p v-else-if="!items.length" class="experience-empty">暂无后台账号</p>
         <div v-if="items.length" class="business-table">
           <table>

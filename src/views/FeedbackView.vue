@@ -209,7 +209,7 @@ useAutomaticRefresh(
             </button>
           </div>
         </div>
-        <p v-if="listBusy" role="status">正在读取反馈…</p>
+        <p v-if="listBusy && !items.length" role="status">正在读取反馈…</p>
         <p v-else-if="listError" role="alert">{{ listError }}</p>
         <p v-else-if="!items.length" class="experience-empty">
           暂无{{ status === 'pending' ? '待处理' : '已处理' }}反馈

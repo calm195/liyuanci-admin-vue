@@ -63,6 +63,7 @@ const {
   clearCase,
   loadList,
   refreshList,
+  reloadPage,
   search,
   nextPage,
   previousPage,
@@ -113,7 +114,7 @@ function resizePage(size: number) {
   return refreshList()
 }
 useAutomaticRefresh(
-  () => refreshList(),
+  reloadPage,
   () =>
     allowed() &&
     !listBusy.value &&
@@ -224,15 +225,15 @@ useAutomaticRefresh(
             <button type="button" @click="resetSearch">重置</button>
           </div>
         </form>
-        <p v-if="listBusy" role="status">正在加载案件…</p>
-        <FloatingNotice v-else-if="listError" :message="listError" tone="error">
+        <p v-if="listBusy && !items.length" role="status">正在加载案件…</p>
+        <FloatingNotice v-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
           <button :disabled="editorOpen" @click="runRead(() => loadList())">重试列表</button>
         </FloatingNotice>
         <p v-else-if="!items.length" class="experience-empty">
           {{ history ? (filtered ? '没有符合条件的审核记录' : '暂无审核历史') : '暂无待审核案件' }}
         </p>
-        <div v-else class="business-table">
+        <div v-if="items.length" class="business-table">
           <table>
             <thead>
               <tr>

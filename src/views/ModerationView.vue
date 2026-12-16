@@ -50,6 +50,7 @@ const {
   stateLabel,
   refresh,
   loadList,
+  reloadPage,
   page,
   openCase,
   close,
@@ -84,7 +85,7 @@ function resizePage(size: number) {
   return refresh()
 }
 useAutomaticRefresh(
-  () => loadList(),
+  reloadPage,
   () =>
     workspace.allowed() &&
     !listBusy.value &&
@@ -173,15 +174,15 @@ useAutomaticRefresh(
         <p class="moderation-query-note">
           默认展示需要人工审核的案件；全部状态下，需要审核的案件在所有分页中优先展示。
         </p>
-        <p v-if="listBusy" role="status">正在加载案件…</p>
-        <FloatingNotice v-else-if="listError" :message="listError" tone="error">
+        <p v-if="listBusy && !items.length" role="status">正在加载案件…</p>
+        <FloatingNotice v-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
           <button :disabled="writing || editorOpen" @click="runRead(() => loadList())">
             重试列表
           </button>
         </FloatingNotice>
         <p v-else-if="!items.length" class="experience-empty">当前筛选下暂无审核案件</p>
-        <div v-else class="business-table">
+        <div v-if="items.length" class="business-table">
           <table>
             <thead>
               <tr>

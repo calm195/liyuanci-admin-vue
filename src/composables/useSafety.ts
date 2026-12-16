@@ -219,10 +219,12 @@ export function useSafety(mode: SafetyMode, initialCase?: string, initialResolve
     notice.value = ''
     receipt.value = null
   }
-  async function loadList() {
+  async function loadList(automatic = false) {
     busy.value = true
-    items.value = []
-    nextCursor.value = null
+    if (!automatic) {
+      items.value = []
+      nextCursor.value = null
+    }
     listError.value = ''
     await workspace.run<CursorPage<SafetySummary | AppealSummary>>(
       (signal) =>
@@ -649,6 +651,7 @@ export function useSafety(mode: SafetyMode, initialCase?: string, initialResolve
     resolvedOnly,
     filterReports,
     loadList,
+    reloadPage: () => loadList(true),
     page,
     open,
     openPenaltyFromReceipt,

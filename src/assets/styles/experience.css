@@ -6,7 +6,7 @@
   line-height: 1.6;
   min-width: 0;
 }
-.experience-page:not(.el-drawer) {
+.experience-page:not(.el-drawer, .el-dialog) {
   display: grid;
   gap: 22px;
 }

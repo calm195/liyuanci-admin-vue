@@ -101,11 +101,13 @@ export function useContentManagement(kind: () => ContentKind) {
     )
   }
 
-  async function load() {
+  async function load(automatic = false) {
     selected.value = null
     detail.value = null
-    items.value = []
-    next.value = null
+    if (!automatic) {
+      items.value = []
+      next.value = null
+    }
     await run(
       (signal) =>
         client.list(
@@ -295,6 +297,7 @@ export function useContentManagement(kind: () => ContentKind) {
     error,
     notice,
     search,
+    reloadPage: () => load(true),
     page,
     pageNumber,
     total,

@@ -289,7 +289,7 @@ useAutomaticRefresh(
         </label>
         <button type="submit" :disabled="busy || awaiting">搜索</button>
       </form>
-      <p v-if="busy && !picking" role="status">正在读取攻略排行…</p>
+      <p v-if="busy && !picking && !rows.length" role="status">正在读取攻略排行…</p>
       <p v-if="!rows.length && !busy && !error" class="experience-empty">
         暂无符合条件的攻略。可切换筛选，或通过审核后再设置推荐。
       </p>

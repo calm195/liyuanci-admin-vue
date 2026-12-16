@@ -407,6 +407,7 @@ export function useWhisperReviews() {
     canEscalate,
     valid,
     refresh,
+    reloadPage: () => loadList(null, currentPage.value),
     more,
     openCase,
     close,

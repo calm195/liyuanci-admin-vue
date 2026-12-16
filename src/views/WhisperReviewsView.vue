@@ -48,6 +48,7 @@ const {
   canEscalate,
   valid,
   refresh,
+  reloadPage,
   more,
   openCase,
   close,
@@ -62,7 +63,7 @@ const { feedback: readFeedback } = useOperationFeedback(
   () => Boolean(error.value) || Boolean(listError.value),
 )
 useAutomaticRefresh(
-  () => refresh(),
+  reloadPage,
   () =>
     workspace.allowed() &&
     !listBusy.value &&
@@ -120,7 +121,7 @@ useAutomaticRefresh(
         <div class="experience-toolbar">
           <h2 class="experience-list-title">审核案件</h2>
         </div>
-        <p v-if="listBusy" role="status">正在加载案件…</p>
+        <p v-if="listBusy && !items.length" role="status">正在加载案件…</p>
         <FloatingNotice v-if="listError" :message="listError" tone="error">
           {{ listError }}
           <button

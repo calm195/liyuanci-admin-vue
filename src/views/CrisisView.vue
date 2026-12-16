@@ -58,6 +58,7 @@ const {
   eventLabel,
   hideEvidence,
   loadList,
+  reloadPage,
   refresh,
   page,
   loadTimeline,
@@ -72,7 +73,7 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() =>
   Boolean(error.value || listError.value || workError.value || timelineError.value),
 )
 useAutomaticRefresh(
-  () => loadList(),
+  reloadPage,
   () =>
     workspace.allowed() &&
     !listBusy.value &&
@@ -133,13 +134,13 @@ useAutomaticRefresh(
         <div class="experience-toolbar">
           <h2 class="experience-list-title">危机案件</h2>
         </div>
-        <p v-if="listBusy" role="status">正在读取危机案件…</p>
-        <FloatingNotice v-else-if="listError" :message="listError" tone="error">
+        <p v-if="listBusy && !items.length" role="status">正在读取危机案件…</p>
+        <FloatingNotice v-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
           <button :disabled="editorOpen" @click="runRead(() => loadList())">重试列表</button>
         </FloatingNotice>
         <p v-else-if="!items.length" class="experience-empty">暂无危机案件</p>
-        <div v-else class="business-table">
+        <div v-if="items.length" class="business-table">
           <table>
             <thead>
               <tr>

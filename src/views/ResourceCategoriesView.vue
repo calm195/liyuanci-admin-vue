@@ -37,6 +37,7 @@ const {
   dirty,
   workspace,
   search,
+  reloadPage,
   page,
   pageNumber,
   total,
@@ -91,7 +92,7 @@ function resizePage(size: number) {
   return search()
 }
 useAutomaticRefresh(
-  () => search(),
+  reloadPage,
   () =>
     workspace.allowed() &&
     !busy.value &&
@@ -156,9 +157,9 @@ useAutomaticRefresh(
         <FloatingNotice v-if="notice" :message="notice" tone="info">{{ notice }}</FloatingNotice>
         <div class="study-result">
           <h2>查询结果</h2>
-          <small v-if="!busy && !error && total !== null">共 {{ total }} 条</small>
+          <small v-if="total !== null">共 {{ total }} 条</small>
         </div>
-        <p v-if="busy" role="status">正在读取分类…</p>
+        <p v-if="busy && !items.length" role="status">正在读取分类…</p>
         <p v-else-if="!error && !items.length" class="experience-empty">暂无符合条件的分类</p>
         <div
           v-if="items.length"

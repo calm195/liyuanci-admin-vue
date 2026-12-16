@@ -74,6 +74,7 @@ const {
   error,
   notice,
   search,
+  reloadPage,
   page,
   pageNumber,
   total,
@@ -98,7 +99,7 @@ watch(
 onBeforeRouteLeave(() => !visibilityPending.value)
 onBeforeRouteUpdate(() => !visibilityPending.value)
 useAutomaticRefresh(
-  () => search(),
+  reloadPage,
   () =>
     workspace.allowed() &&
     !busy.value &&
@@ -173,7 +174,7 @@ useAutomaticRefresh(
         </form>
         <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
         <FloatingNotice v-if="notice" :message="notice" tone="info">{{ notice }}</FloatingNotice>
-        <p v-if="busy" role="status">正在加载内容…</p>
+        <p v-if="busy && !items.length" role="status">正在加载内容…</p>
         <p v-if="!busy && !error && !items.length" class="experience-empty">
           {{ next ? '当前页没有符合条件的内容，可继续查看下一页。' : '未找到符合条件的内容。' }}
         </p>

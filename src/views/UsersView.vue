@@ -31,6 +31,7 @@ const {
   dirty,
   workspace,
   search,
+  reloadPage,
   page,
   refreshRestrictions,
 } = useUsers()
@@ -86,7 +87,7 @@ function resizePage(size: number) {
   return search()
 }
 useAutomaticRefresh(
-  () => search(),
+  reloadPage,
   () =>
     workspace.allowed() &&
     !busy.value &&
@@ -136,7 +137,7 @@ useAutomaticRefresh(
         </form>
         <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
         <FloatingNotice v-if="notice" :message="notice" tone="info">{{ notice }}</FloatingNotice>
-        <p v-if="busy" role="status">正在查询用户…</p>
+        <p v-if="busy && !items.length" role="status">正在查询用户…</p>
         <p v-else-if="!error && !items.length" class="experience-empty">未找到符合条件的用户</p>
         <div v-else-if="items.length" class="business-table">
           <table>
