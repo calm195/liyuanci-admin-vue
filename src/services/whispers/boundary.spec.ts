@@ -20,6 +20,13 @@ function example(name: string): unknown {
 }
 
 describe('WA-01 版本、隐私和响应边界', () => {
+  it('接受只提供本人关怀投递的危机详情，继续校验旧通知状态', () => {
+    const original = P.parseCrisisDetail(example('whisperAdminCrisisGet'))
+    const { staff_delivery, ...current } = original
+    expect(staff_delivery).toBe('pending')
+    expect(P.parseCrisisDetail(current)).toEqual(current)
+    expect(() => P.parseCrisisDetail({ ...current, staff_delivery: 'sent' })).toThrow()
+  })
   it.each([
     'published',
     'nickname_activated',

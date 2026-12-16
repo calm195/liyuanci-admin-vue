@@ -230,8 +230,12 @@ useAutomaticRefresh(
             <section aria-label="危机投递状态">
               <h3>投递状态</h3>
               <p>关怀消息：{{ whisperDeliveryLabels(detail.care_delivery) }}</p>
-              <p>工作人员通知：{{ whisperDeliveryLabels(detail.staff_delivery) }}</p>
-              <p>仅重试仍有效的失败待办，不会恢复已取消通知。</p>
+              <p v-if="detail.staff_delivery">
+                工作人员通知：{{ whisperDeliveryLabels(detail.staff_delivery) }}
+              </p>
+              <p v-if="options.includes('retry_notification')">
+                仅重试仍有效的失败待办，不会恢复已取消通知。
+              </p>
             </section>
             <section aria-label="危机时间线">
               <h3>时间线</h3>

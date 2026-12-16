@@ -188,6 +188,17 @@ afterEach(() => {
 })
 
 describe('WA-04 REQ-017/018/019 悄悄话危机', () => {
+  it('仅有本人关怀投递的结案可回看正文和时间线，不提供后续处置', async () => {
+    const { staff_delivery, ...current } = first
+    expect(staff_delivery).toBe('pending')
+    mocks.whisperAdminCrisisGet.mockResolvedValueOnce({ ...current, status: 'resolved' })
+    await open()
+    expect(view().text()).toContain(current.body)
+    expect(view().text()).toContain('关怀消息：已投递')
+    expect(view().text()).not.toContain('工作人员通知')
+    expect(hasButton('危机结案')).toBe(false)
+    expect(hasButton('重试有效通知')).toBe(false)
+  })
   it('未认证身份即使出现学号也不展示，空时间线和取消投递有明确反馈', async () => {
     await flushPromises()
     mocks.whisperAdminCrisisGet.mockResolvedValueOnce({

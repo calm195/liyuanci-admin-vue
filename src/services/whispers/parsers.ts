@@ -109,7 +109,15 @@ export function parseCrisisDetail(value: unknown): T.CrisisDetail {
     }),
     timeline: array(data['timeline'], (item) => parseTimelineEntry(item), false),
     care_delivery: choice(data['care_delivery'], ['pending', 'delivered', 'cancelled']),
-    staff_delivery: choice(data['staff_delivery'], ['pending', 'delivered', 'cancelled']),
+    ...(data['staff_delivery'] === undefined
+      ? {}
+      : {
+          staff_delivery: choice(data['staff_delivery'], [
+            'pending',
+            'delivered',
+            'cancelled',
+          ] as const),
+        }),
   }
 }
 

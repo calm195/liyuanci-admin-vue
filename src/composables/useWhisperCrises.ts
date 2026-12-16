@@ -52,9 +52,20 @@ export function useWhisperCrises() {
   )
   const options = computed(() => {
     const current = detail.value
-    if (!current || !workspace.allowed()) return []
+    if (
+      !current ||
+      current.status === 'resolved' ||
+      current.status === 'false_positive' ||
+      !workspace.allowed()
+    )
+      return []
     const result: (CrisisCommand['action'] | 'false_positive')[] = []
-    if (current.allowed_actions.includes('whisperAdminCrisisAct')) result.push(...crisisActions)
+    if (current.allowed_actions.includes('whisperAdminCrisisAct'))
+      result.push(
+        ...crisisActions.filter(
+          (action) => action !== 'retry_notification' || current.staff_delivery !== undefined,
+        ),
+      )
     if (current.allowed_actions.includes('whisperAdminCrisisFalsePositive'))
       result.push('false_positive')
     return result

@@ -53,7 +53,7 @@ export interface CrisisDetail {
   evidence_scope_id: string
   timeline: TimelineEntry[]
   care_delivery: 'pending' | 'delivered' | 'cancelled'
-  staff_delivery: 'pending' | 'delivered' | 'cancelled'
+  staff_delivery?: 'pending' | 'delivered' | 'cancelled'
 }
 
 export interface CrisisSummary {
