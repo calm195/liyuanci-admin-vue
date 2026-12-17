@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useAutoSearch } from '@/composables/useAutoSearch'
+import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { describeUnconfirmedOperation } from '@/services/operation-result'
@@ -13,6 +15,9 @@ import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import { ApiError } from '@/services/admin'
 import {
   caseDecisions,
+  commentSources,
+  type CaseRef,
+  type SourceFilter,
   commentStates,
   createCommentGovernanceClient,
   type CaseDecision,
@@ -22,7 +27,16 @@ import {
 } from '@/services/learning-comments'
 import { displayBeijingTime } from '@/utils/admin-time'
 
-const props = defineProps<{ kind: QueueKind }>()
+const props = withDefaults(defineProps<{ kind: QueueKind; initialSource?: SourceFilter }>(), {
+  initialSource: 'offering',
+})
+const source = ref<SourceFilter>(props.initialSource)
+const sourceTitle = computed(() =>
+  source.value === 'all' ? '课程评论' : commentSources[source.value],
+)
+const keyword = ref('')
+const appliedKeyword = ref('')
+const tooLong = computed(() => Array.from(keyword.value.trim()).length > 50)
 const review = computed(() => props.kind === 'comments')
 const all = ref(false),
   page = ref(1),
@@ -33,7 +47,7 @@ const items = shallowRef<LearningCommentCase[]>([]),
 const reviewOpen = ref(false)
 const reviewRetry = ref<HTMLButtonElement | null>(null)
 watch(reviewRetry, (button) => button?.focus(), { flush: 'post' })
-const selected = ref(''),
+const selected = shallowRef<CaseRef | null>(null),
   reason = ref(''),
   stale = ref(false)
 const listError = ref(''),
@@ -46,6 +60,14 @@ const listing = ref(false),
 const commands = useLearningCommentCommands()
 const pending = computed(() => commands.pending[props.kind])
 const locked = computed(() => writing.value || !!pending.value)
+const decisionBlocked = computed(
+  () =>
+    locked.value ||
+    loading.value ||
+    !!detailError.value ||
+    stale.value ||
+    !detail.value?.reviewable,
+)
 let listSerial = 0,
   detailSerial = 0
 const workspace = useAdminWorkspace(
@@ -55,7 +77,9 @@ const workspace = useAdminWorkspace(
     items.value = []
     detail.value = null
     total.value = 0
-    selected.value = ''
+    selected.value = null
+    keyword.value = ''
+    appliedKeyword.value = ''
     reason.value = ''
     reviewOpen.value = false
     receipt.value = ''
@@ -90,10 +114,18 @@ function closeReview() {
   reviewOpen.value = false
   reason.value = ''
 }
-function resetDetail(id = '') {
+const confirmChange = useUnsavedChanges(
+  () => !review.value && !!reason.value,
+  '放弃当前举报的处理说明？',
+  { busy: () => !review.value && locked.value },
+)
+function sameCase(a: CaseRef, b: CaseRef | null) {
+  return a.id === b?.id && a.source === b.source
+}
+function resetDetail(target: CaseRef | null = null) {
   ++detailSerial
   detail.value = null
-  selected.value = id
+  selected.value = target
   reason.value = ''
   reviewOpen.value = false
   detailError.value = ''
@@ -101,26 +133,28 @@ function resetDetail(id = '') {
   stale.value = false
   loading.value = false
 }
-function removeUnavailable(id: string) {
-  if (items.value.some((item) => item.id === id)) {
-    items.value = items.value.filter((item) => item.id !== id)
+function removeUnavailable(target: CaseRef) {
+  if (items.value.some((item) => sameCase(item, target))) {
+    items.value = items.value.filter((item) => !sameCase(item, target))
     total.value = Math.max(0, total.value - 1)
   }
-  resetDetail(id)
+  resetDetail(target)
 }
-async function open(id: string) {
-  resetDetail(id)
+async function open(target: CaseRef) {
+  const draft = !review.value && sameCase(target, selected.value) ? reason.value : ''
+  resetDetail(target)
+  reason.value = draft
   receipt.value = ''
   const owner = detailSerial
   loading.value = true
   await workspace.run(
-    (signal) => client.detail(props.kind, id, signal),
+    (signal) => client.detail(props.kind, target, signal),
     (result) => {
       if (owner === detailSerial) detail.value = result
     },
     (cause) => {
       if (owner !== detailSerial) return
-      if (cause instanceof ApiError && cause.status === 404) removeUnavailable(id)
+      if (cause instanceof ApiError && cause.status === 404) removeUnavailable(target)
       detailError.value = reviewErrorMessage(cause)
     },
     () => {
@@ -130,10 +164,12 @@ async function open(id: string) {
 }
 async function load(selectFirst: boolean) {
   const owner = ++listSerial
+  const search = appliedKeyword.value
   listError.value = ''
   listing.value = true
   await workspace.run(
-    (signal) => client.list(props.kind, all.value, page.value, size.value, signal),
+    (signal) =>
+      client.list(props.kind, source.value, all.value, page.value, size.value, signal, search),
     async (result) => {
       if (owner !== listSerial) return
       const last = Math.max(1, Math.ceil(result.total / result.page_size))
@@ -146,8 +182,8 @@ async function load(selectFirst: boolean) {
       total.value = result.total
       page.value = result.page
       if (selectFirst) {
-        const id = pending.value?.id ?? result.items[0]?.id
-        if (id) await open(id)
+        const target = pending.value ?? result.items[0]
+        if (target) await open(target)
         else resetDetail()
       }
     },
@@ -155,7 +191,10 @@ async function load(selectFirst: boolean) {
       if (owner === listSerial) {
         items.value = []
         total.value = 0
-        listError.value = reviewErrorMessage(cause)
+        listError.value =
+          search && cause instanceof ApiError && cause.status === 400
+            ? '检索范围过大，请先按评论对象或处理状态缩小范围。'
+            : reviewErrorMessage(cause)
       }
     },
     () => {
@@ -169,7 +208,7 @@ async function refresh() {
   await load(false)
   if (!snapshot || owner !== detailSerial || !workspace.allowed()) return
   await workspace.run(
-    (signal) => client.detail(props.kind, snapshot.id, signal),
+    (signal) => client.detail(props.kind, snapshot, signal),
     (latest) => {
       if (owner !== detailSerial || detail.value !== snapshot) return
       if (
@@ -181,27 +220,62 @@ async function refresh() {
     },
     (cause) => {
       if (owner !== detailSerial || detail.value !== snapshot) return
-      if (cause instanceof ApiError && cause.status === 404) removeUnavailable(snapshot.id)
+      if (cause instanceof ApiError && cause.status === 404) removeUnavailable(snapshot)
       detailError.value = reviewErrorMessage(cause)
     },
     () => {},
   )
 }
-function filter(showAll: boolean, target = 1) {
-  if (locked.value) return
+async function selectCase(target: CaseRef | null) {
+  if (!target || locked.value) return
+  // 同一来源、同一案件只重新核对版本，保留尚未提交的处理说明。
+  if (!sameCase(target, selected.value) && !(await confirmChange())) return
+  if (!workspace.allowed()) return
+  return run(() => open(target))
+}
+const automatic = useAutoSearch(
+  () => filter(all.value),
+  () =>
+    workspace.allowed() &&
+    !locked.value &&
+    !reviewOpen.value &&
+    !reason.value &&
+    appliedKeyword.value !== keyword.value.trim(),
+)
+async function filter(
+  showAll: boolean,
+  target = 1,
+  next = source.value,
+  pageSize = size.value,
+  reset = false,
+) {
+  automatic.cancel()
+  if (locked.value || (!reset && tooLong.value) || !(await confirmChange()) || !workspace.allowed())
+    return
+  const search = reset ? '' : keyword.value.trim()
+  if (search !== appliedKeyword.value) target = 1
+  appliedKeyword.value = search
+  keyword.value = search
+  source.value = next
+  size.value = pageSize
+  items.value = []
+  total.value = 0
   all.value = showAll
   page.value = target
   resetDetail()
   receipt.value = ''
   return run(() => load(true))
 }
-function resizePage(value: number) {
-  size.value = value
-  return filter(all.value)
+function changeSource(event: Event) {
+  const select = event.target
+  if (!(select instanceof HTMLSelectElement)) return
+  const next = select.value
+  select.value = source.value
+  if (next === 'all' || next === 'course' || next === 'offering') return filter(all.value, 1, next)
 }
 function makeDecision(decision: CaseDecision) {
   const current = detail.value
-  if (!current?.reviewable || locked.value || stale.value || !workspace.allowed()) return
+  if (!current || decisionBlocked.value || !workspace.allowed()) return
   const text = reason.value.trim()
   if ((decision === 'rejected' || decision === 'offline') && !text) {
     decisionError.value = '请先填写处理原因。'
@@ -216,7 +290,7 @@ function makeDecision(decision: CaseDecision) {
     decision === 'dismissed' || decision === 'offline'
       ? { ...common, decision, content_version: current.comment.version }
       : { ...common, decision }
-  commands.save(props.kind, current.id, body)
+  commands.save(props.kind, current, body)
   return send()
 }
 async function send() {
@@ -226,15 +300,18 @@ async function send() {
   decisionError.value = ''
   receipt.value = ''
   await workspace.run(
-    (signal) => client.decide(props.kind, command.id, command.body, command.key, signal),
+    (signal) => client.decide(props.kind, command, command.body, command.key, signal),
     async (result) => {
       commands.clear(props.kind)
       reviewOpen.value = false
       detail.value = result
-      selected.value = result.id
+      selected.value = result
       stale.value = false
       reason.value = ''
-      receipt.value = caseDecisions[command.body.decision] + '已完成'
+      receipt.value =
+        result.comment.status === 'withdrawn'
+          ? '原决定已核实，评论现已撤回。'
+          : caseDecisions[command.body.decision] + '已完成'
       await load(false)
     },
     (cause) => {
@@ -246,7 +323,7 @@ async function send() {
       ) {
         commands.clear(props.kind)
         if (cause.status === 404) {
-          removeUnavailable(command.id)
+          removeUnavailable(command)
           detailError.value = reviewErrorMessage(cause)
         }
         stale.value = cause.status === 409
@@ -273,8 +350,19 @@ useAutomaticRefresh(
 )
 </script>
 <template>
-  <main v-if="workspace.allowed()" class="experience-page workflow" aria-label="授课体验评论治理">
-    <WorkspaceHeading :title="review ? '授课体验评论复核' : '授课体验举报处置'" />
+  <main
+    v-if="workspace.allowed()"
+    class="experience-page workflow"
+    :aria-label="sourceTitle + '治理'"
+  >
+    <WorkspaceHeading
+      :title="sourceTitle + (review ? '复核' : '举报处置')"
+      :description="
+        initialSource === 'all'
+          ? '按评论对象和状态筛选。课程短评针对整门课，授课体验对应具体任课老师。'
+          : ''
+      "
+    />
     <FloatingNotice
       v-if="feedback.message"
       :message="feedback.message"
@@ -287,8 +375,43 @@ useAutomaticRefresh(
       :message="decisionError"
       :tone="pending ? 'uncertain' : 'warning'"
     />
+    <form
+      class="experience-panel experience-filters comment-filters"
+      role="search"
+      aria-label="检索评论"
+      @submit.prevent="filter(all)"
+    >
+      <label
+        >关键词
+        <input
+          v-model="keyword"
+          type="search"
+          autocomplete="off"
+          placeholder="课程、老师或正文"
+          :aria-invalid="tooLong"
+          :disabled="locked"
+          @input="automatic.input"
+          @compositionstart="automatic.start"
+          @compositionend="automatic.end"
+        />
+      </label>
+      <label v-if="initialSource === 'all'"
+        >评论对象
+        <select :value="source" aria-label="评论对象" :disabled="locked" @change="changeSource">
+          <option value="all">全部对象</option>
+          <option v-for="(label, code) in commentSources" :key="code" :value="code">
+            {{ label }}
+          </option>
+        </select>
+      </label>
+      <button class="business-primary" type="submit" :disabled="locked || tooLong">查询</button>
+      <button type="button" :disabled="locked" @click="filter(false, 1, initialSource, size, true)">
+        重置
+      </button>
+      <p v-if="tooLong" role="alert">关键词最多 50 个字符。</p>
+    </form>
     <div class="comment-grid">
-      <section class="experience-panel" aria-label="授课体验案件列表" :aria-busy="listing">
+      <section class="experience-panel" :aria-label="sourceTitle + '案件列表'" :aria-busy="listing">
         <div class="queue-head">
           <h2>{{ review ? '复核队列' : '举报队列' }}</h2>
         </div>
@@ -299,16 +422,23 @@ useAutomaticRefresh(
           <button :aria-pressed="all" :disabled="locked" @click="filter(true)">全部记录</button>
         </div>
         <p v-if="listError" role="alert">{{ listError }}</p>
-        <p v-else-if="!items.length">{{ listing ? '正在读取队列…' : '当前队列为空' }}</p>
+        <p v-else-if="!items.length">
+          {{ listing ? '正在读取队列…' : appliedKeyword ? '没有符合条件的评论' : '当前队列为空' }}
+        </p>
         <ul v-else class="queue-list">
-          <li v-for="item in items" :key="item.id">
+          <li v-for="item in items" :key="item.source + item.id">
             <button
               :disabled="locked || listing"
-              :aria-pressed="selected === item.id"
-              @click="run(() => open(item.id))"
+              :aria-pressed="sameCase(item, selected)"
+              @click="selectCase(item)"
             >
               <strong>{{ item.comment.course }}</strong> <span>{{ item.state }}</span>
-              <small>{{ item.comment.teacher }} · {{ item.comment.college }}</small>
+              <small
+                >{{ commentSources[item.source]
+                }}<template v-if="item.source === 'offering'">
+                  · {{ item.comment.teacher }} · {{ item.comment.college }}</template
+                ></small
+              >
               <small class="row-preview">{{
                 item.report ? item.report.description || item.report.type : item.comment.body
               }}</small>
@@ -322,12 +452,12 @@ useAutomaticRefresh(
           :total="total"
           :disabled="listing || locked"
           @turn="filter(all, $event)"
-          @resize="resizePage"
+          @resize="filter(all, 1, source, $event)"
         />
       </section>
       <section
         class="experience-panel detail-panel"
-        aria-label="授课体验案件详情"
+        :aria-label="(selected ? commentSources[selected.source] : sourceTitle) + '案件详情'"
         :aria-busy="loading"
       >
         <h2>{{ review ? '评论复核' : '举报详情' }}</h2>
@@ -340,18 +470,28 @@ useAutomaticRefresh(
         <p v-if="loading">正在读取详情…</p>
         <p v-else-if="detailError" role="alert">
           {{ detailError }}
-          <button v-if="selected" @click="run(() => open(selected))">重新读取详情</button>
+          <button v-if="selected" :disabled="locked" @click="selectCase(selected)">
+            重新读取详情
+          </button>
         </p>
         <template v-else-if="detail">
           <dl class="case-facts">
+            <dt>评论对象</dt>
+            <dd>{{ commentSources[detail.source] }}</dd>
             <dt>课程</dt>
             <dd>{{ detail.comment.course }}</dd>
-            <dt>任课老师</dt>
-            <dd>{{ detail.comment.teacher }} · {{ detail.comment.college }}</dd>
+            <template v-if="detail.source === 'offering'">
+              <dt>任课老师</dt>
+              <dd>{{ detail.comment.teacher }} · {{ detail.comment.college }}</dd>
+            </template>
+            <dt v-else>课程编号</dt>
+            <dd v-if="detail.source === 'course'">{{ detail.comment.targetId }}</dd>
             <dt>{{ review ? '提交时间' : '举报时间' }}</dt>
             <dd>{{ displayBeijingTime(detail.at) }}</dd>
             <dt>评论状态</dt>
-            <dd>{{ commentStates[detail.comment.status] }}</dd>
+            <dd>
+              {{ commentStates[detail.comment.status] }} · 评论版本 {{ detail.comment.version }}
+            </dd>
           </dl>
           <h3>评论原文</h3>
           <blockquote>{{ detail.comment.body }}</blockquote>
@@ -363,7 +503,7 @@ useAutomaticRefresh(
               <dt v-if="detail.report.description">举报说明</dt>
               <dd v-if="detail.report.description">{{ detail.report.description }}</dd>
               <dt>举报状态</dt>
-              <dd>{{ detail.state }}</dd>
+              <dd>{{ detail.state }} · 举报版本 {{ detail.version }}</dd>
               <dt v-if="detail.report.decision">处置结果</dt>
               <dd v-if="detail.report.decision">
                 {{ reportDecisions[detail.report.decision] ?? detail.report.decision }}
@@ -374,7 +514,9 @@ useAutomaticRefresh(
             处理原因 · {{ detail.report?.reason || detail.comment.reason }}
           </p>
           <p v-if="stale" role="alert">
-            案件或评论状态已变化。<button @click="run(() => open(selected))">重新核对</button>
+            案件或评论状态已变化。<button :disabled="locked" @click="selectCase(selected)">
+              重新核对
+            </button>
           </p>
           <button
             v-else-if="review && detail.reviewable"
@@ -385,32 +527,37 @@ useAutomaticRefresh(
           >
             处理审核
           </button>
-          <section
-            v-else-if="!review && detail.reviewable"
-            class="decision-box"
-            aria-label="处理决定"
-          >
-            <label
-              >处理说明<textarea
-                v-model="reason"
-                rows="3"
-                :disabled="locked"
-                :placeholder="
-                  review ? '驳回时请填写原因，便于学生修改。' : '下架时请写明违反的规则及原因。'
-                "
-              />
-            </label>
-            <div class="actions">
-              <button :disabled="locked" @click="makeDecision('dismissed')">无违规结案</button>
-              <button
-                class="business-danger"
-                :disabled="locked || detail.comment.status !== 'published'"
-                @click="makeDecision('offline')"
-              >
-                下架并结案
-              </button>
-            </div>
-          </section>
+        </template>
+        <p v-else>请选择一条案件查看详情。</p>
+        <section
+          v-if="!review && (detail?.reviewable || reason)"
+          class="decision-box"
+          aria-label="处理决定"
+        >
+          <p v-if="detail && !detail.reviewable" role="status">此案已结案，以下草稿未提交。</p>
+          <label
+            >处理说明<textarea
+              v-model="reason"
+              rows="3"
+              :disabled="locked"
+              :readonly="!!detail && !detail.reviewable"
+              placeholder="下架时请写明违反的规则及原因。"
+            />
+          </label>
+          <div v-if="detail?.reviewable" class="actions">
+            <button :disabled="decisionBlocked" @click="makeDecision('dismissed')">
+              无违规结案
+            </button>
+            <button
+              class="business-danger"
+              :disabled="decisionBlocked || detail.comment.status !== 'published'"
+              @click="makeDecision('offline')"
+            >
+              下架并结案
+            </button>
+          </div>
+        </section>
+        <template v-if="detail && !detailError">
           <p v-if="decisionError" role="alert">{{ decisionError }}</p>
           <h3>处理记录</h3>
           <ol v-if="detail.audit.length" class="audit-log">
@@ -425,17 +572,22 @@ useAutomaticRefresh(
           </ol>
           <p v-else>暂无处理记录</p>
         </template>
-        <p v-else>请选择一条案件查看详情。</p>
       </section>
     </div>
     <WorkspaceDrawer
       :open="reviewOpen"
-      title="处理课程评论审核"
+      :title="detail ? '处理' + commentSources[detail.source] + '审核' : '处理课程评论审核'"
+      :dirty="!!reason"
       :busy="locked"
       presentation="dialog"
       centered
       @close="closeReview"
     >
+      <p v-if="detail">
+        {{ detail.comment.course
+        }}<template v-if="detail.comment.teacher"> · {{ detail.comment.teacher }}</template> ·
+        评论版本 {{ detail.comment.version }}
+      </p>
       <label>
         审核说明
         <textarea v-model="reason" rows="3" :disabled="locked" placeholder="驳回时请填写原因" />
@@ -455,14 +607,14 @@ useAutomaticRefresh(
           <button v-else type="button" data-overlay-close :disabled="locked">取消</button>
           <button
             class="business-danger"
-            :disabled="locked || stale"
+            :disabled="decisionBlocked"
             @click="makeDecision('rejected')"
           >
             驳回评论
           </button>
           <button
             class="business-primary"
-            :disabled="locked || stale"
+            :disabled="decisionBlocked"
             @click="makeDecision('approved')"
           >
             通过并公开
@@ -473,6 +625,14 @@ useAutomaticRefresh(
   </main>
 </template>
 <style scoped>
+.comment-filters label:first-child {
+  flex: 1 1 240px;
+  max-width: 400px;
+}
+.comment-filters p {
+  flex-basis: 100%;
+  margin: 0;
+}
 .comment-grid {
   display: grid;
   grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.45fr);

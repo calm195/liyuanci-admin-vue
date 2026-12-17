@@ -298,7 +298,7 @@ it('岗位不变时保留审核原请求及定位，撤权时立即清空', asyn
   const learning = useLearningCommentCommands()
   const body = { decision: 'approved' as const, expected_version: 2 }
   moderation.save({ id: 'case', key: 'key', body })
-  learning.save('comments', 'comment', body)
+  learning.save('comments', { id: 'comment', source: 'offering' }, body)
   const original = learning.pending.comments?.key
   expect(original).toBeTruthy()
   vi.mocked(service.restoreAdmin).mockResolvedValueOnce(structuredClone(session))

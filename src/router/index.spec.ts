@@ -340,6 +340,7 @@ it.each([
   '/resources',
   '/resource-categories',
   '/learning/applications',
+  '/learning/comment-reviews',
   '/learning/teachers',
   '/learning/courses',
   '/learning/offerings',

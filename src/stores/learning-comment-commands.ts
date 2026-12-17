@@ -1,10 +1,9 @@
 import { shallowReactive, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useAdminStore } from './admin'
-import type { DecisionInput, QueueKind } from '@/services/learning-comments'
+import type { CaseRef, DecisionInput, QueueKind } from '@/services/learning-comments'
 
-interface Command {
-  id: string
+interface Command extends CaseRef {
   key: string
   body: DecisionInput
 }
@@ -29,9 +28,9 @@ export const useLearningCommentCommands = defineStore('learning-comment-decision
     },
     { flush: 'sync' },
   )
-  function save(kind: QueueKind, id: string, body: DecisionInput) {
+  function save(kind: QueueKind, target: CaseRef, body: DecisionInput) {
     if (pending[kind]) return
-    pending[kind] = { id, body, key: crypto.randomUUID() }
+    pending[kind] = { id: target.id, source: target.source, body, key: crypto.randomUUID() }
   }
   return { pending, clear, save }
 })

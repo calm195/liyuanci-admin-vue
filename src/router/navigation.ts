@@ -31,6 +31,7 @@ export const sections: Group[] = [
       ['/learning/offerings', '任课关系'],
       ['/learning/topics', '专题入口'],
       ['/learning/applications', '课程信息补充审核'],
+      ['/learning/comment-reviews', '课程评论复核'],
     ],
   ],
   [

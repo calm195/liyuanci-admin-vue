@@ -282,7 +282,7 @@ it('超管导航严格对应全部业务入口，合并页经标签进入，改�
   const view = render()
   const nav = view.get('nav[aria-label="管理菜单"]')
   const links = nav.findAll('a')
-  expect(new Set(links.map((link) => link.attributes('href'))).size).toBe(40)
+  expect(new Set(links.map((link) => link.attributes('href'))).size).toBe(41)
   expect(links.map((link) => link.text())).toEqual([
     '首页',
     '用户列表',
@@ -299,6 +299,7 @@ it('超管导航严格对应全部业务入口，合并页经标签进入，改�
     '任课关系',
     '专题入口',
     '课程信息补充审核',
+    '课程评论复核',
     '资料列表',
     '分类管理',
     '专题入口',
@@ -329,6 +330,10 @@ it('超管导航严格对应全部业务入口，合并页经标签进入，改�
   expect(view.get('.workspace-tabs [aria-current]').text()).toBe('悄悄话')
   expect(view.get('.workspace-tabs a[href="/crisis/cleanup"]').text()).toBe('证据清理')
   expect(view.get('.workspace-tools a[href="/password"] + button').text()).toBe('退出登录')
+  await router.push('/learning/comment-reviews')
+  expect(nav.get('a.is-current').text()).toBe('课程评论复核')
+  await router.push('/safety/reports?source=course-comments')
+  expect(view.get('.workspace-tabs [aria-current]').text()).toBe('课程评论')
   await router.push('/safety/reports?source=learning-comments')
   expect(view.get('.workspace-tabs [aria-current]').text()).toBe('授课体验评论')
   expect(nav.get('a.is-current').isVisible()).toBe(true)

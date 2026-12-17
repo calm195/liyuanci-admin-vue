@@ -37,6 +37,7 @@ const tabs = computed<Tab[]>(() => {
       return [
         ['/safety/reports', '常规'],
         ['/whispers/reports', '悄悄话'],
+        ['/safety/reports?source=course-comments', '课程评论'],
         ['/safety/reports?source=learning-comments', '授课体验评论'],
       ]
     default:
@@ -46,10 +47,12 @@ const tabs = computed<Tab[]>(() => {
 const selected = computed(
   () =>
     route.path +
-    (route.query['source'] === 'learning-comments' &&
-    ['/moderation', '/safety/reports'].includes(route.path)
-      ? '?source=learning-comments'
-      : ''),
+    (route.path === '/safety/reports' && route.query['source'] === 'course-comments'
+      ? '?source=course-comments'
+      : route.query['source'] === 'learning-comments' &&
+          ['/moderation', '/safety/reports'].includes(route.path)
+        ? '?source=learning-comments'
+        : ''),
 )
 </script>
 <template>

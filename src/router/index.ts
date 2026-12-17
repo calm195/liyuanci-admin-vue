@@ -76,6 +76,12 @@ export const menu: MenuItem[] = [
   { path: '/feedback', group: '用户管理', title: '反馈建议', role: 'review_operator' },
   { path: '/content/wishes', group: '内容管理', title: '心愿管理', role: 'review_operator' },
   { path: '/content/whispers', group: '内容管理', title: '悄悄话管理', role: 'review_operator' },
+  {
+    path: '/learning/comment-reviews',
+    group: '学习平台',
+    title: '课程评论复核',
+    role: 'review_operator',
+  },
   { path: '/moderation', group: '内容治理', title: '内容审核', role: 'review_operator' },
   { path: '/guides/reviews', group: '校园攻略', title: '攻略审核', role: 'review_operator' },
   { path: '/guides/governance', group: '校园攻略', title: '攻略与评论管理', roles: crisisRoles },
@@ -271,6 +277,12 @@ export const router = createRouter({
       path: '/content/whispers',
       component: () => import('@/views/ContentManagementView.vue'),
       props: { kind: 'whispers' },
+      meta: { role: 'review_operator' },
+    },
+    {
+      path: '/learning/comment-reviews',
+      component: () => import('@/views/CommentGovernanceView.vue'),
+      props: { kind: 'comments' },
       meta: { role: 'review_operator' },
     },
     {
