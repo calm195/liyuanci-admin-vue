@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
-import DiscardChangesContent from '@/components/DiscardChangesContent.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
@@ -22,9 +21,7 @@ import type { CustomWordlistKind, WordlistRule } from '@/types/wordlists'
 
 type Entry = { text: string; enabled: boolean }
 type Dialog =
-  | { mode: 'add' | 'history' | 'import' }
-  | { mode: 'view' | 'edit' | 'delete'; entry: Entry }
-  | { mode: 'discard'; action: () => Promise<void> }
+  { mode: 'add' | 'history' | 'import' } | { mode: 'view' | 'edit' | 'delete'; entry: Entry }
 
 const {
   busy,
@@ -136,7 +133,6 @@ const dialogTitle = computed(() => {
     view: '词条详情',
     delete: '删除词条',
     history: '词库版本',
-    discard: '未保存的修改',
   }[dialog.value.mode]
 })
 function clearEditor() {
@@ -177,16 +173,9 @@ async function refresh(keepSearch = false) {
 }
 async function changeContext(action: () => Promise<void>) {
   if (locked.value) return
-  if (unsaved.value) {
-    dialog.value = { mode: 'discard', action }
+  if (unsaved.value && !(await confirmDiscardChanges(`${labels[kind.value]}词库的修改尚未保存。`)))
     return
-  }
-  clearEditor()
-  await action()
-}
-async function discard() {
-  if (dialog.value?.mode !== 'discard') return
-  const { action } = dialog.value
+  if (!workspace.allowed() || locked.value) return
   clearEditor()
   await action()
 }
@@ -312,7 +301,7 @@ const dialogDirty = computed(() => {
 })
 const confirmLeave = useUnsavedChanges(
   () => unsaved.value || dialogDirty.value,
-  '离开将放弃尚未保存的词库调整。',
+  () => `${labels[kind.value]}词库的修改尚未保存。`,
   { busy: () => writing.value || uncertain.value },
 )
 async function closeDialog() {
@@ -608,12 +597,7 @@ useAutomaticRefresh(
         :model-value="!!dialog || !!confirmation"
         :title="dialogTitle"
         class="business-dialog"
-        :class="{ 'wordlist-discard-dialog': dialog?.mode === 'discard' }"
-        :width="
-          dialog?.mode === 'discard'
-            ? 'min(440px, calc(100vw - 32px))'
-            : 'min(42rem, calc(100vw - 2rem))'
-        "
+        width="min(42rem, calc(100vw - 2rem))"
         top="2rem"
         :close-on-click-modal="false"
         :close-on-press-escape="!writing && !uncertain"
@@ -720,14 +704,10 @@ useAutomaticRefresh(
             :disabled="locked"
           />
         </template>
-        <DiscardChangesContent
-          v-else-if="dialog?.mode === 'discard'"
-          message="继续操作将放弃尚未保存的词条修改。"
-        />
         <template #footer>
           <div class="business-dialog-actions">
             <button type="button" :disabled="writing || uncertain" @click="closeDialog">
-              {{ dialog?.mode === 'discard' ? '继续编辑' : '关闭' }}
+              关闭
             </button>
             <button
               v-if="confirmation"
@@ -762,14 +742,6 @@ useAutomaticRefresh(
               @click="deleteEntry(dialog.entry)"
             >
               确认删除
-            </button>
-            <button
-              v-else-if="dialog?.mode === 'discard'"
-              class="business-danger"
-              type="button"
-              @click="discard"
-            >
-              放弃并继续
             </button>
           </div>
         </template>
