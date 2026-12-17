@@ -2,7 +2,6 @@
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
 import { useAdminStore } from '@/stores/admin'
 import { resourceRoles } from '@/types/resources'
 import {
@@ -78,6 +77,26 @@ const editor = ref<Catalog | null>(null),
   latest = shallowRef<CatalogItem | null>(null),
   form = reactive(catalogForm(null)),
   validation = ref('')
+const editorDrawer = ref<InstanceType<typeof WorkspaceDrawer> | null>(null)
+// 原归属发生变动时保留当前值供核对，重新读取后再判断能否保存。
+const referenceProblem = computed(() => {
+  if (editor.value !== 'teachers' && editor.value !== 'offerings') return ''
+  if (referenceBusy.value) return '正在读取关联名录…'
+  if (referenceError.value) return '关联名录读取失败，请重新读取后核对。'
+  if (editor.value === 'teachers') {
+    if (form.college_id && !colleges.value.some((c) => c.id === form.college_id && c.enabled))
+      return '当前学院已停用或不可用。'
+    if (!colleges.value.some((c) => c.enabled)) return '暂无可选学院。'
+  } else {
+    if (form.course_id && !courses.value.some((c) => c.id === form.course_id && c.enabled))
+      return '当前课程已停用或不可用。'
+    if (form.teacher_id && !teachers.value.some((t) => t.id === form.teacher_id && t.enabled))
+      return '当前开课教师已停用或不可用。'
+    if (!courses.value.some((c) => c.enabled) || !teachers.value.some((t) => t.enabled))
+      return '暂无可选课程或教师。'
+  }
+  return ''
+})
 const choices = ref<LearningConflictChoices>({})
 const merged = computed(() =>
   original.value && latest.value
@@ -101,6 +120,7 @@ let referenceRevision = 0
 let latestRead = 0
 const workspace = useAdminWorkspace(() => {
   listRequest.abort()
+  cancelRecordRead()
   rows.value = []
   colleges.value = []
   teachers.value = []
@@ -264,6 +284,8 @@ function resetLatest() {
 }
 function edit(kind: Catalog, row: CatalogItem | null = null) {
   if (writing.value || pending.value) return
+  // 从列表手动编辑或新增时，链接发起的读取不能再接管编辑器。
+  if (recordRead.value || recordError.value) clearRecordQuery()
   validation.value = ''
   notice.value = ''
   command.clear()
@@ -273,7 +295,16 @@ function edit(kind: Catalog, row: CatalogItem | null = null) {
   Object.assign(form, catalogForm(row, filters.college_id, filters.course_id))
 }
 function save() {
-  if (!editor.value) return
+  if (
+    !editor.value ||
+    recordRead.value ||
+    referenceProblem.value ||
+    referenceBusy.value ||
+    writing.value ||
+    pending.value ||
+    conflict.value
+  )
+    return
   validation.value = ''
   try {
     const data = catalogInput(editor.value, form),
@@ -287,8 +318,10 @@ function save() {
   }
 }
 function clearRecordQuery() {
-  if (original.value?.id && routeRecord.value === original.value.id)
-    void router.replace({ query: { ...route.query, record_id: undefined } })
+  cancelRecordRead()
+  recordError.value = ''
+  switchNotice.value = ''
+  if (routeRecord.value !== undefined) replaceRecordQuery(undefined)
 }
 function close() {
   clearRecordQuery()
@@ -325,29 +358,63 @@ function useLatest() {
   validation.value = '已应用合并结果，请核对表单后保存'
 }
 const recordError = ref('')
-let routeRecordRead = 0
+const switchNotice = ref('')
+const recordRead = shallowRef<AbortController | null>(null)
+function cancelRecordRead() {
+  recordRead.value?.abort()
+  recordRead.value = null
+}
+function replaceRecordQuery(id: string | undefined) {
+  void router.replace({ query: { ...route.query, record_id: id }, hash: route.hash })
+}
+function retainEditor() {
+  cancelRecordRead()
+  // 学院与教师共用一个页面，学院 ID 不能用作教师详情链接。
+  replaceRecordQuery(original.value?.entity === props.section ? original.value.id : undefined)
+}
+function keepDraft() {
+  if (!recordRead.value) return
+  retainEditor()
+  switchNotice.value = '已取消切换，当前修改已保留。'
+}
+function recordFailed(message: string) {
+  if (!editor.value) {
+    recordError.value = message
+    return
+  }
+  retainEditor()
+  validation.value = '未能切换记录。' + message
+}
 async function openRouteRecord() {
-  const revision = ++routeRecordRead
+  cancelRecordRead()
   const target = routeRecord.value
   recordError.value = ''
-  if (target === undefined) return
+  if (target === undefined || (editor.value === props.section && original.value?.id === target))
+    return
+  switchNotice.value = ''
   let id: string
   try {
     id = resourceId(target)
   } catch {
-    recordError.value = '记录标识无效，请返回列表选择记录。'
+    recordFailed('记录标识无效，请返回列表选择记录。')
     return
   }
+  const current = new AbortController()
+  recordRead.value = current
   await workspace.run(
-    (signal) => client.detail(props.section, id, signal),
+    (signal) => client.detail(props.section, id, AbortSignal.any([signal, current.signal])),
     (row) => {
-      if (routeRecordRead === revision && routeRecord.value === target) edit(row.entity, row)
+      if (current.signal.aborted || routeRecord.value !== target) return
+      recordRead.value = null
+      edit(row.entity, row)
     },
     (cause) => {
-      if (routeRecordRead === revision && routeRecord.value === target)
-        recordError.value = learningMessage(cause)
+      if (!current.signal.aborted && routeRecord.value === target)
+        recordFailed(learningMessage(cause))
     },
-    () => {},
+    () => {
+      if (recordRead.value === current) recordRead.value = null
+    },
   )
 }
 onBeforeRouteUpdate(async (to, from) => {
@@ -360,8 +427,10 @@ onBeforeRouteUpdate(async (to, from) => {
   )
     return
   if (writing.value || pending.value) return false
-  return await confirmDiscardChanges('打开关联记录将关闭当前编辑窗口。')
+  return (await editorDrawer.value?.closeForRoute()) === true
 })
+// 等字段值写入表单再取消切换，避免原生输入事件捕获阶段重新渲染旧值。
+watch(form, keepDraft, { flush: 'sync' })
 watch(routeRecord, openRouteRecord)
 onMounted(() => {
   void references()
@@ -616,6 +685,7 @@ useAutomaticRefresh(
       </section>
     </div>
     <WorkspaceDrawer
+      ref="editorDrawer"
       :key="original?.id ?? editor ?? 'catalog'"
       presentation="dialog"
       centered
@@ -627,8 +697,28 @@ useAutomaticRefresh(
       :busy="writing || !!pending"
       @close="close"
     >
-      <form v-if="editor" id="learning-catalog-form" class="learning-form" @submit.prevent="save">
+      <form
+        v-if="editor"
+        id="learning-catalog-form"
+        class="learning-form"
+        @compositionstart="keepDraft"
+        @change="keepDraft"
+        @submit.prevent="save"
+      >
+        <p v-if="recordRead" role="status">正在切换记录，继续编辑将取消切换。</p>
+        <p v-else-if="switchNotice" role="status">{{ switchNotice }}</p>
         <p v-if="original" class="study-hint">记录标识 {{ original.id }}</p>
+        <p v-if="referenceProblem" role="status">
+          {{ referenceProblem }}
+          <button
+            v-if="!referenceBusy"
+            type="button"
+            :disabled="writing || !!pending"
+            @click="references"
+          >
+            重新读取名录
+          </button>
+        </p>
         <fieldset :disabled="writing || !!pending || conflict">
           <label v-if="editor !== 'offerings'"
             >{{ editor === 'teachers' ? '教师姓名' : catalogNames[editor] + '名称'
@@ -689,11 +779,19 @@ useAutomaticRefresh(
             >
               <option value="" disabled>请选择学院</option>
               <option
+                v-if="form.college_id && !colleges.some((c) => c.id === form.college_id)"
+                :value="form.college_id"
+                disabled
+              >
+                原学院 · {{ form.college_id }}
+              </option>
+              <option
                 v-for="c in colleges.filter((c) => c.enabled || c.id === form.college_id)"
                 :key="c.id"
                 :value="c.id"
+                :disabled="!c.enabled"
               >
-                {{ c.name }}
+                {{ c.name }}{{ c.enabled ? '' : '（停用）' }}
               </option>
             </select></label
           >
@@ -706,11 +804,19 @@ useAutomaticRefresh(
                 >所属课程<select v-model="form.course_id" required :disabled="!!original">
                   <option value="" disabled>请选择课程</option>
                   <option
+                    v-if="form.course_id && !courses.some((item) => item.id === form.course_id)"
+                    :value="form.course_id"
+                    disabled
+                  >
+                    原课程 · {{ form.course_id }}
+                  </option>
+                  <option
                     v-for="c in courseOptions.filter((c) => c.enabled || c.id === form.course_id)"
                     :key="c.id"
                     :value="c.id"
+                    :disabled="!c.enabled"
                   >
-                    {{ c.text }}
+                    {{ c.text }}{{ c.enabled ? '' : '（停用）' }}
                   </option>
                 </select></label
               >
@@ -718,11 +824,19 @@ useAutomaticRefresh(
                 >开课教师<select v-model="form.teacher_id" required :disabled="!!original">
                   <option value="" disabled>请选择教师</option>
                   <option
+                    v-if="form.teacher_id && !teachers.some((item) => item.id === form.teacher_id)"
+                    :value="form.teacher_id"
+                    disabled
+                  >
+                    原教师 · {{ form.teacher_id }}
+                  </option>
+                  <option
                     v-for="t in teacherOptions.filter((t) => t.enabled || t.id === form.teacher_id)"
                     :key="t.id"
                     :value="t.id"
+                    :disabled="!t.enabled"
                   >
-                    {{ t.text }}
+                    {{ t.text }}{{ t.enabled ? '' : '（停用）' }}
                   </option>
                 </select></label
               >
@@ -818,7 +932,7 @@ useAutomaticRefresh(
             type="submit"
             form="learning-catalog-form"
             class="business-primary"
-            :disabled="writing || conflict || referenceBusy"
+            :disabled="!!recordRead || writing || conflict || referenceBusy || !!referenceProblem"
           >
             保存
           </button>

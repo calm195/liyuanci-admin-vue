@@ -184,6 +184,37 @@ export function learningDirectoryFixture(category) {
     })
     return true
   }
+  // 模拟同一页面的历史记录切换。让乙的详情停在传输层，检验输入和弃稿保护。
+  async function checkCourseDraft(page) {
+    const visit = (record) =>
+      page.evaluate((recordId) => {
+        globalThis.history.pushState({}, '', '/learning/courses?record_id=' + recordId)
+        globalThis.dispatchEvent(new globalThis.PopStateEvent('popstate'))
+      }, record.id)
+    await visit(courses[0])
+    const dialog = page.getByRole('dialog', { name: '编辑课程' })
+    const name = dialog.getByPlaceholder('输入课程全称')
+    await name.waitFor()
+    assert.equal(await name.inputValue(), courses[0].name)
+    const pending = Promise.withResolvers()
+    const endpoint = '**/api/v1/admin/learning/courses/' + courses[1].id
+    await page.route(endpoint, (route) => pending.resolve(route), { times: 1 })
+    await visit(courses[1])
+    await dialog.getByText('正在切换记录，继续编辑将取消切换。').waitFor()
+    const route = await pending.promise
+    await name.fill('数据结构新稿')
+    await page.waitForURL((url) => url.searchParams.get('record_id') === courses[0].id)
+    await reply(route, courses[1])
+    await dialog.getByText('已取消切换，当前修改已保留。').waitFor()
+    assert.equal(await name.inputValue(), '数据结构新稿')
+    await dialog.getByRole('button', { name: '取消', exact: true }).click()
+    await page.getByRole('button', { name: '继续编辑', exact: true }).click()
+    assert.equal(await name.inputValue(), '数据结构新稿')
+    await dialog.getByRole('button', { name: '取消', exact: true }).click()
+    await page.getByRole('button', { name: '放弃修改', exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    await page.waitForURL((url) => !url.searchParams.has('record_id'))
+  }
   async function check(page) {
     page.setDefaultTimeout(15000)
     const menu = page.getByLabel('管理菜单')
@@ -257,6 +288,7 @@ export function learningDirectoryFixture(category) {
       '新增课程无需横向滚动即可操作',
     )
     await page.setViewportSize({ width: 1440, height: 1000 })
+    await checkCourseDraft(page)
     const categoryFilter = page.getByRole('combobox', { name: '通选课学分类别', exact: true })
     const typeFilter = page.getByRole('combobox', { name: '课程类型', exact: true })
     const creditFilter = page.getByRole('combobox', { name: '学分', exact: true })
@@ -302,6 +334,7 @@ export function learningDirectoryFixture(category) {
     await courseEditor.waitFor({ state: 'hidden' })
     assert.equal(courses[1].credit_category, null)
     assert.equal(courses[1].credits, 15)
+    teachers[0].enabled = false
     await page
       .locator('tbody tr')
       .filter({ hasText: '数据结构' })
@@ -314,6 +347,13 @@ export function learningDirectoryFixture(category) {
     assert.equal(await editor.getByLabel('登记风格').count(), 0)
     assert(await editor.getByLabel('所属课程').isDisabled())
     assert(await editor.getByLabel('开课教师').isDisabled())
+    await editor.getByText('当前开课教师已停用或不可用。').waitFor()
+    assert.equal(await editor.getByLabel('开课教师').inputValue(), teachers[0].id)
+    assert(await editor.getByRole('button', { name: '保存', exact: true }).isDisabled())
+    teachers[0].enabled = true
+    await editor.getByRole('button', { name: '重新读取名录' }).click()
+    await editor.getByText('当前开课教师已停用或不可用。').waitFor({ state: 'hidden' })
+    assert.equal(await editor.getByLabel('开课教师').inputValue(), teachers[0].id)
     await editor.getByLabel('课室周数').fill('8')
     await editor.getByLabel('实验周数').fill('0')
     await editor.getByRole('button', { name: '保存', exact: true }).click()
