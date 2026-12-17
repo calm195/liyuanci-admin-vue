@@ -1,0 +1,116 @@
+/* 原生表单保留选中值、校验、屏幕阅读器和触摸操作，不拦截业务 change 事件。 */
+html :is(.experience-page, .el-dialog, .el-drawer, .panel) select {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  margin-block: 0;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  background-color: var(--surface);
+  text-overflow: ellipsis;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.55;
+}
+html
+  :is(.experience-page, .el-dialog, .el-drawer)
+  :is(select, input, textarea):not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--accent-color) 52%, var(--control-border));
+}
+html
+  :is(.experience-page, .el-dialog, .el-drawer)
+  :is(select, input, textarea):focus:not([aria-invalid='true']) {
+  border-color: var(--accent-color);
+}
+html select:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+select option {
+  color: var(--text-primary);
+  background: var(--surface);
+}
+select option:disabled {
+  color: var(--text-secondary);
+}
+html .page-size-select select {
+  min-width: 74px;
+}
+html .experience-page .experience-filters label:has(select) {
+  min-width: 0;
+  max-width: 100%;
+}
+/* 支持自定义原生菜单时，选项层由浏览器放入顶层并按剩余空间翻转。其余平台保持系统菜单。 */
+@supports (appearance: base-select) {
+  select:not([multiple], [size]),
+  select:not([multiple], [size])::picker(select) {
+    appearance: base-select;
+  }
+  html select:not([multiple], [size]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  select::picker-icon {
+    flex: none;
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin: 4px 4px 7px 10px;
+    transform: rotate(45deg);
+    border: solid var(--text-secondary);
+    border-width: 0 1.5px 1.5px 0;
+  }
+  select:open::picker-icon {
+    transform: rotate(225deg);
+    border-color: var(--accent-color);
+    margin: 8px 4px 3px 10px;
+  }
+  select::picker(select) {
+    min-inline-size: min(anchor-size(width), calc(100vw - 20px));
+    max-inline-size: min(40rem, calc(100vw - 20px));
+    max-block-size: min(282px, calc(100dvh - 24px));
+    padding: 5px;
+    margin-block: 5px;
+    overflow: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    color: var(--text-primary);
+    background: var(--surface);
+    box-shadow: 0 10px 28px rgb(8 35 30 / 16%);
+  }
+  select:not([multiple], [size]) option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  select:not([multiple], [size]) option:not(:disabled):hover {
+    background: var(--surface-muted);
+  }
+  select:not([multiple], [size]) option:checked {
+    color: var(--accent-color);
+    background: var(--selected-surface);
+    font-weight: 600;
+  }
+  select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    flex: none;
+  }
+  select:not([multiple], [size]) option:disabled {
+    opacity: 0.55;
+  }
+  html[data-input-mode='keyboard'] select option:focus {
+    outline-offset: -2px;
+  }
+}

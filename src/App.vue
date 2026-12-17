@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceFocus } from '@/composables/useWorkspaceFocus'
 import { pageInfo } from '@/router/navigation'
 import { useDictionariesStore } from '@/stores/dictionaries'
 import FloatingNotice from '@/components/FloatingNotice.vue'
@@ -14,6 +15,7 @@ import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import './assets/styles/layout.css'
 import './assets/styles/experience.css'
 
+useWorkspaceFocus()
 const dictionaries = useDictionariesStore()
 let lastDictionaryRefresh = 0
 function refreshDictionaries() {

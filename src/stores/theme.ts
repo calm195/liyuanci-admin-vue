@@ -38,7 +38,7 @@ export const useThemeStore = defineStore('appearance', () => {
       document.documentElement.style.colorScheme = value ? 'dark' : 'light'
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', value ? '#0f1117' : '#f6f7fb')
+        ?.setAttribute('content', value ? '#0c1919' : '#f4f7f6')
     },
     { immediate: true },
   )

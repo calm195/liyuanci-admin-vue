@@ -1,6 +1,5 @@
 /* 页面骨架以显式类限定，旧模块继续保留自身布局与信息层级。 */
 .experience-page {
-  --focus-color: var(--accent-color);
   --control-border: var(--border-color);
   font-size: 12px;
   line-height: 1.6;
@@ -28,7 +27,7 @@
   border: 1px solid var(--border-color);
   background: var(--surface);
   color: var(--text-primary);
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   line-height: 22px;
   white-space: nowrap;
@@ -48,7 +47,7 @@
   min-height: 40px;
 }
 .experience-page :is(input, textarea, select) {
-  border-radius: 8px;
+  border-radius: 6px;
   border-color: var(--border-color);
 }
 .experience-page .experience-filters {
@@ -84,7 +83,7 @@
   font-size: 16px;
 }
 .experience-page .business-table {
-  border-radius: 8px;
+  border-radius: 6px;
 }
 .experience-page .business-table :is(th, td) {
   padding: 12px 24px;
@@ -142,7 +141,7 @@
 .experience-page .experience-inline-error {
   padding: 12px 16px;
   border: 1px solid var(--danger-color);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 .experience-page .experience-section {
   padding: 24px 0;
@@ -176,7 +175,7 @@
 .experience-page .business-pagination button:not(.el-button) {
   min-height: 40px;
   padding: 8px 16px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
 }
 .experience-page .experience-table-panel {
@@ -330,7 +329,7 @@
   align-items: center;
   min-height: 40px;
   padding: 8px 16px;
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--accent-color);
   color: var(--on-accent);
   text-decoration: none;
@@ -369,7 +368,7 @@
 }
 .experience-page > .banner {
   margin: 0;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .experience-page.privacy-workspace .experience-editor {
@@ -384,7 +383,7 @@
   line-height: 28px;
 }
 .experience-page .business-table[tabindex] {
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 .experience-page :is(.workflow-body, .case-text, .crisis-text, .guide-body) {
   overflow-wrap: anywhere;
@@ -398,7 +397,7 @@
 .experience-page :is(.business-toolbar, .business-dialog-actions) button:not(.el-button) {
   min-height: 40px;
   padding: 8px 16px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   line-height: 22px;
 }
