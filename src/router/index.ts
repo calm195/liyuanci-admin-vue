@@ -31,7 +31,7 @@ export function canAccessMenu(item: MenuItem): boolean {
 const learningPages = [
   {
     path: '/learning/applications',
-    title: '学习目录申请',
+    title: '课程信息补充审核',
     group: '学习平台',
     section: 'applications',
   },

@@ -187,7 +187,7 @@ try {
       })
     if (await handleSessionAndDashboard(route)) return
     const prefix = '/api/v1/admin/learning/applications'
-    assert(url.pathname.startsWith(prefix), '请求属于学习目录队列')
+    assert(url.pathname.startsWith(prefix), '请求属于课程信息补充审核队列')
     assert.equal(req.headers()['authorization'], 'Bearer synthetic')
     assert.equal(req.headers()['x-learning-version'], '2.2')
     assert.notEqual(role, 'crisis_operator')
@@ -301,16 +301,18 @@ try {
     return reply(route, row)
   })
   const button = (name) => page.getByRole('button', { name, exact: true }),
-    dialog = page.getByRole('dialog'),
+    dialog = page.locator('.el-dialog'),
     detail = page.getByRole('region', { name: '申请详情' })
   const select = async (text) => {
-    await page.locator('.applications button').filter({ hasText: text }).click()
+    if (await detail.isVisible()) await button('返回列表').click()
+    await button('查看 ' + text + ' 详情').click()
     await detail.getByRole('heading', { name: text }).waitFor()
   }
   const clickDialog = async (text) =>
     await dialog.getByRole('button', { name: text, exact: true }).click()
   await page.goto(base + '/learning/applications')
-  await detail.getByRole('heading', { name: '林澄', exact: true }).waitFor()
+  await page.getByRole('heading', { name: '课程信息补充审核', exact: true }).first().waitFor()
+  await select('林澄')
   assert.equal(queries[0].status, 'pending')
   const radios = detail.getByRole('radio')
   assert(await radios.first().isDisabled())
@@ -408,6 +410,7 @@ try {
   await clickDialog('确认采用已有条目')
   await detail.getByText('目录已有', { exact: true }).waitFor()
   assert.equal(writes.at(-1).command.target_id, id(93))
+  await button('返回列表').click()
   await page.getByLabel('申请类型', { exact: true }).selectOption('course')
   await page.getByLabel('名称搜索').fill('不存在')
   await page.getByText('当前筛选下没有申请。').waitFor()

@@ -93,7 +93,6 @@ const automatic = useAutoSearch(
   () => !controlsLocked.value && workspace.allowed(),
 )
 const route = useRoute()
-const detailPanel = ref<HTMLElement | null>(null)
 const filledLabels = computed(
   () => detail.value?.result?.filled.map((field) => teachingFields[field]).join('、') ?? '',
 )
@@ -156,12 +155,7 @@ async function openDetail(id: string, preserveReason = false) {
     },
   )
 }
-async function selectFromList(id: string) {
-  await openDetail(id)
-  if (selectedId.value === id && globalThis.matchMedia('(max-width:1040px)').matches)
-    detailPanel.value?.focus()
-}
-async function load(selectFirst = true, background = false) {
+async function load(background = false) {
   const sequence = ++listSerial
   listBusy.value = true
   listError.value = ''
@@ -175,10 +169,9 @@ async function load(selectFirst = true, background = false) {
       page.value = data.page
       if (!data.items.length && page.value > 1) {
         page.value = Math.max(1, Math.ceil(data.total / size.value))
-        await load(selectFirst, background)
+        await load(background)
         return
       }
-      if (selectFirst && !selectedId.value && data.items[0]) await openDetail(data.items[0].id)
     },
     (cause) => {
       if (sequence === listSerial) {
@@ -284,9 +277,9 @@ async function send() {
           ? '申请已驳回'
           : data.result
             ? reviewOutcomes[data.result.outcome]
-            : '已记录文本复核结论，请继续审核目录事实'
+            : '已记录文本复核结论，请继续核对课程信息'
       noticeRevision.value++
-      await load(false)
+      await load()
     },
     (cause) => {
       if (
@@ -302,10 +295,10 @@ async function send() {
         if (stale.value) decisionError.value += '。请重新读取详情，核对后再决定。'
         if (cause.status === 404) {
           detail.value = null
-          void load(false)
+          void load()
         }
       } else {
-        decisionError.value = describeUnconfirmedOperation(cause, '审核学习目录申请')
+        decisionError.value = describeUnconfirmedOperation(cause, '课程信息补充审核')
       }
       noticeRevision.value++
     },
@@ -337,12 +330,12 @@ function initial() {
   }
   try {
     const id = resourceId(raw)
-    void load(false)
+    void load()
     void openDetail(id)
   } catch {
     clearSelection()
     detailError.value = '申请编号无效，请从列表选择。'
-    void load(false)
+    void load()
   }
 }
 watch(
@@ -361,13 +354,16 @@ onBeforeRouteUpdate(async (to, from) => {
 })
 onMounted(initial)
 useAutomaticRefresh(
-  () => load(false, true),
+  () => load(true),
   () => workspace.allowed() && !listBusy.value && !detailBusy.value && !controlsLocked.value,
 )
 </script>
 <template>
-  <main aria-label="学习目录申请" class="experience-page study-admin-page review-page">
-    <WorkspaceHeading title="学习目录申请" description="审核学生提交的教师、课程及任课关系。">
+  <main aria-label="课程信息补充审核" class="experience-page study-admin-page review-page">
+    <WorkspaceHeading
+      title="课程信息补充审核"
+      description="核对教师、课程、学分和任课关系，审核通过后更新正式信息。"
+    >
     </WorkspaceHeading>
     <FloatingNotice
       v-if="feedback.feedback.message"
@@ -425,7 +421,7 @@ useAutomaticRefresh(
     <div class="review-workspace">
       <section class="experience-panel" aria-label="申请列表">
         <div class="row-meta">
-          <h2>申请队列</h2>
+          <h2>申请列表</h2>
           <small v-if="!listBusy && !listError">{{ total }} 条</small>
         </div>
         <p v-if="listBusy && !rows.length" role="status">正在读取申请…</p>
@@ -433,28 +429,49 @@ useAutomaticRefresh(
           {{ listError }} <button @click="load()">重试</button>
         </p>
         <p v-else-if="!rows.length" class="experience-empty">当前筛选下没有申请。</p>
-        <ul v-if="rows.length" class="applications">
-          <li v-for="row in rows" :key="row.id">
-            <button
-              type="button"
-              :aria-pressed="selectedId === row.id"
-              :disabled="controlsLocked"
-              @click="selectFromList(row.id)"
-            >
-              <span class="row-meta"
-                >{{ applicationTypes[row.type] }}
-                <span>{{ applicationStatuses[row.status] }}</span></span
-              >
-              <strong>{{ row.facts.title }}</strong
-              ><span class="row-meta"
-                ><span>{{ row.facts.context }}</span
-                ><time :datetime="row.submittedAt">{{
-                  displayBeijingTime(row.submittedAt)
-                }}</time></span
-              >
-            </button>
-          </li>
-        </ul>
+        <div
+          v-if="rows.length"
+          class="business-table applications"
+          tabindex="0"
+          aria-label="可横向滚动的申请列表"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">申请对象</th>
+                <th scope="col">申请类型</th>
+                <th scope="col">提交时间</th>
+                <th scope="col">状态</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in rows" :key="row.id">
+                <td>
+                  <strong>{{ row.facts.title }}</strong
+                  ><small>{{ row.facts.context }}</small>
+                </td>
+                <td>{{ applicationTypes[row.type] }}</td>
+                <td>
+                  <time :datetime="row.submittedAt">{{ displayBeijingTime(row.submittedAt) }}</time>
+                </td>
+                <td>
+                  <span class="study-status">{{ applicationStatuses[row.status] }}</span>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    :disabled="controlsLocked"
+                    :aria-label="'查看 ' + row.facts.title + ' 详情'"
+                    @click="openDetail(row.id)"
+                  >
+                    查看详情
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <NumberedPagination
           :page="page"
           :total="total"
@@ -464,255 +481,263 @@ useAutomaticRefresh(
           @resize="resize"
         />
       </section>
-      <section
-        ref="detailPanel"
-        class="experience-panel detail-panel"
-        aria-label="申请详情"
-        tabindex="-1"
-        :aria-busy="detailBusy"
+      <WorkspaceDrawer
+        :open="!!selectedId || !!detailError"
+        title="课程信息补充详情"
+        :busy="controlsLocked"
+        :dirty="false"
+        :guard-route="false"
+        @close="clearSelection"
       >
-        <h2 v-if="!detail">申请详情</h2>
-        <p v-if="detailBusy" role="status">正在读取详情…</p>
-        <p v-else-if="detailError" role="alert">
-          {{ detailError }}
-          <button v-if="selectedId" @click="openDetail(selectedId, true)">重新读取详情</button>
-        </p>
-        <p v-else-if="!detail" class="experience-empty">请从列表选择申请。</p>
-        <template v-else>
-          <header class="detail-heading">
-            <div>
-              <h2>{{ detail.facts.title }}</h2>
-              <small
-                >{{ applicationTypes[detail.type] }} ·
-                {{ displayBeijingTime(detail.submittedAt) }}</small
+        <section class="detail-panel" aria-label="申请详情" tabindex="-1" :aria-busy="detailBusy">
+          <h2 v-if="!detail">申请详情</h2>
+          <p v-if="detailBusy" role="status">正在读取详情…</p>
+          <p v-else-if="detailError" role="alert">
+            {{ detailError }}
+            <button v-if="selectedId" @click="openDetail(selectedId, true)">重新读取详情</button>
+          </p>
+          <p v-else-if="!detail" class="experience-empty">请从列表选择申请。</p>
+          <template v-else>
+            <header class="detail-heading">
+              <div>
+                <h2>{{ detail.facts.title }}</h2>
+                <small
+                  >{{ applicationTypes[detail.type] }} ·
+                  {{ displayBeijingTime(detail.submittedAt) }}</small
+                >
+              </div>
+              <span class="study-status">{{ applicationStatuses[detail.status] }}</span>
+            </header>
+            <dl class="fact-list">
+              <dt>申请编号</dt>
+              <dd>{{ detail.id }}</dd>
+              <template v-if="detail.resubmitsId"
+                ><dt>原申请编号</dt>
+                <dd>{{ detail.resubmitsId }}</dd></template
               >
-            </div>
-            <span class="study-status">{{ applicationStatuses[detail.status] }}</span>
-          </header>
-          <dl class="fact-list">
-            <dt>申请编号</dt>
-            <dd>{{ detail.id }}</dd>
-            <template v-if="detail.resubmitsId"
-              ><dt>原申请编号</dt>
-              <dd>{{ detail.resubmitsId }}</dd></template
-            >
-            <dt>
-              {{
-                detail.type === 'teacher'
-                  ? '所属学院'
-                  : detail.type === 'course' || detail.type === 'course_credit'
-                    ? '课程类型'
-                    : '学院 / 课程类型'
-              }}
-            </dt>
-            <dd>{{ detail.facts.context }}</dd>
-            <template v-if="detail.type === 'course'">
-              <dt>申请学分</dt>
-              <dd>
+              <dt>
                 {{
-                  detail.facts.submittedCredits === undefined
-                    ? '原申请未填写'
-                    : displayCredit(detail.facts.submittedCredits)
+                  detail.type === 'teacher'
+                    ? '所属学院'
+                    : detail.type === 'course' || detail.type === 'course_credit'
+                      ? '课程类型'
+                      : '学院 / 课程类型'
                 }}
-              </dd>
-              <template v-if="detail.facts.courseType === 'general_elective'">
-                <dt>申请类别</dt>
+              </dt>
+              <dd>{{ detail.facts.context }}</dd>
+              <template v-if="detail.type === 'course'">
+                <dt>申请学分</dt>
                 <dd>
                   {{
-                    detail.facts.submittedCategory === undefined
+                    detail.facts.submittedCredits === undefined
                       ? '原申请未填写'
-                      : displayCredit(detail.facts.submittedCategory)
+                      : displayCredit(detail.facts.submittedCredits)
                   }}
                 </dd>
-              </template>
-            </template>
-            <template v-if="detail.type === 'course_credit' && detail.facts.courseId">
-              <dt>目标课程</dt>
-              <dd>
-                <RouterLink v-if="!locked" :to="target('course_credit', detail.facts.courseId)"
-                  >查看课程档案</RouterLink
-                >
-                <small v-if="detail.currentCourse"
-                  >当前为{{ courseTypes[detail.currentCourse.type] }} · 版本
-                  {{ detail.currentCourse.version }}</small
-                >
-              </dd>
-            </template>
-            <template v-if="detail.combination"
-              ><dt>当前组合</dt>
-              <dd>
-                {{ combinationStates[detail.combination] }}
-                <RouterLink
-                  v-if="detail.offeringId && !locked"
-                  :to="target('offering', detail.offeringId)"
-                  >查看开课档案</RouterLink
-                >
-              </dd></template
-            >
-            <template v-if="detail.textReview !== 'none'"
-              ><dt>公开文本复核</dt>
-              <dd>{{ textReviewStates[detail.textReview] }}</dd></template
-            >
-            <dt>核对说明</dt>
-            <dd>{{ detail.note || '未填写' }}</dd>
-          </dl>
-          <template v-if="detail.type === 'offering'"
-            ><h3>教学安排对照</h3>
-            <div class="comparison-wrap">
-              <table class="comparisons">
-                <thead>
-                  <tr>
-                    <th>项目</th>
-                    <th>申请值</th>
-                    <th>当前正式值</th>
-                    <th>核对结果</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="item in detail.comparisons" :key="item.field">
-                    <th scope="row">{{ teachingFields[item.field] }}</th>
-                    <td>{{ displayTeaching(item.field, item.submitted, '未填写') }}</td>
-                    <td>{{ displayTeaching(item.field, item.current) }}</td>
-                    <td :class="{ conflicting: item.state === 'conflict' }">
-                      {{
-                        detail.combination === 'absent' && item.state === 'fill'
-                          ? '随开课发布'
-                          : comparisonStates[item.state]
-                      }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-          <template v-else-if="detail.type === 'course_credit'">
-            <h3>课程学分对照</h3>
-            <div class="comparison-wrap">
-              <table class="comparisons">
-                <thead>
-                  <tr>
-                    <th scope="col">字段</th>
-                    <th scope="col">提交时的值</th>
-                    <th scope="col">申请值</th>
-                    <th scope="col">当前正式值</th>
-                    <th scope="col">核对结果</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="item in detail.creditRows" :key="item.field">
-                    <th scope="row">{{ creditFields[item.field] }}</th>
-                    <td>
-                      {{
-                        item.field === 'credit_category' &&
-                        detail.facts.courseType !== 'general_elective'
-                          ? '不适用'
-                          : displayCredit(item.base)
-                      }}
-                    </td>
-                    <td>
-                      {{
-                        item.requested ? displayCredit(item.submitted, '申请清空') : '本次未修改'
-                      }}
-                    </td>
-                    <td>
-                      {{
-                        item.field === 'credit_category' &&
-                        detail.currentCourse?.type !== 'general_elective'
-                          ? '不适用'
-                          : displayCredit(item.current)
-                      }}
-                    </td>
-                    <td :class="{ conflicting: item.state === '提交后有变更' }">
-                      {{ item.state }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-          <template v-else-if="detail.status === 'pending'"
-            ><h3>同名候选</h3>
-            <p v-if="!detail.candidates.length">当前目录没有同名条目。</p>
-            <ul v-else class="candidates">
-              <li v-for="row in detail.candidates" :key="row.id">
-                <label
-                  ><input
-                    v-model="candidate"
-                    type="radio"
-                    name="catalog-candidate"
-                    :value="row.id"
-                    :disabled="controlsLocked || stale || !row.enabled || !row.canAdopt"
-                  />
-                  <span
-                    >{{ row.name }} · {{ row.context
-                    }}<small v-if="row.credits">当前学分 · {{ creditLabel(row.credits) }}</small
-                    ><small>{{
-                      !row.enabled
-                        ? '已停用'
-                        : row.canAdopt
-                          ? '已启用，可采用'
-                          : '归属不同，仅供区分'
-                    }}</small></span
-                  ></label
-                >
-                <RouterLink v-if="!locked" :to="target(detail.type, row.id)">查看档案</RouterLink>
-              </li>
-            </ul>
-          </template>
-          <div v-if="detail.status !== 'pending'" class="review-result">
-            <h3>处理结果</h3>
-            <dl class="fact-list">
-              <dt>处理时间</dt>
-              <dd>{{ detail.decidedAt ? displayBeijingTime(detail.decidedAt) : '未提供' }}</dd>
-              <template v-if="detail.status === 'rejected'"
-                ><dt>驳回原因</dt>
-                <dd>{{ detail.reason }}</dd></template
-              >
-              <template v-if="detail.result"
-                ><dt>处理结论</dt>
-                <dd>{{ reviewOutcomes[detail.result.outcome] }}</dd>
-                <template v-if="detail.result.filled.length"
-                  ><dt>已补齐</dt>
+                <template v-if="detail.facts.courseType === 'general_elective'">
+                  <dt>申请类别</dt>
                   <dd>
-                    {{ filledLabels }}
-                  </dd></template
-                >
-                <template v-if="detail.type === 'course_credit'"
-                  ><dt>本次更新</dt>
-                  <dd>{{ appliedLabels }}</dd></template
-                >
-                <dt>正式档案</dt>
+                    {{
+                      detail.facts.submittedCategory === undefined
+                        ? '原申请未填写'
+                        : displayCredit(detail.facts.submittedCategory)
+                    }}
+                  </dd>
+                </template>
+              </template>
+              <template v-if="detail.type === 'course_credit' && detail.facts.courseId">
+                <dt>目标课程</dt>
                 <dd>
-                  <RouterLink :to="target(detail.type, detail.result.targetId)"
-                    >查看{{ detail.type === 'offering' ? '开课' : '目录' }}档案</RouterLink
-                  ><small v-if="!detail.result.available">当前对学生不可见</small>
+                  <RouterLink v-if="!locked" :to="target('course_credit', detail.facts.courseId)"
+                    >查看课程档案</RouterLink
+                  >
+                  <small v-if="detail.currentCourse"
+                    >当前为{{ courseTypes[detail.currentCourse.type] }} · 版本
+                    {{ detail.currentCourse.version }}</small
+                  >
+                </dd>
+              </template>
+              <template v-if="detail.combination"
+                ><dt>当前组合</dt>
+                <dd>
+                  {{ combinationStates[detail.combination] }}
+                  <RouterLink
+                    v-if="detail.offeringId && !locked"
+                    :to="target('offering', detail.offeringId)"
+                    >查看开课档案</RouterLink
+                  >
                 </dd></template
               >
-            </dl>
-          </div>
-          <section v-else class="decision-area" aria-label="审核处理">
-            <h3>审核处理</h3>
-            <ul v-if="detail.blockers.length">
-              <li v-for="text in detail.blockers" :key="text">{{ text }}</li>
-            </ul>
-            <p v-if="stale" role="alert">
-              审核依据已变更。<button @click="openDetail(detail.id, true)">重新读取详情</button>
-            </p>
-            <div class="action-row">
-              <button
-                v-for="action in detail.actions"
-                :key="action"
-                type="button"
-                :class="action === 'reject' ? 'business-danger' : 'business-primary'"
-                :disabled="controlsLocked || stale || (action === 'adopt' && !adoptId)"
-                @click="showConfirmation(action)"
+              <template v-if="detail.textReview !== 'none'"
+                ><dt>公开文本复核</dt>
+                <dd>{{ textReviewStates[detail.textReview] }}</dd></template
               >
-                {{ reviewActions[action] }}
-              </button>
+              <dt>核对说明</dt>
+              <dd>{{ detail.note || '未填写' }}</dd>
+            </dl>
+            <template v-if="detail.type === 'offering'"
+              ><h3>教学安排对照</h3>
+              <div class="comparison-wrap">
+                <table class="comparisons">
+                  <thead>
+                    <tr>
+                      <th>项目</th>
+                      <th>申请值</th>
+                      <th>当前正式值</th>
+                      <th>核对结果</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="item in detail.comparisons" :key="item.field">
+                      <th scope="row">{{ teachingFields[item.field] }}</th>
+                      <td>{{ displayTeaching(item.field, item.submitted, '未填写') }}</td>
+                      <td>{{ displayTeaching(item.field, item.current) }}</td>
+                      <td :class="{ conflicting: item.state === 'conflict' }">
+                        {{
+                          detail.combination === 'absent' && item.state === 'fill'
+                            ? '随开课发布'
+                            : comparisonStates[item.state]
+                        }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+            <template v-else-if="detail.type === 'course_credit'">
+              <h3>课程学分对照</h3>
+              <div class="comparison-wrap">
+                <table class="comparisons">
+                  <thead>
+                    <tr>
+                      <th scope="col">字段</th>
+                      <th scope="col">提交时的值</th>
+                      <th scope="col">申请值</th>
+                      <th scope="col">当前正式值</th>
+                      <th scope="col">核对结果</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="item in detail.creditRows" :key="item.field">
+                      <th scope="row">{{ creditFields[item.field] }}</th>
+                      <td>
+                        {{
+                          item.field === 'credit_category' &&
+                          detail.facts.courseType !== 'general_elective'
+                            ? '不适用'
+                            : displayCredit(item.base)
+                        }}
+                      </td>
+                      <td>
+                        {{
+                          item.requested ? displayCredit(item.submitted, '申请清空') : '本次未修改'
+                        }}
+                      </td>
+                      <td>
+                        {{
+                          item.field === 'credit_category' &&
+                          detail.currentCourse?.type !== 'general_elective'
+                            ? '不适用'
+                            : displayCredit(item.current)
+                        }}
+                      </td>
+                      <td :class="{ conflicting: item.state === '提交后有变更' }">
+                        {{ item.state }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+            <template v-else-if="detail.status === 'pending'"
+              ><h3>同名候选</h3>
+              <p v-if="!detail.candidates.length">当前目录没有同名条目。</p>
+              <ul v-else class="candidates">
+                <li v-for="row in detail.candidates" :key="row.id">
+                  <label
+                    ><input
+                      v-model="candidate"
+                      type="radio"
+                      name="catalog-candidate"
+                      :value="row.id"
+                      :disabled="controlsLocked || stale || !row.enabled || !row.canAdopt"
+                    />
+                    <span
+                      >{{ row.name }} · {{ row.context
+                      }}<small v-if="row.credits">当前学分 · {{ creditLabel(row.credits) }}</small
+                      ><small>{{
+                        !row.enabled
+                          ? '已停用'
+                          : row.canAdopt
+                            ? '已启用，可采用'
+                            : '归属不同，仅供区分'
+                      }}</small></span
+                    ></label
+                  >
+                  <RouterLink v-if="!locked" :to="target(detail.type, row.id)">查看档案</RouterLink>
+                </li>
+              </ul>
+            </template>
+            <div v-if="detail.status !== 'pending'" class="review-result">
+              <h3>处理结果</h3>
+              <dl class="fact-list">
+                <dt>处理时间</dt>
+                <dd>{{ detail.decidedAt ? displayBeijingTime(detail.decidedAt) : '未提供' }}</dd>
+                <template v-if="detail.status === 'rejected'"
+                  ><dt>驳回原因</dt>
+                  <dd>{{ detail.reason }}</dd></template
+                >
+                <template v-if="detail.result"
+                  ><dt>处理结论</dt>
+                  <dd>{{ reviewOutcomes[detail.result.outcome] }}</dd>
+                  <template v-if="detail.result.filled.length"
+                    ><dt>已补齐</dt>
+                    <dd>
+                      {{ filledLabels }}
+                    </dd></template
+                  >
+                  <template v-if="detail.type === 'course_credit'"
+                    ><dt>本次更新</dt>
+                    <dd>{{ appliedLabels }}</dd></template
+                  >
+                  <dt>正式档案</dt>
+                  <dd>
+                    <RouterLink :to="target(detail.type, detail.result.targetId)"
+                      >查看{{ detail.type === 'offering' ? '开课' : '目录' }}档案</RouterLink
+                    ><small v-if="!detail.result.available">当前对学生不可见</small>
+                  </dd></template
+                >
+              </dl>
             </div>
-          </section>
-        </template>
-      </section>
+            <section v-else class="decision-area" aria-label="审核处理">
+              <h3>审核处理</h3>
+              <ul v-if="detail.blockers.length">
+                <li v-for="text in detail.blockers" :key="text">{{ text }}</li>
+              </ul>
+              <p v-if="stale" role="alert">
+                审核依据已变更。<button @click="openDetail(detail.id, true)">重新读取详情</button>
+              </p>
+              <div class="action-row">
+                <button
+                  v-for="action in detail.actions"
+                  :key="action"
+                  type="button"
+                  :class="action === 'reject' ? 'business-danger' : 'business-primary'"
+                  :disabled="controlsLocked || stale || (action === 'adopt' && !adoptId)"
+                  @click="showConfirmation(action)"
+                >
+                  {{ reviewActions[action] }}
+                </button>
+              </div>
+            </section>
+          </template>
+        </section>
+        <template #footer
+          ><div class="drawer-actions">
+            <button type="button" :disabled="controlsLocked" data-overlay-close>返回列表</button>
+          </div></template
+        >
+      </WorkspaceDrawer>
     </div>
     <WorkspaceDrawer
       ref="confirmLeaving"
@@ -738,7 +763,7 @@ useAutomaticRefresh(
           />
         </label>
         <p v-else-if="confirmation === 'approve_text'">
-          请核对上方将公开的名称。确认后记录本次文本复核结论，申请继续等待目录事实审核。
+          请核对上方将公开的名称。确认后记录本次文本复核结论，申请继续等待课程信息审核。
         </p>
         <p v-else-if="confirmation === 'adopt'">
           此申请将关联到已有的正式档案。{{
@@ -806,44 +831,26 @@ useAutomaticRefresh(
 .status-tabs {
   margin-bottom: 12px;
 }
-.status-tabs button[aria-pressed='true'],
-.applications button[aria-pressed='true'] {
+.status-tabs button[aria-pressed='true'] {
   color: var(--accent-color);
   border-color: var(--accent-color);
   background: var(--surface-muted);
 }
-.review-workspace {
-  display: grid;
-  grid-template-columns: minmax(245px, 0.8fr) minmax(0, 1.4fr);
-  align-items: start;
-  gap: 16px;
+.applications {
+  margin: 12px 0;
 }
-.review-workspace .experience-panel,
-.detail-panel {
-  min-width: 0;
+.applications table {
+  min-width: 710px;
 }
-.applications,
+.applications small {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
 .candidates {
   list-style: none;
   padding: 0;
   margin: 10px 0;
-}
-.applications {
-  max-height: min(65vh, 640px);
-  overflow-y: auto;
-}
-.queue-id {
-  overflow-wrap: anywhere;
-}
-.applications button {
-  display: grid;
-  gap: 5px;
-  width: 100%;
-  margin-bottom: 5px;
-  text-align: left;
-  padding: 10px 12px;
-  height: auto;
-  white-space: normal;
 }
 .row-meta,
 .detail-heading,
@@ -916,10 +923,5 @@ small {
   width: 100%;
   margin-top: 6px;
   padding: 8px;
-}
-@media (max-width: 1040px) {
-  .review-workspace {
-    grid-template-columns: 1fr;
-  }
 }
 </style>
