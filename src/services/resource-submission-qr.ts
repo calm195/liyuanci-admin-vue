@@ -1,5 +1,5 @@
 import { createContentRequest } from './content-request'
-import { directMediaRequest } from './media-upload'
+import { uploadMedia } from './media-upload'
 import { record } from '@/types/admin'
 import { imageUploadTooSmall, minImageUploadBytes } from '@/utils/image-upload'
 
@@ -40,7 +40,7 @@ export function createSubmissionQRClient(token: string, allowed: () => boolean) 
     },
     async save(version: number, file: File, key: string, signal: AbortSignal) {
       const target = path + '?expected_version=' + version
-      const init = await directMediaRequest(
+      return uploadMedia(
         { token, allowed },
         { target: '/api/v1/admin/' + target, file, key },
         signal,
@@ -49,10 +49,12 @@ export function createSubmissionQRClient(token: string, allowed: () => boolean) 
           headers: { 'Content-Type': file.type, 'Idempotency-Key': key },
           body: file,
         },
+        async (init) => {
+          const result = parseQR(await request(target, signal, init))
+          if (result.version <= version) throw new Error('二维码保存版本不符合约定')
+          return result
+        },
       )
-      const result = parseQR(await request(target, signal, init))
-      if (result.version <= version) throw new Error('二维码保存版本不符合约定')
-      return result
     },
   }
 }

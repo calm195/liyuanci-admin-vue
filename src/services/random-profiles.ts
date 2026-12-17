@@ -8,7 +8,7 @@ import type {
   RandomWordKind,
 } from '@/types/random-profiles'
 import { adminRequest, ApiError } from './admin'
-import { directMediaRequest } from './media-upload'
+import { mediaStagingFailure, readMediaUploadError, uploadMedia } from './media-upload'
 
 export const maxRandomAvatarNameLength = 80
 export const maxRandomWordLength = 38
@@ -24,8 +24,9 @@ export class RandomProfileError extends ApiError {
   constructor(
     status: number,
     public code: string,
+    hasServerEnvelope = false,
   ) {
-    super(status)
+    super(status, code, hasServerEnvelope)
   }
 }
 
@@ -96,10 +97,24 @@ async function request(
 ) {
   const reply = await adminRequest(path, token, { ...init, signal }, async (input, options) => {
     const response = await fetch(input, options)
+    const confirmError =
+      !response.ok && new Headers(init?.headers).has('X-Media-Upload-Ticket')
+        ? await readMediaUploadError(response.clone())
+        : undefined
+    if (
+      confirmError &&
+      (mediaStagingFailure(confirmError.status, confirmError.serverErrorCode) ||
+        (confirmError.hasServerEnvelope && ![400, 409, 422].includes(response.status)))
+    )
+      throw confirmError
     if (response.status === 400 || response.status === 409 || response.status === 422) {
       const error: unknown = await response.json().catch(() => null)
       if (record(error) && typeof error['error_code'] === 'string')
-        throw new RandomProfileError(response.status, error['error_code'])
+        throw new RandomProfileError(
+          response.status,
+          error['error_code'],
+          confirmError?.hasServerEnvelope,
+        )
     }
     return response
   })
@@ -175,18 +190,12 @@ export async function submitRandomProfile(
       const body = new FormData()
       body.set('name', command.name)
       const target = `${endpoint}/avatars` as const
-      result = avatar(
-        await request(
-          target,
-          token,
-          signal,
-          await directMediaRequest(
-            { token, allowed: () => !signal.aborted },
-            { target: '/api/v1' + target, file: command.file, key, value: command.name },
-            signal,
-            image(body, command.file, key),
-          ),
-        ),
+      result = await uploadMedia(
+        { token, allowed: () => !signal.aborted },
+        { target: '/api/v1' + target, file: command.file, key, value: command.name },
+        signal,
+        image(body, command.file, key),
+        async (init) => avatar(await request(target, token, signal, init)),
       )
       break
     }
@@ -195,18 +204,12 @@ export async function submitRandomProfile(
       const value = String(command.item.version)
       body.set('expected_version', value)
       const target = `${endpoint}/avatars/${id(command.item.id)}/image` as const
-      result = avatar(
-        await request(
-          target,
-          token,
-          signal,
-          await directMediaRequest(
-            { token, allowed: () => !signal.aborted },
-            { target: '/api/v1' + target, file: command.file, key, value },
-            signal,
-            image(body, command.file, key),
-          ),
-        ),
+      result = await uploadMedia(
+        { token, allowed: () => !signal.aborted },
+        { target: '/api/v1' + target, file: command.file, key, value },
+        signal,
+        image(body, command.file, key),
+        async (init) => avatar(await request(target, token, signal, init)),
       )
       break
     }

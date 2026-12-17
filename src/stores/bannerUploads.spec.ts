@@ -39,7 +39,11 @@ beforeEach(() => {
     },
   }
   transport.mockReset()
-  vi.stubGlobal('fetch', transport)
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    input === '/api/v1/admin/media-upload-intents'
+      ? Promise.resolve(new Response(null, { status: 404 }))
+      : transport(input, init),
+  )
 })
 afterEach(() => vi.unstubAllGlobals())
 

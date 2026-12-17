@@ -53,7 +53,9 @@ describe('随机资料接口边界', () => {
 
   it('换图沿用素材版本和幂等键，由浏览器编码表单并校验返回的资源版本', async () => {
     const replacement = { ...avatar, version: 4 }
-    const fetch = vi.fn((_url: string, init: RequestInit) => {
+    const fetch = vi.fn((url: string, init: RequestInit) => {
+      if (url === '/api/v1/admin/media-upload-intents')
+        return Promise.resolve(new Response(null, { status: 404 }))
       expect(init.headers).toBeInstanceOf(Headers)
       const headers = new Headers(init.headers)
       expect(headers.get('Idempotency-Key')).toBe('fixed-key')
@@ -74,7 +76,7 @@ describe('随机资料接口边界', () => {
         signal,
       ),
     ).resolves.toMatchObject({ id: avatarId, version: 4 })
-    expect(fetch.mock.calls[0]?.[0]).toBe(`/api/v1/admin/random-profiles/avatars/${avatarId}/image`)
+    expect(fetch.mock.calls[1]?.[0]).toBe(`/api/v1/admin/random-profiles/avatars/${avatarId}/image`)
     replacement.version = 3
     await expect(
       submitRandomProfile(

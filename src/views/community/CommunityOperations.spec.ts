@@ -1201,6 +1201,7 @@ it('关闭首图选图弹窗后在主页核实，正式发布携带新受理的�
   let updates = 0
   let hero: unknown = fixtureHero()
   respondWith((input, init = {}) => {
+    if (input === '/api/v1/admin/media-upload-intents') return new Response(null, { status: 404 })
     if (input === libraryURL && init.method === 'POST') {
       writes.push(init)
       return writes.length === 1 ? new Response(null, { status: 503 }) : response(assetB, 201)

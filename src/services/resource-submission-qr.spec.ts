@@ -15,7 +15,13 @@ describe('资料投稿二维码维护', () => {
 
   it('原键重放时已有后续更换，仍接受服务端最新版本', async () => {
     const latest = '/api/v1/resource-submission-qr/images/3'
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(response(3, latest)))
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+        .mockResolvedValue(response(3, latest)),
+    )
     const client = createSubmissionQRClient('token', () => true)
     const file = new File([new Uint8Array(2049)], '投稿.png', { type: 'image/png' })
     await expect(

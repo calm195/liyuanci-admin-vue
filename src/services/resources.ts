@@ -1,7 +1,7 @@
 import { materialKinds } from '@/types/learning'
 import type { MaterialKind } from '@/types/learning'
 import { createSessionTransport } from './session-transport'
-import { directMediaRequest } from './media-upload'
+import { mediaStagingFailure, uploadMedia } from './media-upload'
 import { ApiError } from './admin'
 import { record } from '@/types/admin'
 import { resourceStatuses } from '@/types/resources'
@@ -390,8 +390,9 @@ export class ResourceApiError extends ApiError {
   constructor(
     status: number,
     public errorCode: string,
+    hasServerEnvelope = false,
   ) {
-    super(status)
+    super(status, errorCode, hasServerEnvelope)
   }
 }
 export function resourceErrorMessage(error: unknown): string {
@@ -499,16 +500,20 @@ export function createResourcesClient(
     )
       return invalid()
     if (!success) {
+      const errorCode = text(envelope['error_code'])
       if (
-        envelope['code'] !== response.status ||
-        !errors[response.status]?.includes(text(envelope['error_code']))
+        envelope['code'] === response.status &&
+        new Headers(init.headers).has('X-Media-Upload-Ticket') &&
+        mediaStagingFailure(response.status, errorCode)
       )
+        throw new ApiError(response.status, errorCode, true)
+      if (envelope['code'] !== response.status || !errors[response.status]?.includes(errorCode))
         return invalid()
       const method = init.method ?? 'GET'
       const collection = path.split('?')[0]?.split('/') ?? []
       const category = collection[0] === 'resource-categories'
       const targeted = collection.length > 1
-      const code = text(envelope['error_code'])
+      const code = errorCode
       if (
         (response.status === 404 && !targeted && !(method === 'POST' && !category)) ||
         ([409, 413, 415].includes(response.status) && method === 'GET')
@@ -529,7 +534,7 @@ export function createResourcesClient(
             : ['IDEMPOTENCY_CONFLICT', 'STATE_CONFLICT']
         if (!allowedCodes.includes(code)) return invalid()
       }
-      throw new ResourceApiError(response.status, code)
+      throw new ResourceApiError(response.status, code, true)
     }
     if (envelope['code'] !== 0) return invalid()
     return envelope['data']
@@ -581,13 +586,13 @@ export function createResourcesClient(
       if (!/^[\u0021-\u007e]{1,128}$/u.test(key)) return invalid()
       const body = new FormData()
       body.append('file', file)
-      const init = await directMediaRequest(
+      return uploadMedia(
         { token, allowed, transport },
         { target: '/api/v1/admin/resource-files', file, key },
         signal,
         { method: 'POST', headers: { 'Idempotency-Key': key }, body },
+        async (init) => parseResourceFile(await request('resource-files', signal, init, 201)),
       )
-      return parseResourceFile(await request('resource-files', signal, init, 201))
     },
     async list(filters, cursor, signal, page) {
       const values = normalizeResourceFilters(filters),

@@ -17,6 +17,7 @@ import {
 import { createContentRequest } from './content-request'
 import { createSessionTransport } from './session-transport'
 import { ApiError } from './admin'
+import { uploadMedia } from './media-upload'
 
 export const eventModes = ['internal', 'external', 'info'] as const
 export const eventModeLabels = {
@@ -374,22 +375,20 @@ export function createEventOperationsClient(token: string, allowed: () => boolea
     ) {
       const body = new FormData()
       body.set('file', file)
-      if (current) body.set('expected_version', String(current.version))
-      else body.set('title', title)
+      const value = current ? String(current.version) : title
+      body.set(current ? 'expected_version' : 'title', value)
       const path = current ? `${assetPath(current.id)}/versions` : 'home/banner-assets'
-      const response = await request(
-        path,
+      return uploadMedia(
+        { token, allowed },
+        { target: '/api/v1/admin/' + path, file, key, value },
         signal,
-        {
-          method: 'POST',
-          body,
-          headers: { 'Idempotency-Key': key },
+        { method: 'POST', body, headers: { 'Idempotency-Key': key } },
+        async (init) => {
+          const result = parseAsset(await request(path, signal, init, 201))
+          if (current && result.id !== current.id) throw new Error('换图结果与当前素材不匹配')
+          return result
         },
-        201,
       )
-      const result = parseAsset(response)
-      if (current && result.id !== current.id) throw new Error('换图结果与当前素材不匹配')
-      return result
     },
     async renameBannerAsset(current: BannerAsset, title: string, key: string, signal: AbortSignal) {
       const body = command('PATCH', { title, expected_version: current.version }, key)
