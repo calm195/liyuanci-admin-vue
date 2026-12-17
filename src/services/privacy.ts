@@ -64,12 +64,12 @@ export function createPrivacyClient(
     if (!validDeletionId(value)) throw new Error('证据或删除任务标识无效')
     return value
   }
-  async function request(
+  async function readResponse(
     path: string,
     signal: AbortSignal,
     init: RequestInit = {},
     anonymous = false,
-  ): Promise<unknown> {
+  ) {
     guard(signal)
     const headers = new Headers(init.headers)
     if (!anonymous) headers.set('Authorization', `Bearer ${token}`)
@@ -95,7 +95,10 @@ export function createPrivacyClient(
       !('data' in value)
     )
       throw new Error('删除管理响应封装不符合契约')
-    return value['data']
+    return { data: value['data'], headers: response.headers }
+  }
+  async function request(path: string, signal: AbortSignal, init?: RequestInit) {
+    return (await readResponse(path, signal, init)).data
   }
   return {
     async jobs(
@@ -179,9 +182,18 @@ export function createPrivacyClient(
     },
     async receipt(handle: string, signal: AbortSignal): Promise<DeletionProgress> {
       if (!validDeletionReceipt(handle)) throw new Error('请填写完整的删除回执')
-      return parseDeletionProgress(
-        await request(`deletion-receipts/${encodeURIComponent(handle)}`, signal, {}, true),
+      const { data, headers } = await readResponse(
+        `deletion-receipts/${encodeURIComponent(handle)}`,
+        signal,
+        {},
+        true,
       )
+      // 老回执或网关未转发范围头时，只承认原有的数据库与恢复日志核验范围。
+      return {
+        ...parseDeletionProgress(data),
+        completionScope:
+          headers.get('Deletion-Completion-Scope') === 'online' ? 'online' : 'database',
+      }
     },
   }
 }

@@ -29,6 +29,7 @@ const {
   progressKind,
   workspace,
   retryHint,
+  resultText,
   queryTask,
   queryReceipt,
   reset,
@@ -190,13 +191,8 @@ useAutomaticRefresh(
       <section v-if="progress" class="experience-panel" aria-label="清理结果" role="status">
         <h2>清理结果</h2>
         <p>{{ progressKind }}</p>
-        <p>
-          {{
-            progress.status === 'completed'
-              ? '清理已完成（后端确认）。'
-              : '正在清理，尚未全部完成。'
-          }}
-        </p>
+        <p>{{ resultText }}</p>
+        <p v-if="!task" class="experience-muted">涉案证据和 90 天备份按各自的保留规则单独管理。</p>
         <p v-if="retryHint">{{ retryHint }}</p>
       </section>
     </template>

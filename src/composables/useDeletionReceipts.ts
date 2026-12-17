@@ -38,6 +38,13 @@ export function useDeletionReceipts() {
     admin.session?.token ?? '',
     (scope) => workspace.allowed() && scope === 'admin-super',
   )
+  const resultText = computed(() => {
+    if (progress.value?.status !== 'completed') return '正在清理，尚未全部完成。'
+    if (task.value) return '清理已完成（后端确认）。'
+    if (progress.value.completionScope === 'online')
+      return '注销清理完成。应删除的普通数据和外部文件已清理并核验。'
+    return '此回执仅确认数据库记录和恢复日志已核验，无法确认外部文件清理结果。'
+  })
   const retryHint = computed(() => {
     const code = progress.value?.retryable_error
     if (!code) return ''
@@ -171,6 +178,7 @@ export function useDeletionReceipts() {
     progressKind,
     workspace,
     retryHint,
+    resultText,
     queryTask,
     queryReceipt,
     reset,

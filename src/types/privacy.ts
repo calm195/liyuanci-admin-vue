@@ -10,6 +10,7 @@ export interface DeletionJob {
   status: 'pending'
 }
 export interface DeletionProgress {
+  completionScope?: 'database' | 'online'
   status: 'processing' | 'completed'
   retryable_error?:
     'external_cleanup_unavailable' | 'database_cleanup_unavailable' | 'cleanup_unavailable'

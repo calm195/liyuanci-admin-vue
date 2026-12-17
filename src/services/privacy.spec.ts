@@ -153,6 +153,22 @@ describe('T032 REQ-018/019 删除边界与真实协议', () => {
       expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token')
     }
   })
+  it.each([undefined, 'database', 'unknown', 'online'])(
+    '回执范围只信任明确的响应头 %s',
+    async (header) => {
+      const response = envelope({ status: 'completed', scope: 'online' })
+      if (header) response.headers.set('Deletion-Completion-Scope', header)
+      const client = createPrivacyClient(
+        'token',
+        () => true,
+        vi.fn<typeof fetch>().mockResolvedValue(response),
+      )
+      await expect(client.receipt(jobId + '.' + 'a'.repeat(43), signal())).resolves.toEqual({
+        status: 'completed',
+        completionScope: header === 'online' ? 'online' : 'database',
+      })
+    },
+  )
   it('进度不保存身份或原始对象，匿名回执不携带后台令牌和查询参数', async () => {
     const transport = vi.fn<typeof fetch>().mockImplementation(() =>
       Promise.resolve(

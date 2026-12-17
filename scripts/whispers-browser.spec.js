@@ -634,7 +634,11 @@ try {
       ),
       receipt.fill(anonymousReceipt),
     ])
-    await page.getByText('清理已完成（后端确认）。', { exact: true }).waitFor()
+    await page
+      .getByText('此回执仅确认数据库记录和恢复日志已核验，无法确认外部文件清理结果。', {
+        exact: true,
+      })
+      .waitFor()
     await page.getByRole('button', { name: '清空查询', exact: true }).click()
     assert.equal(await receipt.inputValue(), '')
     assert.equal(anonymousRead, true)

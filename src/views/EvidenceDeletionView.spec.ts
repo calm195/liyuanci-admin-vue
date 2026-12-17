@@ -213,6 +213,21 @@ describe('T032 REQ-018/019 后台证据删除与回执', () => {
     expect(wrapper.find('#delete-reason').exists()).toBe(false)
     expect(mocks.remove).not.toHaveBeenCalled()
   })
+  it.each(['processing', 'completed'])(
+    '线上回执仅在已完成后确认文件清理，状态 %s',
+    async (status) => {
+      showReceipts()
+      mocks.receipt.mockResolvedValue({ status, completionScope: 'online' })
+      await flushPromises()
+      await wrapper.get('#delete-receipt').setValue(jobId + '.' + 'a'.repeat(43))
+      await wrapper.get('#receipt-query').trigger('submit')
+      await flushPromises()
+      const text = wrapper.get('[aria-label="清理结果"]').text()
+      expect(text).toContain('涉案证据和 90 天备份')
+      expect(text.includes('外部文件已清理并核验')).toBe(status === 'completed')
+      expect(text.includes('正在清理')).toBe(status === 'processing')
+    },
+  )
   it('回执完成与安全错误提示，编辑查询立即撤下旧结果，404不声称完成', async () => {
     showReceipts()
     mocks.job
@@ -231,7 +246,9 @@ describe('T032 REQ-018/019 后台证据删除与回执', () => {
     await wrapper.get('#delete-receipt').setValue(`${jobId}.${'a'.repeat(43)}`)
     await wrapper.get('#receipt-query').trigger('submit')
     await flushPromises()
-    expect(wrapper.get('[aria-label="清理结果"]').text()).toContain('清理已完成（后端确认）')
+    expect(wrapper.get('[aria-label="清理结果"]').text()).toContain(
+      '仅确认数据库记录和恢复日志已核验',
+    )
     await button('清空查询').trigger('click')
     expect(wrapper.find('[aria-label="清理结果"]').exists()).toBe(false)
     expect(wrapper.get<HTMLInputElement>('#delete-receipt').element.value).toBe('')
