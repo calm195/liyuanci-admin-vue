@@ -42,11 +42,11 @@ function edited() {
 }
 const canClose = useUnsavedChanges(
   () => props.open && (props.dirty ?? (touched && values() !== initial)),
-  '关闭将放弃尚未保存的修改。',
+  () => `「${props.title}」的修改尚未保存。`,
   { guardRoute: () => props.open && props.guardRoute, busy: () => props.open && !!props.busy },
 )
 async function close() {
-  if (await canClose()) emit('close')
+  if ((await canClose()) && props.open && !props.busy) emit('close')
 }
 function closeFromControl(event: MouseEvent) {
   if (!(event.target instanceof Element) || !event.target.closest('[data-overlay-close]')) return

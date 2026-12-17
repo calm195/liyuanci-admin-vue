@@ -1,64 +1,146 @@
 <script setup lang="ts">
+import { nextTick, onMounted, ref } from 'vue'
 defineProps<{ message: string }>()
+const content = ref<HTMLElement | null>(null)
+onMounted(async () => {
+  await nextTick()
+  // 等待 Element Plus 完成初始焦点转移，再定位安全动作。
+  globalThis.requestAnimationFrame(() => {
+    const box = content.value?.closest('.discard-changes-dialog')
+    box?.querySelector<HTMLElement>('.discard-continue')?.focus({ preventScroll: true })
+  })
+})
 </script>
 
 <template>
-  <div class="discard-copy">
-    <span class="discard-symbol" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-        <path
-          d="M12 7.5v5M12 16.5h.01M4.4 18.8l6.1-12.2a1.7 1.7 0 0 1 3 0l6.1 12.2a1 1 0 0 1-.9 1.5H5.3a1 1 0 0 1-.9-1.5Z"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      </svg>
-    </span>
-    <p>{{ message }}</p>
+  <div ref="content" class="discard-copy">
+    <strong>{{ message }}</strong>
+    <p>放弃后，这次修改将无法恢复。已保存的内容不受影响。</p>
   </div>
 </template>
 
 <style>
-.discard-changes-dialog.el-message-box {
-  --el-messagebox-width: min(440px, calc(100vw - 32px));
-  --el-messagebox-border-radius: 18px;
-  --el-messagebox-padding-primary: 24px;
-  max-width: calc(100vw - 32px);
+.el-message-box.discard-changes-dialog {
+  --el-messagebox-width: min(442px, calc(100vw - 28px));
+  --el-messagebox-border-radius: 14px;
+  --el-messagebox-padding-primary: 0px;
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  width: var(--el-messagebox-width);
+  max-width: var(--el-messagebox-width);
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--border-color);
+  background: var(--surface);
+  box-shadow: 0 22px 65px rgb(8 35 30 / 20%);
+}
+.el-message-box.discard-changes-dialog .el-message-box__header {
+  flex: none;
+  padding: 22px 60px 12px 24px;
 }
 .discard-changes-dialog .el-message-box__title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 18px;
   font-weight: 650;
+  line-height: 1.45;
+  color: var(--text-primary);
 }
-.discard-changes-dialog .el-message-box__content {
-  padding-top: 12px;
-  padding-bottom: 24px;
+.discard-changes-dialog .el-message-box__title::before {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--warning-text);
+  background: var(--warning-surface);
+  content: '✎';
+  font-size: 23px;
+}
+.discard-changes-dialog button.el-message-box__headerbtn {
+  position: absolute;
+  top: 23px;
+  right: 19px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 7px;
+}
+.discard-changes-dialog .el-message-box__headerbtn .el-message-box__close {
+  color: inherit;
+  font-size: 20px;
+}
+.discard-changes-dialog button.el-message-box__headerbtn:hover {
+  background: var(--surface-muted);
+  color: var(--accent-color);
+}
+.el-message-box.discard-changes-dialog .el-message-box__content {
+  padding: 0 24px 22px;
+  color: var(--text-secondary);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .discard-copy {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+.discard-copy strong {
+  color: var(--text-primary);
 }
 .discard-copy p {
-  color: var(--text-secondary);
-  line-height: 1.6;
-  margin: 7px 0 0;
+  margin: 5px 0 0;
 }
-.discard-symbol {
-  display: grid;
-  flex: 0 0 42px;
-  height: 42px;
-  border-radius: 12px;
-  place-items: center;
-  background: var(--warning-surface);
-  color: var(--warning-text);
+.el-message-box.discard-changes-dialog .el-message-box__btns {
+  background: var(--surface-muted);
+  flex: none;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-color);
+  flex-wrap: wrap;
+  gap: 10px;
 }
-.discard-symbol svg {
-  width: 24px;
+.discard-changes-dialog .el-message-box__btns .el-button {
+  height: 40px;
+  margin: 0;
+  padding-inline: 18px;
+  border-radius: 6px;
+}
+.discard-changes-dialog .discard-continue {
+  --el-button-bg-color: var(--accent-color);
+  --el-button-text-color: var(--on-accent);
+  --el-button-border-color: var(--accent-color);
+  --el-button-hover-text-color: var(--on-accent);
+  --el-button-hover-border-color: var(--accent-color);
+  --el-button-hover-bg-color: color-mix(in srgb, var(--accent-color) 92%, var(--surface));
 }
 .discard-changes-dialog .discard-confirm {
-  --el-button-bg-color: var(--danger-color);
-  --el-button-border-color: var(--danger-color);
-  --el-button-hover-bg-color: color-mix(in srgb, var(--danger-color) 86%, var(--surface));
+  --el-button-bg-color: var(--surface);
+  --el-button-text-color: var(--danger-color);
+  --el-button-border-color: color-mix(in srgb, var(--danger-color) 38%, var(--surface));
+  --el-button-hover-text-color: var(--danger-color);
   --el-button-hover-border-color: var(--danger-color);
-  --el-button-text-color: var(--surface);
+  --el-button-hover-bg-color: color-mix(in srgb, var(--danger-color) 8%, var(--surface));
+}
+@media (max-height: 410px), (max-width: 390px) {
+  .el-message-box.discard-changes-dialog .el-message-box__header {
+    padding: 12px 50px 8px 16px;
+  }
+  .discard-changes-dialog button.el-message-box__headerbtn {
+    top: 13px;
+    right: 12px;
+  }
+  .el-message-box.discard-changes-dialog .el-message-box__content {
+    padding: 3px 16px 12px;
+  }
+  .el-message-box.discard-changes-dialog .el-message-box__btns {
+    padding: 10px 14px;
+  }
 }
 </style>
