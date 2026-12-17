@@ -5,7 +5,7 @@ import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import './dictionary-management.css'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useAdminStore } from '@/stores/admin'
 import { ApiError } from '@/services/admin'
 import { readReportTypes, saveReportType } from '@/services/report-types'
@@ -14,7 +14,15 @@ import { useAdminWorkspace, reviewErrorMessage } from '@/composables/useAdminWor
 import FloatingNotice from '@/components/FloatingNotice.vue'
 const admin = useAdminStore()
 const snapshot = ref<ReportTypesSnapshot>({ version: 0, items: [] })
-const scopeLabels = { general: '通用举报', learning_offering_comment: '课程评论专用' }
+const scopeLabels = {
+  general: '通用举报',
+  learning_offering_comment: '授课体验',
+  learning_course_comment: '课程短评',
+}
+const filterScope = ref<ReportTypeItem['scope'] | ''>('')
+const rows = computed(() =>
+  snapshot.value.items.filter((item) => !filterScope.value || item.scope === filterScope.value),
+)
 const draft = ref<ReportTypeItem | null>(null)
 const creating = ref(false)
 const busy = ref(false)
@@ -43,7 +51,7 @@ async function load(manual = false) {
   error.value = ''
   notice.value = ''
   await workspace.run(
-    (signal) => readReportTypes(admin.session?.token ?? '', signal),
+    (signal) => readReportTypes(admin.session?.token ?? '', signal, workspace.allowed),
     (value) => {
       snapshot.value = value
       if (checkingUnknown) {
@@ -69,7 +77,13 @@ function edit(item?: ReportTypeItem) {
   creating.value = !item
   draft.value = item
     ? { ...item }
-    : { code: '', label: '', published: false, scope: 'general', sort_order: 0 }
+    : {
+        code: '',
+        label: '',
+        published: false,
+        scope: filterScope.value || 'general',
+        sort_order: 0,
+      }
   originalDraft = JSON.stringify(draft.value)
   inlineAction.value = false
   attempt = null
@@ -99,6 +113,14 @@ async function save() {
     return
   }
   if (
+    !Number.isSafeInteger(item.sort_order) ||
+    item.sort_order < 0 ||
+    item.sort_order > 2147483647
+  ) {
+    error.value = '显示顺序须为 0 至 2147483647 的整数'
+    return
+  }
+  if (
     !uncertain.value &&
     creating.value &&
     snapshot.value.items.some((existing) => existing.code === item.code)
@@ -122,9 +144,11 @@ async function save() {
         current.version,
         current.key,
         signal,
+        workspace.allowed,
       ),
     (value) => {
       snapshot.value = value
+      if (filterScope.value) filterScope.value = current.item.scope
       draft.value = null
       attempt = null
       uncertain.value = false
@@ -163,10 +187,7 @@ useAutomaticRefresh(
 </script>
 <template>
   <main class="experience-page" aria-label="举报类型管理">
-    <WorkspaceHeading
-      title="举报类型"
-      description="新增类型默认未发布；已使用代码保持稳定，停用保留历史记录。"
-    >
+    <WorkspaceHeading title="举报类型" description="新增类型默认不发布。停用后保留历史举报记录。">
       <button
         class="business-primary"
         :disabled="busy || uncertain || snapshot.version < 1"
@@ -177,6 +198,12 @@ useAutomaticRefresh(
     </WorkspaceHeading>
     <section class="experience-panel experience-table-panel">
       <div class="experience-toolbar">
+        <select v-model="filterScope" aria-label="筛选适用范围" :disabled="busy || uncertain">
+          <option value="">全部对象</option>
+          <option v-for="(title, scope) in scopeLabels" :key="scope" :value="scope">
+            {{ title }}
+          </option>
+        </select>
         <RouterLink to="/dictionaries">管理展示字典</RouterLink
         ><span class="experience-muted">当前版本：{{ snapshot.version }}</span>
       </div>
@@ -199,7 +226,7 @@ useAutomaticRefresh(
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in snapshot.items" :key="item.code">
+            <tr v-for="item in rows" :key="item.code">
               <td>{{ item.code }}</td>
               <td>{{ item.label }}</td>
               <td>{{ scopeLabels[item.scope] }}</td>
@@ -217,6 +244,9 @@ useAutomaticRefresh(
                 ><span>{{ item.published ? '已发布' : '未发布' }}</span>
               </td>
               <td><button :disabled="busy || uncertain" @click="edit(item)">编辑</button></td>
+            </tr>
+            <tr v-if="!busy && !error && !rows.length">
+              <td colspan="6">当前范围还没有举报类型</td>
             </tr>
           </tbody>
         </table>
@@ -253,8 +283,29 @@ useAutomaticRefresh(
         <label
           >名称<input v-model="draft.label" required maxlength="80" :disabled="busy || uncertain"
         /></label>
-        <p>适用范围：{{ scopeLabels[draft.scope] }} · 显示顺序：{{ draft.sort_order }}</p>
-        <label class="dictionary-toggle"
+        <template v-if="creating">
+          <label
+            >适用范围
+            <select v-model="draft.scope" aria-label="适用范围" :disabled="busy || uncertain">
+              <option v-for="(title, scope) in scopeLabels" :key="scope" :value="scope">
+                {{ title }}
+              </option>
+            </select>
+          </label>
+          <label
+            >显示顺序<input
+              v-model.number="draft.sort_order"
+              required
+              type="number"
+              min="0"
+              max="2147483647"
+              step="1"
+              :disabled="busy || uncertain"
+          /></label>
+          <p>保存后，代码、适用范围和显示顺序将固定。</p>
+        </template>
+        <p v-else>适用范围：{{ scopeLabels[draft.scope] }} · 显示顺序：{{ draft.sort_order }}</p>
+        <label class="dictionary-toggle experience-toggle"
           ><input
             v-model="draft.published"
             type="checkbox"

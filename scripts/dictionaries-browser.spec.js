@@ -48,6 +48,8 @@ try {
     const request = route.request()
     const url = new URL(request.url())
     const pathname = url.pathname
+    if (pathname.startsWith('/api/v1/admin/report-types'))
+      assert.equal(url.search, '?include_course=true')
     if (pathname === '/api/v1/admin/sessions') signedIn = true
     const restored = signedIn && pathname === '/api/v1/admin/session' && request.method() === 'GET'
     let data
@@ -87,8 +89,17 @@ try {
       const body = request.postDataJSON()
       assert.equal(body.expected_version, version)
       const old = reportTypes.find((item) => item.code === code)
+      assert.equal(body.scope, 'learning_course_comment')
+      assert.equal(body.sort_order, 8)
       if (old) Object.assign(old, { label: body.label, published: body.published })
-      else reportTypes.push({ code, label: body.label, published: body.published })
+      else
+        reportTypes.push({
+          code,
+          label: body.label,
+          published: body.published,
+          scope: body.scope,
+          sort_order: body.sort_order,
+        })
       data = { version: ++version, items: reportTypes }
     } else {
       await route.fulfill({ status: 404, json: { code: 404 } })
@@ -152,16 +163,19 @@ try {
   await course.waitFor()
   assert.deepEqual((await course.getByRole('cell').allTextContents()).slice(1, 4), [
     '内容不实',
-    '课程评论专用',
+    '授课体验',
     '3',
   ])
   await page.getByRole('button', { name: '新增类型', exact: true }).click()
   await page.getByLabel('代码', { exact: true }).fill('new_report')
   await page.getByLabel('名称', { exact: true }).fill('合成举报类型')
+  await page.getByLabel('适用范围', { exact: true }).selectOption('learning_course_comment')
+  await page.getByLabel('显示顺序', { exact: true }).fill('8')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   const row = page.getByRole('row').filter({ hasText: 'new_report' })
   await row.waitFor()
   assert.match(await row.innerText(), /未发布/)
+  assert.match(await row.innerText(), /课程短评/)
   await row.getByRole('button', { name: '编辑' }).click()
   assert.equal(await page.getByLabel('代码', { exact: true }).isDisabled(), true)
   await page.getByLabel('发布供用户选择').check()

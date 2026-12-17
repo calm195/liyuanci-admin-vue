@@ -70,9 +70,9 @@ describe('举报类型运营', () => {
         ?.findAll('td')
         .slice(1, 5)
         .map((cell) => cell.text()),
-    ).toEqual(['内容不实', '课程评论专用', '3', '未发布'])
+    ).toEqual(['内容不实', '授课体验', '3', '未发布'])
     await rows[1]?.findAll('button').at(-1)?.trigger('click')
-    expect(wrapper.get('form').text()).toContain('适用范围：课程评论专用 · 显示顺序：3')
+    expect(wrapper.get('form').text()).toContain('适用范围：授课体验 · 显示顺序：3')
   })
   it('新增默认不发布，不允许使用已有代码覆盖原类型', async () => {
     await flushPromises()
@@ -80,7 +80,7 @@ describe('举报类型运营', () => {
     const inputs = wrapper.findAll('form input')
     await inputs[0]?.setValue('spam')
     await inputs[1]?.setValue('新名称')
-    expect(inputs[2]?.element).toHaveProperty('checked', false)
+    expect(wrapper.get('form input[type="checkbox"]').element).toHaveProperty('checked', false)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(saveReportType).not.toHaveBeenCalled()

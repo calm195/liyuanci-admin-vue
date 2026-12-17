@@ -1,9 +1,10 @@
-import { adminRequest } from './admin'
+import { ApiError } from './admin'
+import { createSessionTransport } from './session-transport'
 export interface ReportTypeItem {
   code: string
   label: string
   published: boolean
-  scope: 'general' | 'learning_offering_comment'
+  scope: 'general' | 'learning_offering_comment' | 'learning_course_comment'
   sort_order: number
 }
 export interface ReportTypesSnapshot {
@@ -40,7 +41,9 @@ export function parseReportTypes(value: unknown): ReportTypesSnapshot {
     const scope = item['scope'] === undefined ? 'general' : item['scope']
     const order = item['sort_order'] === undefined ? 0 : item['sort_order']
     if (
-      (scope !== 'general' && scope !== 'learning_offering_comment') ||
+      (scope !== 'general' &&
+        scope !== 'learning_offering_comment' &&
+        scope !== 'learning_course_comment') ||
       typeof order !== 'number' ||
       !Number.isSafeInteger(order)
     )
@@ -56,8 +59,27 @@ export function parseReportTypes(value: unknown): ReportTypesSnapshot {
   }
   return { version: data['version'], items }
 }
-export async function readReportTypes(token: string, signal: AbortSignal) {
-  return parseReportTypes(await adminRequest('/admin/report-types', token, { signal }))
+// 范围字典显式订阅课程短评，旧客户端保持不带查询参数的协议。
+async function requestTypes(
+  token: string,
+  signal: AbortSignal,
+  allowed: () => boolean,
+  path: string,
+  init?: RequestInit,
+) {
+  const { request, guard } = createSessionTransport(token, allowed, fetch)
+  const response = await request(
+    '/api/v1/admin/report-types' + path + '?include_course=true',
+    signal,
+    init,
+  )
+  if (response.status !== 200) throw new ApiError(response.status)
+  const reply: unknown = await response.json()
+  guard(signal)
+  return parseReportTypes(reply)
+}
+export async function readReportTypes(token: string, signal: AbortSignal, allowed: () => boolean) {
+  return requestTypes(token, signal, allowed, '')
 }
 export async function saveReportType(
   token: string,
@@ -65,17 +87,17 @@ export async function saveReportType(
   version: number,
   key: string,
   signal: AbortSignal,
+  allowed: () => boolean,
 ) {
-  return parseReportTypes(
-    await adminRequest(`/admin/report-types/${encodeURIComponent(item.code)}`, token, {
-      method: 'PUT',
-      signal,
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-      body: JSON.stringify({
-        expected_version: version,
-        label: item.label,
-        published: item.published,
-      }),
+  return requestTypes(token, signal, allowed, '/' + encodeURIComponent(item.code), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+    body: JSON.stringify({
+      expected_version: version,
+      label: item.label,
+      published: item.published,
+      scope: item.scope,
+      sort_order: item.sort_order,
     }),
-  )
+  })
 }
