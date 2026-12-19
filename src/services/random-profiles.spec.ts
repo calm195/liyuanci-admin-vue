@@ -21,6 +21,52 @@ function response(data: object) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('随机资料接口边界', () => {
+  it.each(['原版本', '其他头像', '缺少字段'])(
+    '直传换图遇到%s回执，原键核实只重发确认',
+    async (problem) => {
+      const endpoint = 'https://synthetic-1234567890.cos.ap-shanghai.myqcloud.com'
+      const wrong =
+        problem === '其他头像'
+          ? { ...avatar, id: assetId, version: 4 }
+          : problem === '原版本'
+            ? avatar
+            : { id: avatarId }
+      let attempts = 0
+      const fetch = vi.fn<typeof globalThis.fetch>((url) => {
+        if (url === '/api/v1/admin/media-upload-intents')
+          return Promise.resolve(
+            response({ url: endpoint, ticket: 'synthetic-ticket', fields: { key: 'staging' } }),
+          )
+        if (url === endpoint) return Promise.resolve(new Response(null, { status: 204 }))
+        return Promise.resolve(response(++attempts < 3 ? wrong : { ...avatar, version: 4 }))
+      })
+      vi.stubGlobal('fetch', fetch)
+      const file = new File([new Uint8Array(2049)], 'avatar.png', { type: 'image/png' })
+      const submit = () =>
+        submitRandomProfile(
+          'synthetic',
+          { type: 'replaceImage', item: avatar, file },
+          'same-key',
+          signal,
+        )
+      await expect(submit()).rejects.toThrow('随机资料响应格式异常')
+      expect(attempts).toBe(2)
+      await expect(submit()).resolves.toMatchObject({ id: avatarId, version: 4 })
+      const target = '/api/v1/admin/random-profiles/avatars/' + avatarId + '/image'
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+        '/api/v1/admin/media-upload-intents',
+        endpoint,
+        target,
+        target,
+        target,
+      ])
+      for (const [, init] of fetch.mock.calls.slice(2)) {
+        expect(init?.body).toBeUndefined()
+        expect(new Headers(init?.headers).get('Idempotency-Key')).toBe('same-key')
+        expect(new Headers(init?.headers).get('X-Media-Upload-Ticket')).toBe('synthetic-ticket')
+      }
+    },
+  )
   it('仅读取同源不可变头像地址，拒绝可改写路径的图片响应', async () => {
     const fetch = vi
       .fn()

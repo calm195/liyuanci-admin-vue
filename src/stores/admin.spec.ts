@@ -288,6 +288,20 @@ it('岗位复核网络失败保留当前会话，401 后清除', async () => {
   expect(admin.refreshError).toBe('')
 })
 
+it('同岗刷新保留原头像上传，撤销超管后即使恢复也不能沿用旧上传', () => {
+  const admin = useAdminStore()
+  admin.session = { ...session, account: { ...session.account, roles: ['super_admin'] } }
+  admin.pendingRandomProfile = {
+    key: 'avatar-key',
+    command: { type: 'createAvatar', name: '合成头像', file: new File(['fixture'], 'avatar.png') },
+  }
+  admin.session.account = { ...admin.session.account, roles: ['super_admin'] }
+  expect(admin.pendingRandomProfile?.key).toBe('avatar-key')
+  admin.session.account.roles = ['review_operator']
+  admin.session.account.roles = ['super_admin']
+  expect(admin.pendingRandomProfile).toBeNull()
+})
+
 it('岗位不变时保留审核原请求及定位，撤权时立即清空', async () => {
   const admin = useAdminStore()
   vi.mocked(service.loginAdmin).mockResolvedValue(session)

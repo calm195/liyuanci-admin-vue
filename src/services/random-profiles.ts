@@ -184,6 +184,14 @@ export async function submitRandomProfile(
   key: string,
   signal: AbortSignal,
 ): Promise<RandomAvatar | RandomWord> {
+  function checked(receipt: RandomAvatar | RandomWord) {
+    if (
+      'item' in command &&
+      (receipt.id !== command.item.id || receipt.version <= command.item.version)
+    )
+      return invalid()
+    return receipt
+  }
   let result: RandomAvatar | RandomWord
   switch (command.type) {
     case 'createAvatar': {
@@ -204,14 +212,14 @@ export async function submitRandomProfile(
       const value = String(command.item.version)
       body.set('expected_version', value)
       const target = `${endpoint}/avatars/${id(command.item.id)}/image` as const
-      result = await uploadMedia(
+      // 回执与原头像、原版本匹配后，上传流程才能释放确认票据。
+      return uploadMedia(
         { token, allowed: () => !signal.aborted },
         { target: '/api/v1' + target, file: command.file, key, value },
         signal,
         image(body, command.file, key),
-        async (init) => avatar(await request(target, token, signal, init)),
+        async (init) => checked(avatar(await request(target, token, signal, init))),
       )
-      break
     }
     case 'editAvatar':
       result = avatar(
@@ -262,10 +270,5 @@ export async function submitRandomProfile(
       )
       break
   }
-  if (
-    'item' in command &&
-    (result.id !== command.item.id || result.version <= command.item.version)
-  )
-    return invalid()
-  return result
+  return checked(result)
 }

@@ -16,19 +16,29 @@ import type {
   AdminPasswordInput,
 } from '@/types/admin'
 import type { RandomProfileCommand } from '@/types/random-profiles'
+import { forgetMediaUpload } from '@/services/media-upload'
 
 /** 访问令牌仅保存在内存中，启动时通过服务端 Cookie 恢复有效会话。 */
 export const useAdminStore = defineStore('admin-session', () => {
   const session = ref<AdminSession | null>(null)
   const notice = ref('')
   const forbidden = ref(0)
+  const authenticated = computed(() => session.value?.account.active === true)
   const pendingRandomProfile = shallowRef<{ key: string; command: RandomProfileCommand } | null>(
     null,
   )
   watch(
-    [session, forbidden],
+    [session, forbidden, () => can('super_admin')],
     () => {
       pendingRandomProfile.value = null
+    },
+    { flush: 'sync' },
+  )
+  watch(
+    pendingRandomProfile,
+    (_, previous) => {
+      if (previous && 'file' in previous.command)
+        forgetMediaUpload(previous.command.file, previous.key)
     },
     { flush: 'sync' },
   )
@@ -71,7 +81,6 @@ export const useAdminStore = defineStore('admin-session', () => {
     return restorePending
   }
   let generation = 0
-  const authenticated = computed(() => session.value?.account.active === true)
   function clear(message = '') {
     generation++
     initialized.value = true
