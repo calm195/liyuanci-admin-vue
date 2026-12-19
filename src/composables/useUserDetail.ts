@@ -97,10 +97,17 @@ export function useUserDetail() {
     await loadPenalties()
   }
 
-  // 降为仍能访问本页的岗位时，旧历史投影同样需要清除。
-  watch(() => [admin.forbidden, ...(admin.session?.account.roles ?? [])], closeUser, {
-    flush: 'sync',
-  })
+  // 获焦会替换账号对象；只有会话、岗位集合或访问权限变化才清除确认和历史。
+  watch(
+    [
+      () => admin.forbidden,
+      () => admin.session?.token,
+      () => admin.session?.account.id,
+      () => [...new Set(admin.session?.account.roles)].sort().join(','),
+    ],
+    closeUser,
+    { flush: 'sync' },
+  )
   return {
     selectedUser,
     detail,

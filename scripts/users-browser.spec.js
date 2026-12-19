@@ -72,6 +72,7 @@ try {
     }
     const queries = []
     const historyQueries = []
+    const banRequests = []
     let signedIn = false
     await page.route('**/api/v1/**', async (route) => {
       const restored =
@@ -152,6 +153,14 @@ try {
             assert.equal(input.expected_version, control.account_version)
             assert.ok(input.reason)
             assert.ok(request.headers()['idempotency-key'])
+            if (action === 'ban') {
+              banRequests.push({ input, key: request.headers()['idempotency-key'] })
+              if (banRequests.length === 1) {
+                await route.abort('failed')
+                return
+              }
+              assert.deepEqual(banRequests[1], banRequests[0])
+            }
             if (action === 'ban') control.banned = true
             if (action === 'unban') control.banned = false
             if (action === 'mute') {
@@ -264,12 +273,21 @@ try {
         await dialog.getByLabel('操作理由（必填）', { exact: true }).fill('合成用户操作理由')
         await dialog.getByRole('button', { name: '核对用户操作', exact: true }).click()
         await dialog.getByRole('button', { name: `确认${label}`, exact: true }).click()
+        if (label === '封禁') {
+          await page.getByRole('alert').filter({ hasText: '请保留本次确认并重试' }).waitFor()
+          const refreshed = page.waitForResponse(base + '/api/v1/admin/session')
+          await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('focus')))
+          await (await refreshed).finished()
+          await dialog.getByText('理由：合成用户操作理由', { exact: true }).waitFor()
+          await dialog.getByRole('button', { name: '确认封禁', exact: true }).click()
+        }
         await dialog.waitFor({ state: 'hidden' })
         await userDrawer
           .locator(`[role="switch"][aria-label$="的${kind}"][aria-checked="${active}"]`)
           .waitFor()
       }
       assert.equal(control.account_version, 11)
+      assert.equal(banRequests.length, 2)
       assert.equal(control.banned, false)
       assert.equal(control.muted, false)
       await userDrawer.getByRole('switch', { name: /的封禁$/ }).click()

@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   users: vi.fn<UsersClient['users']>(),
   user: vi.fn<UsersClient['user']>(),
   userPenalties: vi.fn<UsersClient['userPenalties']>(),
+  restrictions: vi.fn<UsersClient['restrictions']>(),
+  changeRestriction: vi.fn<UsersClient['changeRestriction']>(),
 }))
 vi.mock('@/services/users', async (importOriginal) => ({
   ...(await importOriginal<typeof UsersModule>()),
@@ -82,6 +84,7 @@ async function turnPenalties(label: string) {
 }
 async function start(
   roles: ('review_operator' | 'crisis_operator' | 'super_admin')[] = ['review_operator'],
+  withActions = false,
 ) {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -92,7 +95,11 @@ async function start(
   wrapper = mount(UsersView, {
     global: {
       plugins: [pinia],
-      stubs: { UserRestrictionActions: true, RouterLink: RouterLinkStub },
+      stubs: {
+        UserRestrictionActions: !withActions,
+        RouterLink: RouterLinkStub,
+        ElDialog: { template: '<section><slot/></section>' },
+      },
     },
   })
   await flushPromises()
@@ -107,6 +114,63 @@ afterEach(() => {
   wrapper?.unmount()
 })
 describe('UM-A02–A06 平台用户页面', () => {
+  it.each(['原权限', '角色顺序变化', '换号', '退出', '撤权', '拒绝访问'])(
+    '封禁确认断线后刷新会话：%s',
+    async (change) => {
+      await start(['super_admin', 'review_operator'], true)
+      const admin = useAdminStore()
+      const owner = admin.session
+      if (!owner) throw new Error('缺少运营会话')
+      mocks.restrictions.mockResolvedValue({
+        user_id: id,
+        account_version: 1,
+        banned: false,
+        muted: false,
+        muted_until: null,
+        as_of: item.as_of,
+        allowed_actions: ['ban', 'mute'],
+      })
+      mocks.changeRestriction.mockRejectedValue(new TypeError('连接中断'))
+      await openUser()
+      await wrapper.get('[aria-label="同名小鲤的封禁"]').trigger('click')
+      await wrapper.get('textarea').setValue('合成封禁理由')
+      await wrapper.get('.restriction-switches form').trigger('submit')
+      await flushPromises()
+      await button('确认封禁').trigger('click')
+      await flushPromises()
+      const original = mocks.changeRestriction.mock.calls[0]?.slice(0, 4)
+      expect(original).toEqual([
+        id,
+        'ban',
+        { reason: '合成封禁理由', expected_version: 1 },
+        expect.any(String),
+      ])
+      if (change === '退出') admin.clear()
+      else if (change === '换号')
+        admin.session = { ...owner, token: 'other', account: { ...owner.account, id: 'other' } }
+      else if (change === '拒绝访问') await admin.rejectAccess()
+      else if (change === '撤权') owner.account = { ...owner.account, roles: ['review_operator'] }
+      else
+        owner.account = {
+          ...owner.account,
+          roles:
+            change === '角色顺序变化'
+              ? [...owner.account.roles].reverse()
+              : [...owner.account.roles],
+        }
+      await flushPromises()
+      if (change === '原权限' || change === '角色顺序变化') {
+        expect(wrapper.get('[aria-label="用户操作确认"]').text()).toContain('合成封禁理由')
+        await button('确认封禁').trigger('click')
+        await flushPromises()
+        expect(mocks.changeRestriction.mock.calls[1]?.slice(0, 4)).toEqual(original)
+      } else {
+        expect(wrapper.find('[aria-label="用户操作确认"]').exists()).toBe(false)
+        expect(wrapper.text()).not.toContain('合成封禁理由')
+        expect(mocks.changeRestriction).toHaveBeenCalledTimes(1)
+      }
+    },
+  )
   it.each([['review_operator'], ['crisis_operator'], ['super_admin']] as const)(
     '允许后台角色%s查询',
     async (roles) => {
