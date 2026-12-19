@@ -36,7 +36,7 @@ describe('T030 REQ-017/018/019 危机后台协议', () => {
       createCrisisClient('token', () => true, transport).detail('case', signal()),
     ).rejects.toThrow('不匹配')
   })
-  it.each(['take_over', 'follow_up', 'resolve', 'retry_notification'] as const)(
+  it.each(['take_over', 'follow_up', 'resolve'] as const)(
     '动作%s传案件版本及稳定幂等键，剔除身份字段',
     async (action) => {
       const transport = vi

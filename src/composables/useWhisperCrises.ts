@@ -16,7 +16,6 @@ export const whisperCrisisActions: Record<CrisisCommand['action'] | 'false_posit
   take_over: '接手危机',
   follow_up: '记录跟进',
   resolve: '危机结案',
-  retry_notification: '重试有效通知',
   false_positive: '标记误报',
 }
 
@@ -54,17 +53,14 @@ export function useWhisperCrises() {
     const current = detail.value
     if (
       !current ||
-      current.status === 'resolved' ||
-      current.status === 'false_positive' ||
+      (current.status !== 'open' && current.status !== 'in_progress') ||
       !workspace.allowed()
     )
       return []
     const result: (CrisisCommand['action'] | 'false_positive')[] = []
     if (current.allowed_actions.includes('whisperAdminCrisisAct'))
       result.push(
-        ...crisisActions.filter(
-          (action) => action !== 'retry_notification' || current.staff_delivery !== undefined,
-        ),
+        ...crisisActions.filter((action) => action !== 'take_over' || current.status === 'open'),
       )
     if (current.allowed_actions.includes('whisperAdminCrisisFalsePositive'))
       result.push('false_positive')
@@ -276,7 +272,7 @@ export function useWhisperCrises() {
             ? '误报处理已返回，转普通复核不等于公开；取消、注销或换版的内容不会重建，胶囊仍须符合到期条件。'
             : pending.body.action === 'resolve'
               ? '结案处理已返回，危机隔离不会因此解除。'
-              : '危机处理已返回，请重新读取案件核对最新时间线和投递状态；重试只作用于仍有效的通知待办。'
+              : '危机处理已返回，请重新读取案件核对最新时间线和投递状态。'
       },
       (cause) => {
         if (cause instanceof ApiError && (cause.status === 404 || cause.status === 409)) {

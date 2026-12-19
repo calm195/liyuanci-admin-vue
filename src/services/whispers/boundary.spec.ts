@@ -20,6 +20,15 @@ function example(name: string): unknown {
 }
 
 describe('WA-01 版本、隐私和响应边界', () => {
+  it('旧版通知字段仍能读取，停用的通知重试命令不能提交', () => {
+    expect(() =>
+      P.parseCrisisCommand({
+        expected_version: 4,
+        reason: '合成核对',
+        action: 'retry_notification',
+      }),
+    ).toThrow()
+  })
   it('接受只提供本人关怀投递的危机详情，继续校验旧通知状态', () => {
     const original = P.parseCrisisDetail(example('whisperAdminCrisisGet'))
     const { staff_delivery, ...current } = original

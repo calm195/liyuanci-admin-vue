@@ -341,9 +341,6 @@ useAutomaticRefresh(
                 误报只解除本案危机限制并转普通人工复核；不会直接公开或送达，不解除其他处罚或隐私屏障。
               </p>
               <p v-if="action === 'resolve'">结束处置保留危机隔离，不自动恢复内容。</p>
-              <p v-if="action === 'retry_notification'">
-                只请求重试授权人员通知，不表示实际送达或接手。
-              </p>
               <label for="crisis-reason">处理理由（必填，最多 2000 个字符）</label
               ><textarea id="crisis-reason" v-model="reason" rows="4" required></textarea
               ><button type="submit" :disabled="!valid">核对处置</button>

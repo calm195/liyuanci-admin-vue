@@ -1,4 +1,5 @@
 import type { CommentReview } from '@/types/comment-review'
+import type { CrisisAction } from '@/types/crisis'
 import type { WordlistEvidence } from '../wordlists'
 import type { ContentImage } from '@/services/content-images'
 
@@ -35,7 +36,7 @@ export interface ContentRef {
 
 export interface CrisisCommand {
   expected_version: number
-  action: 'take_over' | 'follow_up' | 'resolve' | 'retry_notification'
+  action: CrisisAction
   reason: string
 }
 

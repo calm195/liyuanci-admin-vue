@@ -88,12 +88,12 @@ export function useCrisisReview() {
     take_over: '接手处置',
     follow_up: '记录跟进',
     resolve: '结束处置',
-    retry_notification: '重试人员通知',
     false_positive: '判定误报并转普通复核',
   }
   function eventLabel(value: string) {
     const labels: Record<string, string> = {
       ...actionLabels,
+      retry_notification: '历史通知重试',
       isolated: '自动隔离',
       detected: '人工判定危机',
       view: '案件授权查看',
@@ -347,9 +347,7 @@ export function useCrisisReview() {
         notice.value =
           selectedAction === 'false_positive'
             ? '误报处理已确认：仅解除本案危机限制，后续须普通复核，不会直接公开或送达'
-            : selectedAction === 'retry_notification'
-              ? '通知重试请求已确认；不代表通知已送达或已有人员接手'
-              : '处置已确认；结束处置不会自动解除危机隔离'
+            : '处置已确认；结束处置不会自动解除危机隔离'
         await loadList()
       },
       async (cause) => {

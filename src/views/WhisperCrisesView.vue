@@ -233,9 +233,6 @@ useAutomaticRefresh(
               <p v-if="detail.staff_delivery">
                 工作人员通知：{{ whisperDeliveryLabels(detail.staff_delivery) }}
               </p>
-              <p v-if="options.includes('retry_notification')">
-                仅重试仍有效的失败待办，不会恢复已取消通知。
-              </p>
             </section>
             <section aria-label="危机时间线">
               <h3>时间线</h3>
@@ -298,9 +295,6 @@ useAutomaticRefresh(
                 误报将转普通复核，不直接公开；私密胶囊仍受预约时间约束。
               </p>
               <p v-if="task === 'resolve'">结案不解除危机隔离。</p>
-              <p v-if="task === 'retry_notification'">
-                仅重试仍有效的通知待办；已取消通知不能恢复。
-              </p>
               <label for="whisper-crisis-reason"
                 >处理理由（必填，最多500字，表情按一个字符计算）</label
               >

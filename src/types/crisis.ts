@@ -1,7 +1,7 @@
 import type { WordlistEvidence } from './wordlists'
 import type { CursorPage } from './moderation'
 export const crisisRoles = ['crisis_operator', 'super_admin'] as const
-export const crisisActions = ['take_over', 'follow_up', 'resolve', 'retry_notification'] as const
+export const crisisActions = ['take_over', 'follow_up', 'resolve'] as const
 export type CrisisAction = (typeof crisisActions)[number]
 export type CrisisSource = 'task' | 'report'
 export interface CrisisSummary {

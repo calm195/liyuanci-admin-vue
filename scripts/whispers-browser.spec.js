@@ -497,6 +497,12 @@ try {
         await openMenuPage(item)
         await page.locator('.business-table tbody button').first().click()
         await page.locator('blockquote').waitFor()
+        if (name === 'crises') {
+          assert.equal(
+            await page.getByRole('button', { name: '重试有效通知', exact: true }).count(),
+            0,
+          )
+        }
         assert.equal(
           await page.locator('html').evaluate((element) => element.classList.contains('dark')),
           theme === 'dark',

@@ -188,6 +188,21 @@ afterEach(() => {
 })
 
 describe('WA-04 REQ-017/018/019 悄悄话危机', () => {
+  it.each(['open', 'in_progress', 'resolved', 'false_positive'] as const)(
+    '%s 即使旧接口仍返回通知和处置授权，也只展示有效动作',
+    async (status) => {
+      await flushPromises()
+      mocks.whisperAdminCrisisGet.mockResolvedValueOnce({ ...first, status })
+      await open()
+      expect(view().text()).toContain('工作人员通知：待投递')
+      expect(hasButton('重试有效通知')).toBe(false)
+      expect(hasButton('接手危机')).toBe(status === 'open')
+      const active = status === 'open' || status === 'in_progress'
+      for (const label of ['记录跟进', '危机结案', '标记误报'])
+        expect(hasButton(label)).toBe(active)
+      if (!active) expect(view().text()).toContain('当前没有可执行的处理动作')
+    },
+  )
   it('仅有本人关怀投递的结案可回看正文和时间线，不提供后续处置', async () => {
     const { staff_delivery, ...current } = first
     expect(staff_delivery).toBe('pending')
@@ -248,9 +263,8 @@ describe('WA-04 REQ-017/018/019 悄悄话危机', () => {
   })
   it.each([
     ['接手危机', 'take_over', 'in_progress'],
-    ['记录跟进', 'follow_up', 'in_progress'],
+    ['记录跟进', 'follow_up', 'open'],
     ['危机结案', 'resolve', 'resolved'],
-    ['重试有效通知', 'retry_notification', 'open'],
   ] as const)(
     '%s使用案件版本与理由，回执显示实际状态并清除敏感字段',
     async (label, action, status) => {
@@ -275,7 +289,6 @@ describe('WA-04 REQ-017/018/019 悄悄话危机', () => {
       expect(view().text()).not.toContain('回执正文不应保留')
       expect(view().text()).not.toContain('SYNTHETIC')
       if (action === 'resolve') expect(view().text()).toContain('危机隔离不会因此解除')
-      if (action === 'retry_notification') expect(view().text()).toContain('仍有效的通知待办')
     },
   )
   it('误报只带案件版本及理由，提示复核和胶囊到期边界', async () => {

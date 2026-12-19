@@ -3,6 +3,7 @@ import { parseNumberedPage } from '../numbered-page'
 import { parseWordlistEvidence } from '../wordlists'
 import { parseContentImages } from '../content-images'
 import type * as T from '@/types/whispers'
+import { crisisActions } from '@/types/crisis'
 
 import { object, text, integer, boolean, choice, array, empty, literal, uuid } from './boundary'
 
@@ -58,7 +59,7 @@ export function parseCrisisCommand(value: unknown): T.CrisisCommand {
   const data = object(value, ['expected_version', 'action', 'reason'])
   return {
     expected_version: integer(data['expected_version'], 1),
-    action: choice(data['action'], ['take_over', 'follow_up', 'resolve', 'retry_notification']),
+    action: choice(data['action'], crisisActions),
     reason: text(data['reason'], { minLength: 1, maxLength: 500, pattern: '\\S' }),
   }
 }
