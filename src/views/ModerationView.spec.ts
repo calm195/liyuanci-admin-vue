@@ -11,7 +11,12 @@ import { useAdminStore } from '@/stores/admin'
 import { useModerationCommands } from '@/stores/moderation-commands'
 import { ApiError } from '@/services/admin'
 import type * as contentService from '@/services/content-transport'
-import type { ModerationCase, ModerationOutcome } from '@/types/moderation'
+import type {
+  CursorPage,
+  ModerationCase,
+  ModerationOutcome,
+  ModerationSummary,
+} from '@/types/moderation'
 vi.mock('@/components/CrisisEscalation.vue', () => ({
   default: {
     name: 'CrisisEscalation',
@@ -137,6 +142,49 @@ afterEach(() => {
   wrapper = undefined
 })
 describe('T017 真实内容审核页面交互', () => {
+  it.each(['获焦', '定时'])(
+    '%s刷新中切换案件，迟到列表不能拦截审核或覆盖写后结果',
+    async (source) => {
+      await flushPromises()
+      if (source === '定时') {
+        wrapper?.unmount()
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+        const pinia = getActivePinia()
+        if (!pinia) throw new Error('缺少会话')
+        wrapper = mount(ModerationView, { global: { plugins: [pinia] } })
+        await flushPromises()
+      }
+      try {
+        const slow = deferred<CursorPage<ModerationSummary>>()
+        mocks.list.mockClear().mockReturnValueOnce(slow.promise)
+        if (source === '定时') vi.advanceTimersByTime(30000)
+        else globalThis.dispatchEvent(new Event('focus'))
+        await flushPromises()
+        expect(mocks.list).toHaveBeenCalledTimes(1)
+        await open()
+        await open(second.id)
+        if (source === '获焦') slow.resolve({ items: [], next_cursor: null })
+        await flushPromises()
+        expect(wrapper?.text()).toContain(second.body)
+        expect(useModerationCommands().pending).toBeNull()
+        await confirm()
+        if (source === '定时') slow.resolve({ items: [], next_cursor: null })
+        await flushPromises()
+        expect(mocks.decide).toHaveBeenCalledTimes(1)
+        expect(mocks.decide.mock.calls[0]?.[0]).toBe(second.id)
+        expect(useModerationCommands().pending).toBeNull()
+        expect(wrapper?.get('[aria-label="案件列表"]').attributes('aria-busy')).toBe('false')
+        expect(wrapper?.findAll('.business-table tbody tr')).toHaveLength(2)
+      } finally {
+        if (source === '定时') {
+          wrapper?.unmount()
+          wrapper = undefined
+          vi.useRealTimers()
+        }
+      }
+    },
+  )
+
   it('列表不加载正文，案件详情展示精确正文版本及涉校审核命中', async () => {
     await flushPromises()
     expect(wrapper?.text()).not.toContain('合成涉校命中正文')

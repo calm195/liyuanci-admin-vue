@@ -33,6 +33,8 @@ export function useModerationReview() {
   const nextCursor = ref<string | null>(null)
   const history = ref<(string | null)[]>([])
   const listBusy = ref(false)
+  let listRequest: AbortController | undefined
+  let detailRequest: AbortController | undefined
   const pageNumber = ref(1)
   const total = ref<number | null>(null)
   const listError = ref('')
@@ -147,6 +149,8 @@ export function useModerationReview() {
     if (id) await openCase(id)
   }
   function clearEditor() {
+    detailRequest?.abort()
+    detailRequest = undefined
     resetDecision()
     editorGeneration++
     detail.value = null
@@ -162,6 +166,7 @@ export function useModerationReview() {
     notice.value = ''
   }
   function clearAll() {
+    cancelList()
     clearEditor()
     items.value = []
     cursor.value = null
@@ -169,10 +174,17 @@ export function useModerationReview() {
     history.value = []
     pageNumber.value = 1
     total.value = null
-    listBusy.value = false
     listError.value = ''
   }
+  function cancelList() {
+    listRequest?.abort()
+    listRequest = undefined
+    listBusy.value = false
+  }
   async function loadList(automatic = false) {
+    listRequest?.abort()
+    const request = new AbortController()
+    listRequest = request
     listBusy.value = true
     listError.value = ''
     if (!automatic) {
@@ -180,21 +192,27 @@ export function useModerationReview() {
       nextCursor.value = null
     }
     await workspace.run(
-      (signal) =>
-        pageNumber.value > 1 && cursor.value === null
-          ? client.list(null, signal, { ...appliedFilters }, pageNumber.value)
-          : client.list(cursor.value, signal, { ...appliedFilters }),
+      (signal) => {
+        const active = AbortSignal.any([signal, request.signal])
+        return pageNumber.value > 1 && cursor.value === null
+          ? client.list(null, active, { ...appliedFilters }, pageNumber.value)
+          : client.list(cursor.value, active, { ...appliedFilters })
+      },
       (page) => {
+        if (request.signal.aborted) return
         items.value = page.items
         total.value = page.total ?? null
         pageNumber.value = page.page ?? history.value.length + 1
         nextCursor.value = page.next_cursor
       },
       (cause) => {
-        listError.value = reviewErrorMessage(cause)
+        if (!request.signal.aborted) listError.value = reviewErrorMessage(cause)
       },
       () => {
-        listBusy.value = false
+        if (!request.signal.aborted) {
+          listRequest = undefined
+          listBusy.value = false
+        }
       },
     )
   }
@@ -209,7 +227,6 @@ export function useModerationReview() {
     await search()
   }
   async function refresh(reset = true) {
-    workspace.cancel()
     clearEditor()
     if (reset) {
       cursor.value = null
@@ -238,13 +255,17 @@ export function useModerationReview() {
     await refresh(false)
   }
   async function openCase(id: string) {
-    workspace.cancel()
+    // 后台刷新还保留旧行。进入案件时立即结束该次刷新，不等待取消后的回调。
+    cancelList()
     clearEditor()
+    const request = new AbortController()
+    detailRequest = request
     selectedId.value = id
     loading.value = true
     await workspace.run(
-      (signal) => client.detail(id, signal),
+      (signal) => client.detail(id, AbortSignal.any([signal, request.signal])),
       (value) => {
+        if (request.signal.aborted) return
         const listed = items.value.find((item) => item.id === id)
         if (listed?.kind === 'wish_comment' && value.kind !== 'wish_comment') {
           error.value = '未获取心愿评论的审核依据，请重新读取。'
@@ -257,15 +278,17 @@ export function useModerationReview() {
         detail.value = value
       },
       (cause) => {
-        error.value = reviewErrorMessage(cause)
+        if (!request.signal.aborted) error.value = reviewErrorMessage(cause)
       },
       () => {
-        loading.value = false
+        if (!request.signal.aborted) {
+          detailRequest = undefined
+          loading.value = false
+        }
       },
     )
   }
   function close() {
-    workspace.cancel()
     clearEditor()
   }
   function check() {
@@ -278,9 +301,18 @@ export function useModerationReview() {
     )
       confirming.value = true
   }
+  function canSendDecision() {
+    return (
+      workspace.allowed() &&
+      !writing.value &&
+      !escalating.value &&
+      !loading.value &&
+      !listBusy.value
+    )
+  }
   async function retryPending() {
     const command = pending.value
-    if (!command || writing.value || escalating.value || loading.value || listBusy.value) return
+    if (!command || !canSendDecision()) return
     writing.value = true
     error.value = ''
     await workspace.run(
@@ -332,7 +364,7 @@ export function useModerationReview() {
       editorTask.value !== 'decision' ||
       !confirming.value ||
       !valid.value ||
-      writing.value ||
+      !canSendDecision() ||
       current.status !== 'human_required'
     )
       return
