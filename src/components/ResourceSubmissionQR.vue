@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef } from 'vue'
+import { storeToRefs } from 'pinia'
 import FileSelector from './FileSelector.vue'
 import FloatingNotice from './FloatingNotice.vue'
 import WorkspaceDrawer from './WorkspaceDrawer.vue'
@@ -11,12 +12,15 @@ import {
   type SubmissionQR,
 } from '@/services/resource-submission-qr'
 import { useAdminStore } from '@/stores/admin'
+import { useSubmissionQRUpload } from '@/stores/submission-qr'
 import { resourceRoles } from '@/types/resources'
 
 const open = ref(false)
 const current = shallowRef<SubmissionQR | null>(null)
 const selection = shallowRef<File | null>(null)
-const pending = shallowRef<{ version: number; file: File; key: string } | null>(null)
+const upload = useSubmissionQRUpload()
+const { pending } = storeToRefs(upload)
+const unconfirmed = '上传结果尚未确认，请使用原图片重试。'
 const reading = ref(false)
 const writing = ref(false)
 const stale = ref(false)
@@ -30,7 +34,6 @@ function reset() {
   open.value = false
   current.value = null
   selection.value = null
-  pending.value = null
   reading.value = false
   writing.value = false
   stale.value = false
@@ -63,7 +66,10 @@ async function load() {
 async function show() {
   open.value = true
   success.value = ''
-  if (!pending.value) await load()
+  if (pending.value) {
+    selection.value = pending.value.file
+    error.value = unconfirmed
+  } else await load()
 }
 function close() {
   workspace.cancel()
@@ -79,13 +85,16 @@ function choose(file: File) {
   if (!error.value) selection.value = file
 }
 async function save() {
-  if (reading.value || writing.value || stale.value || !current.value || !selection.value) return
-  const command = pending.value ?? {
-    version: current.value.version,
-    file: selection.value,
-    key: globalThis.crypto.randomUUID(),
+  if (reading.value || writing.value || stale.value || !workspace.allowed()) return
+  if (!pending.value) {
+    if (!current.value || !selection.value) return
+    pending.value = {
+      version: current.value.version,
+      file: selection.value,
+      key: globalThis.crypto.randomUUID(),
+    }
   }
-  pending.value = command
+  const command = pending.value
   writing.value = true
   error.value = ''
   success.value = ''
@@ -93,7 +102,7 @@ async function save() {
     (signal) => client.save(command.version, command.file, command.key, signal),
     (result) => {
       current.value = result
-      pending.value = null
+      upload.clear()
       selection.value = null
       imageRevision.value++
       imageError.value = false
@@ -108,16 +117,19 @@ async function save() {
         cause.status >= 500 ||
         [408, 429].includes(cause.status)
       ) {
-        error.value = '上传结果尚未确认，请使用原图片重试。'
+        error.value = unconfirmed
         return
       }
-      pending.value = null
-      stale.value = cause.status === 409
-      error.value = stale.value
-        ? '二维码版本已变化，请重新读取，核对后再上传。'
-        : [400, 413, 415, 422].includes(cause.status)
-          ? '图片未通过校验，请重新选择 PNG 或 JPEG 图片，最大 2 MiB、400 万像素。'
-          : reviewErrorMessage(cause)
+      upload.clear()
+      selection.value = null
+      // 跨页核实没有加载旧图片。明确拒绝后先取当前版本，才能重新选图。
+      stale.value = cause.status === 409 || !current.value
+      error.value =
+        cause.status === 409
+          ? '二维码版本已变化，请重新读取，核对后再上传。'
+          : [400, 413, 415, 422].includes(cause.status)
+            ? '图片未通过校验，请重新选择 PNG 或 JPEG 图片，最大 2 MiB、400 万像素。'
+            : reviewErrorMessage(cause)
     },
     () => {
       writing.value = false
@@ -127,6 +139,7 @@ async function save() {
 </script>
 <template>
   <button type="button" @click="show">投稿二维码</button>
+  <span v-if="pending && !open" role="status">二维码上传待核实</span>
   <WorkspaceDrawer
     :open="open"
     title="资料投稿二维码"

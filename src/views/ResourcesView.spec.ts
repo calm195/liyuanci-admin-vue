@@ -161,8 +161,138 @@ beforeEach(() => {
 })
 afterEach(() => {
   wrapper?.unmount()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
+it.each(['原会话', '图片拒绝', '换号', '撤权', '退出'])(
+  '投稿二维码两次确认断线并离开路由，返回时校验%s',
+  async (change) => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const admin = useAdminStore()
+    admin.session = {
+      token: 'synthetic',
+      account: {
+        id: 'operator',
+        login_name: '合成操作员',
+        version: 1,
+        active: true,
+        roles: ['review_operator'],
+      },
+    }
+    const owner = admin.session
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: ResourcesView },
+        { path: '/away', component: { template: '<div/>' } },
+      ],
+    })
+    const endpoint = 'https://synthetic-1234567890.cos.ap-shanghai.myqcloud.com'
+    const path = '/api/v1/admin/resource-submission-qr'
+    const api = (data: object) =>
+      Promise.resolve(Response.json({ code: 0, message: '成功', request_id: 'test', data }))
+    let confirmations = 0
+    const fetch = vi.fn<typeof globalThis.fetch>((url, init) => {
+      if (url === '/api/v1/admin/media-upload-intents')
+        return api({ url: endpoint, ticket: 'qr-ticket', fields: { key: 'staging' } })
+      if (url === endpoint) return Promise.resolve(new Response(null, { status: 204 }))
+      if (url === path && !init?.method) return api({ version: 0, image_url: null })
+      if (url !== path + '?expected_version=0' || init?.method !== 'PUT')
+        throw new Error('未预期的请求')
+      if (++confirmations < 3) throw new TypeError('连接中断')
+      if (change === '图片拒绝')
+        return Promise.resolve(
+          Response.json(
+            {
+              code: 422,
+              message: '图片校验失败',
+              error_code: 'CONTENT_VIOLATION',
+              request_id: 'test',
+            },
+            { status: 422 },
+          ),
+        )
+      return api({ version: 1, image_url: '/api/v1/resource-submission-qr/images/1' })
+    })
+    vi.stubGlobal('fetch', fetch)
+    await router.push('/')
+    wrapper = mount(
+      { template: '<router-view/>' },
+      {
+        global: {
+          plugins: [pinia, router],
+          stubs: {
+            ElDialog: {
+              props: ['modelValue'],
+              template: '<section v-if="modelValue"><slot /><slot name="footer" /></section>',
+            },
+          },
+        },
+      },
+    )
+    await flushPromises()
+    await button('投稿二维码').trigger('click')
+    await flushPromises()
+    const input = wrapper.get('input[name=resource-qr-file]')
+    const file = new File([new Uint8Array(2049)], 'test.png', { type: 'image/png' })
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await button('上传二维码').trigger('click')
+    await flushPromises()
+    expect(confirmations).toBe(2)
+    expect(button('用原图片重试').exists()).toBe(true)
+    await router.push('/away')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/away')
+    if (change === '撤权') {
+      owner.account.roles = ['crisis_operator']
+      owner.account.roles = ['review_operator']
+    } else if (change === '换号')
+      admin.session = { ...owner, token: 'other', account: { ...owner.account, id: 'other' } }
+    else if (change === '退出') {
+      admin.clear()
+      admin.session = { ...owner, token: 'another-session' }
+    } else owner.account = { ...owner.account }
+    await router.push('/')
+    await flushPromises()
+    await button('投稿二维码').trigger('click')
+    await flushPromises()
+    if (change !== '原会话' && change !== '图片拒绝') {
+      expect(wrapper.text()).not.toContain(file.name)
+      expect(wrapper.text()).not.toContain('用原图片重试')
+      expect(confirmations).toBe(2)
+      return
+    }
+    expect(wrapper.text()).toContain(file.name)
+    await button('用原图片重试').trigger('click')
+    await flushPromises()
+    if (change === '图片拒绝') {
+      expect(wrapper.text()).toContain('图片未通过校验')
+      expect(wrapper.text()).not.toContain('用原图片重试')
+      await button('重新读取').trigger('click')
+      await flushPromises()
+      expect(button('选择二维码图片').attributes('disabled')).toBeUndefined()
+    } else
+      expect(wrapper.get('img[alt="当前资料投稿二维码"]').attributes('src')).toBe(
+        '/api/v1/resource-submission-qr/images/1',
+      )
+    expect(wrapper.text()).not.toContain(file.name)
+    const puts = fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')
+    expect(puts).toHaveLength(3)
+    const key = new Headers(puts[0]?.[1]?.headers).get('Idempotency-Key')
+    expect(key).toBeTruthy()
+    for (const [, init] of puts) {
+      expect(new Headers(init?.headers).get('Idempotency-Key')).toBe(key)
+      expect(new Headers(init?.headers).get('X-Media-Upload-Ticket')).toBe('qr-ticket')
+      expect(init?.body).toBeUndefined()
+    }
+    expect(fetch.mock.calls.filter(([url]) => url === endpoint)).toHaveLength(1)
+    expect(
+      fetch.mock.calls.filter(([url]) => url === '/api/v1/admin/media-upload-intents'),
+    ).toHaveLength(1)
+  },
+)
 describe('资料管理页面行为', () => {
   it('创建结果未知后同键重放遇privacy404清除表单，不恢复旧链接', async () => {
     await start()
@@ -386,6 +516,73 @@ it.each([408, 429, 503])('分类未知 %s 不因关闭丢失原请求，原键�
   await button('核实本次操作').trigger('click')
   await flushPromises()
   expect(mocks.updateCategory.mock.calls[1]?.slice(0, 3)).toEqual(original)
+})
+
+it.each(['上架', '下架'])('行内%s遇到他人改版，展示新稿并等待重新确认', async (action) => {
+  const publishing = action === '上架'
+  const current = publishing ? offline : detail
+  const row: ResourceSummary = {
+    ...summary,
+    status: current.status,
+    allowed_actions: current.allowed_actions,
+    version: 3,
+  }
+  const latest = {
+    ...current,
+    version: 4,
+    content_version: 2,
+    title: '运营修改后的标题',
+    download_url: 'https://example.test/changed',
+  }
+  mocks.list.mockResolvedValue({ items: [row], next_cursor: null })
+  mocks.detail.mockResolvedValueOnce(latest)
+  const confirm = vi.spyOn(window, 'confirm')
+  await start()
+  await button(action).trigger('click')
+  await flushPromises()
+  expect(mocks.publish).not.toHaveBeenCalled()
+  expect(mocks.offline).not.toHaveBeenCalled()
+  expect(confirm).not.toHaveBeenCalled()
+  expect(wrapper.find('#inline-offline').exists()).toBe(false)
+  expect(wrapper.text()).toContain('版本已变化')
+  expect(wrapper.text()).toContain(latest.title)
+  expect(wrapper.text()).toContain(latest.download_url)
+  const confirmAction = wrapper
+    .get('.workflow-actions')
+    .findAll('button')
+    .find((item) => item.text() === action)
+  if (!confirmAction) throw new Error('缺少最新详情的操作')
+  await confirmAction.trigger('click')
+  if (!publishing) {
+    await wrapper.get('#resource-edit-offline textarea').setValue('修订后再上架')
+    await wrapper.get('#resource-edit-offline').trigger('submit')
+  }
+  await flushPromises()
+  const write = publishing ? mocks.publish : mocks.offline
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(write.mock.calls[0]?.slice(0, 2)).toEqual([id, latest.version])
+})
+
+it('行内上架核对后再发生冲突时提示重新核对，不自动换版本上架', async () => {
+  mocks.list.mockResolvedValue({
+    items: [
+      {
+        ...summary,
+        version: offline.version,
+        status: offline.status,
+        allowed_actions: offline.allowed_actions,
+      },
+    ],
+    next_cursor: null,
+  })
+  mocks.detail.mockResolvedValueOnce(offline)
+  mocks.publish.mockRejectedValueOnce(new ResourceApiError(409, 'VERSION_CONFLICT'))
+  await start()
+  await button('上架').trigger('click')
+  await flushPromises()
+  expect(mocks.publish).toHaveBeenCalledTimes(1)
+  expect(mocks.publish.mock.calls[0]?.[1]).toBe(offline.version)
+  expect(wrapper.text()).toContain('版本已变化')
 })
 
 it('列表下架直接打开理由弹窗，未知结果核实本次操作且不经过详情抽屉', async () => {

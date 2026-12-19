@@ -262,7 +262,7 @@ async function refreshAfterImport() {
                   <button
                     v-if="item.allowed_actions.includes('publish')"
                     :disabled="writing || !!pending || loading"
-                    @click="inlineStatus(item.id, 'publish')"
+                    @click="inlineStatus(item, 'publish')"
                   >
                     上架
                   </button>
@@ -270,7 +270,7 @@ async function refreshAfterImport() {
                     v-if="item.allowed_actions.includes('offline')"
                     class="business-danger"
                     :disabled="writing || !!pending || loading"
-                    @click="inlineStatus(item.id, 'offline')"
+                    @click="inlineStatus(item, 'offline')"
                   >
                     下架
                   </button>

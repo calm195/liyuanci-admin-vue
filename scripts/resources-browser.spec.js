@@ -70,9 +70,22 @@ try {
     const png = await samplePng(page, 1)
     const replacement = await samplePng(page, 2)
     const qrKeys = []
+    const reservationKeys = []
+    const direct = role === 'super_admin'
+    const staging = 'https://synthetic-1234567890.cos.ap-shanghai.myqcloud.com'
+    let staged = 0
+    await context.route(staging + '/**', async (route) => {
+      const request = route.request()
+      assert.equal(direct, true)
+      assert.equal(request.method(), 'POST')
+      assert.equal(request.headers()['authorization'], undefined)
+      assert.match(request.headers()['content-type'], /^multipart\/form-data/u)
+      staged++
+      await route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': base } })
+    })
     let failList = false
     let loggedIn = false
-    await page.route('**/api/v1/**', async (route) => {
+    await context.route('**/api/v1/**', async (route) => {
       const req = route.request(),
         url = new URL(req.url()),
         method = req.method()
@@ -116,13 +129,34 @@ try {
             input: url.pathname === qrPath ? '二维码图片' : req.postDataJSON(),
           })
         }
-        if (url.pathname === qrPath) {
+        if (url.pathname === '/api/v1/admin/media-upload-intents') {
+          assert.equal(method, 'POST')
+          const input = req.postDataJSON()
+          assert.equal(input.target, qrPath + '?expected_version=' + qrVersion)
+          assert.equal(input.method, 'PUT')
+          assert.equal(input.size, (qrVersion === 0 ? png : replacement).length)
+          reservationKeys.push(req.headers()['idempotency-key'])
+          if (direct)
+            data = {
+              url: staging,
+              ticket: 'test-ticket-' + qrVersion,
+              fields: { key: 'test-staging' },
+            }
+          else {
+            await route.fulfill({ status: 404 })
+            return
+          }
+        } else if (url.pathname === qrPath) {
           if (method === 'PUT') {
             assert.equal(req.headers()['content-type'], 'image/png')
-            assert.ok(req.postDataBuffer()?.equals(qrVersion === 0 ? png : replacement))
+            if (direct) {
+              assert.equal(req.headers()['x-media-upload-ticket'], 'test-ticket-' + qrVersion)
+              assert.equal(req.postDataBuffer()?.length ?? 0, 0)
+            } else assert.ok(req.postDataBuffer()?.equals(qrVersion === 0 ? png : replacement))
             assert.equal(url.searchParams.get('expected_version'), String(qrVersion))
+            assert.equal(req.headers()['idempotency-key'], reservationKeys[qrVersion])
             qrKeys.push(req.headers()['idempotency-key'])
-            if (qrKeys.length === 2) {
+            if (qrKeys.length === 2 || (direct && qrKeys.length === 3)) {
               await route.abort('failed')
               return
             }
@@ -302,10 +336,21 @@ try {
     await qrDialog.getByRole('button', { name: '更换二维码', exact: true }).click()
     await qrDialog.getByRole('alert').filter({ hasText: '上传结果尚未确认' }).waitFor()
     assert.equal(await qrImage.getAttribute('src'), '/api/v1/resource-submission-qr/images/1')
+    await page.keyboard.press('Escape')
+    await qrDialog.waitFor({ state: 'hidden' })
+    await page.getByRole('link', { name: '分类管理', exact: true }).click()
+    await page.getByRole('button', { name: `编辑分类 ${category.name}`, exact: true }).waitFor()
+    await page.getByRole('link', { name: '资料列表', exact: true }).click()
+    await page.getByText('二维码上传待核实', { exact: true }).waitFor()
+    await page.getByRole('button', { name: '投稿二维码', exact: true }).click()
+    await selectedQRName.waitFor()
+    assert.equal(await selectedQRName.textContent(), file.name)
     await qrDialog.getByRole('button', { name: '用原图片重试', exact: true }).click()
     await qrDialog.locator('img[src$="/2"]').waitFor()
     assert.notEqual(qrKeys[0], qrKeys[1])
-    assert.equal(qrKeys[1], qrKeys[2])
+    assert.equal(reservationKeys.length, 2)
+    assert.equal(staged, direct ? 2 : 0)
+    assert.deepEqual(qrKeys.slice(1), Array(direct ? 3 : 2).fill(qrKeys[1]))
     await page.keyboard.press('Escape')
     await qrDialog.waitFor({ state: 'hidden' })
     await page.getByRole('button', { name: '投稿二维码', exact: true }).click()
@@ -367,13 +412,40 @@ try {
     await page.getByRole('button', { name: '确认保存', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: '上架', exact: true }).waitFor()
     assert.equal(resource.status, 'offline')
+    if (role === 'review_operator') {
+      // 第二个页面保存新稿时，第一页面仍停留在原列表版本。
+      await page.getByRole('button', { name: '关闭', exact: true }).click()
+      await page.getByRole('dialog').waitFor({ state: 'hidden' })
+      const other = await context.newPage()
+      other.setDefaultTimeout(10000)
+      other.on('pageerror', (error) => errors.push(error.message))
+      await other.goto(base + '/resources')
+      await other.getByRole('button', { name: '编辑', exact: true }).click()
+      await other.getByLabel('标题（1–100字）').fill('另一个页面提交的新稿')
+      await other.getByLabel('下载链接（HTTP/HTTPS）').fill('https://example.test/changed')
+      await other.getByRole('button', { name: '确认保存', exact: true }).click()
+      await other.getByRole('dialog').getByRole('button', { name: '上架', exact: true }).waitFor()
+      await page.locator('tbody').getByText('已更新的合成资料', { exact: true }).waitFor()
+      await page.locator('tbody').getByRole('button', { name: '上架', exact: true }).click()
+      const latest = page.getByRole('dialog')
+      await latest.getByRole('alert').filter({ hasText: '资料版本已变化' }).waitFor()
+      await latest.getByText('下载链接：https://example.test/changed', { exact: true }).waitFor()
+      await latest.getByRole('heading', { name: '另一个页面提交的新稿' }).first().waitFor()
+      assert.equal(
+        writes.some((item) => item.path.endsWith('/publish')),
+        false,
+      )
+      await other.close()
+    }
     await page.getByRole('dialog').getByRole('button', { name: '上架', exact: true }).click()
     await page.getByRole('button', { name: '下架后编辑', exact: true }).waitFor()
     assert.deepEqual(
       writes
         .filter((item) => item.path.startsWith('/api/v1/admin/resources/'))
         .map((item) => item.path.split('/').at(-1)),
-      ['offline', 'content', 'publish'],
+      role === 'review_operator'
+        ? ['offline', 'content', 'content', 'publish']
+        : ['offline', 'content', 'publish'],
     )
     await page.getByRole('button', { name: '关闭', exact: true }).click()
     await page.getByRole('dialog').waitFor({ state: 'hidden' })

@@ -23,6 +23,11 @@ type Pending = {
 // 按原文件和命令记录确认方式。未决上传离开页面后仍可核实，会话与命令输入不能串用。
 const pending = new WeakMap<File, Map<string, Pending>>()
 
+/** 工作区销毁原命令时同时释放该文件对应的直传票据。 */
+export function forgetMediaUpload(file: File, key: string) {
+  pending.get(file)?.delete(key)
+}
+
 export function mediaStagingFailure(status: number, code: string | undefined) {
   return (
     (status === 404 && code === 'MEDIA_UPLOAD_STAGING_MISSING') ||

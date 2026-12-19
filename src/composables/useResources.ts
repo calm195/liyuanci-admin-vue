@@ -335,7 +335,7 @@ export function useResources() {
     await read(id)
   }
   watch(() => route.query['record_id'], openLinkedRecord)
-  async function inlineStatus(id: string, action: 'publish' | 'offline') {
+  async function inlineStatus({ id, version }: ResourceSummary, action: 'publish' | 'offline') {
     if (!(await canLeave()) || writing.value || pending.value) return
     resetDetail()
     inlineAction.value = true
@@ -354,6 +354,11 @@ export function useResources() {
     if (!detail.value?.allowed_actions.includes(action)) {
       error.value = detailError.value || '资料状态已变化，请刷新列表后重新核对可用操作'
       resetDetail()
+      return
+    }
+    if (detail.value.version !== version) {
+      inlineAction.value = false
+      detailError.value = '资料版本已变化，请核对最新内容和状态后重新操作。'
       return
     }
     if (action === 'publish') {
