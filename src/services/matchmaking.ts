@@ -23,7 +23,7 @@ import type {
   Workspace,
 } from '@/types/matchmaking'
 
-const invalid = () => new InvalidOperationReceipt('包分配响应格式异常，请重新读取')
+const invalid = () => new InvalidOperationReceipt('包分配响应格式异常，请等待数据更新')
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
 function object(value: unknown) {
   if (!record(value)) throw invalid()
@@ -343,15 +343,15 @@ export function matchmakingErrorMessage(error: unknown): string {
   if (error instanceof MatchmakingError) {
     const messages: Record<string, string> = {
       INVALID_INPUT: '填写内容不符合要求，请核对时间、任务和资料。',
-      VERSION_CONFLICT: '数据版本已变化，请重新读取后核对。',
-      IDEMPOTENCY_CONFLICT: '本次操作凭据冲突，请重新读取核对。',
+      VERSION_CONFLICT: '数据版本已变化，更新后请核对。',
+      IDEMPOTENCY_CONFLICT: '本次操作凭据冲突，更新后请核对。',
       STATE_CONFLICT: '当前状态不允许此操作，请核对报名、配对和任务配置。',
       REVIEW_PENDING: '内容需要调整后重新审核，请核对活动说明或任务内容。',
-      BLOCKED_INTERACTION: '双方当前不可配对，请刷新候选。',
+      BLOCKED_INTERACTION: '双方当前不可配对，请重新选择候选。',
     }
     if (messages[error.code]) return messages[error.code] ?? error.message
-    if (error.status === 404) return '活动或报名已不可访问，请重新读取。'
-    if (error.status === 409) return '活动、资料或配对已变化，请重新读取核对。'
+    if (error.status === 404) return '活动或报名已不可访问，请等待数据更新。'
+    if (error.status === 409) return '活动、资料或配对已变化，更新后请核对。'
     if (error.status === 400 || error.status === 422) return '填写内容不符合要求，请核对表单。'
     if (error.status === 429) return '操作过于频繁，请稍后原样重试。'
     return error.message
@@ -410,7 +410,7 @@ export function createMatchmakingClient(
       const result = parseMatchmakingWorkspace(
         await request(`${base}/${identifier(id)}`, signal, undefined, page),
       )
-      if (result.activity.id !== id) throw new Error('返回活动与当前选择不一致，请重新读取')
+      if (result.activity.id !== id) throw new Error('返回活动与当前选择不一致，请等待数据更新')
       return result
     },
     async candidates(id: string, enrollmentID: string, signal: AbortSignal) {

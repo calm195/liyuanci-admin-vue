@@ -1,3 +1,4 @@
+import { taskBoxHeaders } from './task-box-version'
 import { commentHeaders, candidateToken, checkDecisionReceipt } from './comment-review'
 import { createContentRequest } from './content-request'
 import { parseModerationCase, parseModerationOutcome, parseModerationPage } from './moderation'
@@ -9,7 +10,8 @@ import {
   parseWordlistPage,
   parseWordlistPreview,
 } from './wordlists'
-import { reviewVersion } from './review-boundary'
+import { reviewRecord, reviewVersion } from './review-boundary'
+import { ApiError } from './admin'
 import type { ModerationClient, ModerationFilters } from '@/types/moderation'
 import type { WordlistClient } from '@/types/wordlists'
 
@@ -22,12 +24,18 @@ function query(cursor: string | null, pageSize: () => number): string {
   if (cursor !== null) params.set('cursor', cursor)
   return params.toString()
 }
-function command(input: unknown, key: string, withCandidate = false): RequestInit {
+function command(
+  input: unknown,
+  key: string,
+  withCandidate = false,
+  moderation = false,
+): RequestInit {
   if (!key.trim() || key.length > 128 || /[\r\n]/u.test(key)) throw new Error('缺少有效操作标识')
   return {
     method: 'POST',
     headers: {
       ...(withCandidate ? commentHeaders : {}),
+      ...(moderation ? taskBoxHeaders : {}),
       'Content-Type': 'application/json',
       'Idempotency-Key': key,
     },
@@ -61,17 +69,65 @@ export function createModerationTransport(
 ): ModerationClient {
   const request = createContentRequest(token, allowed, transport)
   return {
+    async pendingCount(kind, signal) {
+      const filters = { kind, status: 'human_required' } as const
+      try {
+        const query = new URLSearchParams({ ...filters, count_only: '1' })
+        const data = reviewRecord(
+          await request('moderation-tasks?' + query.toString(), signal, {
+            headers: taskBoxHeaders,
+          }),
+        )
+        const total = data['total']
+        const items = data['items']
+        if (
+          !Number.isSafeInteger(total) ||
+          typeof total !== 'number' ||
+          total < 0 ||
+          !Array.isArray(items) ||
+          items.length ||
+          data['next_cursor'] !== null
+        )
+          throw new Error('任务盒审核待办统计异常')
+        return total
+      } catch (cause) {
+        // 旧版拒绝新参数时，仅回退到同一审核对象、同一待办状态的最小页。
+        if (!(cause instanceof ApiError) || cause.status !== 400 || signal.aborted) throw cause
+        const fallback = createModerationTransport(token, allowed, transport, () => 1)
+        const page = await fallback.list(null, signal, filters)
+        if (page.total === undefined) throw new Error('任务盒审核待办统计缺失', { cause })
+        return page.total
+      }
+    },
     async list(cursor, signal, filters, page = 1) {
-      return parseModerationPage(
+      const result = parseModerationPage(
         await request(
           `moderation-tasks?${moderationQuery(cursor, pageSize, filters, page)}`,
           signal,
+          { headers: taskBoxHeaders },
         ),
       )
+      if (filters?.kind === 'task_box_wish' || filters?.kind === 'task_box_comment') {
+        const expected = filters.kind === 'task_box_wish' ? 'wish' : 'wish_comment'
+        if (result.items.some((row) => !row.task_box_event_id || row.kind !== expected))
+          throw new Error('任务盒审核分类与期次不匹配')
+      } else if (result.items.some((row) => row.task_box_event_id))
+        throw new Error('普通审核不可包含任务盒案件')
+      if (
+        filters?.status === 'processing' &&
+        result.items.some(
+          (row) =>
+            !row.review_stage || !row.created_at || !['pending', 'delayed'].includes(row.status),
+        )
+      )
+        throw new Error('处理进度格式异常')
+      return result
     },
     async detail(id, signal) {
       const value = parseModerationCase(
-        await request(resource('moderation-tasks', id), signal, { headers: commentHeaders }),
+        await request(resource('moderation-tasks', id), signal, {
+          headers: { ...commentHeaders, ...taskBoxHeaders },
+        }),
       )
       if (value.id !== id) throw new Error('审核案件响应不匹配')
       return value
@@ -104,7 +160,7 @@ export function createModerationTransport(
         await request(
           `${resource('moderation-tasks', id)}/decision`,
           signal,
-          command({ ...body, ...proof }, key, !!proof),
+          command({ ...body, ...proof }, key, !!proof, true),
         ),
       )
       checkDecisionReceipt(input, result)

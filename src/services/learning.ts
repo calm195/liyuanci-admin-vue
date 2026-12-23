@@ -128,11 +128,11 @@ export function learningMessage(cause: unknown) {
       return reviewReasons[cause.reason] ?? '审核依据已变化'
     if (cause.blockingReferences) return '请先处理仍在使用此记录的关联项，再重新停用。'
     const labels: Record<string, string> = {
-      VERSION_CONFLICT: '当前记录已被修改，请重新读取并核对后保存',
+      VERSION_CONFLICT: '当前记录已被修改，更新后请核对再保存',
       STATE_CONFLICT: '记录状态、重复开课或现有引用与本次操作冲突，请核对关联记录',
       VALIDATION_FAILED: '字段或关联无效，请核对当前输入',
-      IDEMPOTENCY_CONFLICT: '请求标识已用于其他内容，请重新读取核对',
-      NOT_FOUND: '记录已不可用，请刷新列表',
+      IDEMPOTENCY_CONFLICT: '请求标识已用于其他内容，更新后请核对',
+      NOT_FOUND: '记录已不可用',
       FORBIDDEN: '当前账号无维护权限',
     }
     return labels[cause.code] ?? '服务暂不可用，请重试'

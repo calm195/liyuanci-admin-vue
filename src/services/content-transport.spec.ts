@@ -189,3 +189,84 @@ describe('内容审核查询筛选', () => {
     expect(result.items.map((item) => item.id)).toEqual(['pending-z', 'approved-a'])
   })
 })
+
+it('任务盒审核与普通审核共用既有协议，仅接受有期次标识的专属筛选结果', async () => {
+  const item = {
+    id: 'case',
+    kind: 'wish',
+    version: 2,
+    status: 'human_required',
+    content_version: 1,
+  }
+  const row = { ...item, task_box_event_id: 'winter' }
+  const transport = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(envelope({ items: [row], next_cursor: null }))
+    .mockResolvedValueOnce(envelope({ ...row, body: '专属审核' }))
+    .mockResolvedValueOnce(
+      envelope({ content_decision: 'approved', business_outcome: 'ready', version: 3 }),
+    )
+    .mockResolvedValueOnce(envelope({ items: [item], next_cursor: null }))
+  const client = createModerationTransport('token', () => true, transport)
+  const filters = { kind: 'task_box_wish', status: 'human_required' } as const
+  const result = await client.list(null, signal(), filters)
+  expect(result.items[0]?.task_box_event_id).toBe('winter')
+  expect(transport.mock.calls[0]?.[0]).toContain('kind=task_box_wish')
+  expect((await client.detail('case', signal())).task_box_event_id).toBe('winter')
+  await client.decide('case', { decision: 'approved', expected_version: 2 }, 'stable', signal())
+  await expect(client.list(null, signal(), filters)).rejects.toThrow()
+  for (const [, init] of transport.mock.calls)
+    expect(new Headers(init?.headers).get('X-Task-Box-Version')).toBe('1')
+})
+it('任务盒心愿与讨论仅请求数量，旧接口拒绝新参数时回退到同类型最小页', async () => {
+  const transport = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      envelope({ total: 19, page: 1, page_size: 20, items: [], next_cursor: null }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 400 }))
+    .mockResolvedValueOnce(
+      envelope({
+        total: 12,
+        page: 1,
+        page_size: 1,
+        items: [
+          {
+            id: 'one',
+            version: 2,
+            status: 'human_required',
+            kind: 'wish_comment',
+            task_box_event_id: 'event',
+          },
+        ],
+        next_cursor: null,
+      }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+  const client = createModerationTransport('token', () => true, transport)
+  expect(await client.pendingCount('task_box_wish', signal())).toBe(19)
+  expect(await client.pendingCount('task_box_comment', signal())).toBe(12)
+  expect(transport.mock.calls[0]?.[0]).toContain('count_only=1')
+  expect(transport.mock.calls[1]?.[0]).toContain('kind=task_box_comment')
+  expect(transport.mock.calls[2]?.[0]).toContain(
+    'limit=1&status=human_required&kind=task_box_comment',
+  )
+  await expect(client.pendingCount('task_box_wish', signal())).rejects.toMatchObject({
+    status: 403,
+  })
+  expect(transport).toHaveBeenCalledTimes(4)
+})
+it('进度记录即使伪装成人工案件，也不向详情投影原文', async () => {
+  const transport = vi.fn<typeof fetch>().mockResolvedValueOnce(
+    envelope({
+      id: 'one',
+      version: 3,
+      content_version: 1,
+      body: '禁止显示',
+      status: 'human_required',
+      review_stage: 'delayed',
+    }),
+  )
+  const client = createModerationTransport('token', () => true, transport)
+  await expect(client.detail('one', signal())).rejects.toThrow('暂不可调阅')
+})

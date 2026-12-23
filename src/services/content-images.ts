@@ -1,6 +1,7 @@
 import { reviewRecord, reviewText } from './review-boundary'
 import { ApiError } from './admin'
-import { validateImagePath } from './admin-path'
+import { taskBoxHeaders } from './task-box-version'
+import { isTaskBoxImage, validateImagePath } from './admin-path'
 
 export interface ContentImage {
   id: string
@@ -15,7 +16,7 @@ export async function readContentImage(url: string, token: string, signal: Abort
   signal.throwIfAborted()
   validateImagePath(url)
   const response = await globalThis.fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { ...(isTaskBoxImage(url) ? taskBoxHeaders : {}), Authorization: `Bearer ${token}` },
     signal,
     credentials: 'omit',
     cache: 'no-store',

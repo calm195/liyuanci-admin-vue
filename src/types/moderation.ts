@@ -3,13 +3,18 @@ import type { ContentImage } from '@/services/content-images'
 import type { WordlistEvidence } from './wordlists'
 
 export interface ModerationSummary {
+  event_name?: string
+  created_at?: string
+  review_stage?: 'processing' | 'media_pending' | 'delayed'
   id: string
   version: number
   status: string
+  task_box_event_id?: string
   kind?: string
   content_version?: number
 }
 export interface ModerationCase {
+  task_box_event_id?: string
   kind?: string
   commentReview?: CommentReview
   images?: ContentImage[]
@@ -29,6 +34,7 @@ export interface CursorPage<T> {
   page?: number
   page_size?: number
   total?: number
+  delayed_total?: number
 }
 export type ReviewDecision = (
   | { candidate_token: string; expected_content_version: number }
@@ -68,11 +74,26 @@ export interface ModerationOutcome {
   version: number
 }
 export interface ModerationFilters {
-  status: 'human_required' | 'all' | 'approved' | 'rejected'
-  kind: '' | 'wish' | 'application' | 'message' | 'story' | 'wish_comment'
+  status: 'human_required' | 'processing' | 'processed' | 'all' | 'approved' | 'rejected'
+  kind:
+    | ''
+    | 'wish'
+    | 'application'
+    | 'message'
+    | 'story'
+    | 'wish_comment'
+    | 'task_box_wish'
+    | 'task_box_comment'
+}
+
+export interface ReviewPosition {
+  status: ModerationFilters['status']
+  page: number
+  size: number
 }
 
 export interface ModerationClient {
+  pendingCount(kind: 'task_box_wish' | 'task_box_comment', signal: AbortSignal): Promise<number>
   list(
     cursor: string | null,
     signal: AbortSignal,

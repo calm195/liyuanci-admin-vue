@@ -400,9 +400,9 @@ export function resourceErrorMessage(error: unknown): string {
     const messages: Record<string, string> = {
       VALIDATION_FAILED: '字段或分页已失效，请检查输入或从首页重新查询',
       NOT_FOUND: '资料或分类已不可访问，旧内容已清除',
-      VERSION_CONFLICT: '版本已变化，请重新读取并核对后再操作',
-      STATE_CONFLICT: '当前状态不允许此操作，请重新读取核对',
-      IDEMPOTENCY_CONFLICT: '操作标识与输入冲突，请重新读取核对，勿直接重复提交',
+      VERSION_CONFLICT: '版本已变化，更新后请核对再操作',
+      STATE_CONFLICT: '当前状态不允许此操作，更新后请核对',
+      IDEMPOTENCY_CONFLICT: '操作标识与输入冲突，更新后请核对，勿直接重复提交',
       CATEGORY_IN_USE: '分类仍被资料引用或用于专题、快捷分区，请先调整关联',
       CATEGORY_NAME_CONFLICT: '分类名称已存在，请修改名称',
       PAYLOAD_TOO_LARGE: '提交内容过大，请缩短输入',
@@ -415,7 +415,7 @@ export function resourceErrorMessage(error: unknown): string {
   }
   return error instanceof Error && error.message.startsWith('资料数据')
     ? error.message
-    : '请求结果尚未确认，请原样重试或重新读取核对'
+    : '请求结果尚未确认，请核对后原样重试'
 }
 const errors: Record<number, readonly string[]> = {
   400: ['VALIDATION_FAILED'],

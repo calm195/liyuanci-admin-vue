@@ -1,3 +1,4 @@
+import { taskBoxHeaders } from './task-box-version'
 import { parseContentImages } from './content-images'
 import { createContentRequest } from './content-request'
 import { parseNumberedPage } from './numbered-page'
@@ -7,7 +8,7 @@ export type ContentKind = 'wishes' | 'whispers'
 export type ContentVisibility = 'all' | 'hidden' | 'listed'
 
 function invalid(): never {
-  throw new Error('内容管理数据不符合契约，请刷新或联系管理员')
+  throw new Error('内容管理数据不符合契约，请联系管理员')
 }
 
 function object(value: unknown) {
@@ -60,9 +61,18 @@ function statistics(value: unknown, kind: ContentKind) {
 }
 function summary(value: unknown, kind: ContentKind) {
   const row = object(value)
+  const taskBoxEvent =
+    kind === 'wishes' && row['task_box_event_id'] ? id(row['task_box_event_id']) : undefined
+  if (
+    kind === 'wishes' &&
+    row['category'] !== undefined &&
+    (row['category'] === 'task_box') !== !!taskBoxEvent
+  )
+    return invalid()
   return {
     id: id(row['id']),
     stats: statistics(row['stats'], kind),
+    ...(taskBoxEvent ? { taskBoxEvent } : {}),
     title: text(row['title']),
     state: text(row['state']),
     createdAt: date(row['created_at']),
@@ -174,7 +184,13 @@ export function createContentManagementClient(
   allowed: () => boolean,
   transport: typeof fetch = fetch,
 ) {
-  const request = createContentRequest(token, allowed, transport)
+  const send = createContentRequest(token, allowed, transport)
+  function request(path: string, signal: AbortSignal, init: RequestInit = {}) {
+    const headers = new Headers(init.headers)
+    if (path.startsWith('content/wishes'))
+      Object.entries(taskBoxHeaders).forEach(([k, v]) => headers.set(k, v))
+    return send(path, signal, { ...init, headers })
+  }
   return {
     async list(
       kind: ContentKind,
@@ -217,10 +233,16 @@ export function createContentManagementClient(
           body: JSON.stringify(input),
         }),
       )
-      return {
-        hidden: boolean(data['hidden']),
-        revision: optionalCount(data['visibility_revision']) ?? invalid(),
-      }
+      const hidden = boolean(data['hidden'])
+      const revision = optionalCount(data['visibility_revision'])
+      if (
+        hidden !== input.hidden ||
+        revision !== input.expected_revision + 1 ||
+        data['visibility_reason'] !== input.reason ||
+        (data['id'] !== undefined && data['id'] !== target)
+      )
+        return invalid()
+      return { hidden, revision }
     },
   }
 }

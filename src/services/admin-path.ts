@@ -35,3 +35,10 @@ export function validateImagePath(url: string): void {
     throw new Error('图片地址格式异常')
   }
 }
+
+/** 反馈图只按独立图片 ID 读取，禁止切换到其他资源路径。 */
+export function isTaskBoxImage(url: string) {
+  return /^\/api\/v1\/task-box-feedback-images\/[a-z0-9][a-z0-9_-]*\?feedback_id=[a-z0-9][a-z0-9_-]*&expected_version=[1-9]\d*(?:&variant=thumbnail)?$/iu.test(
+    url,
+  )
+}

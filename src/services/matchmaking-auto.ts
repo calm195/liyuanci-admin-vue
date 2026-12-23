@@ -7,7 +7,7 @@ import type {
   AutoPairingJob,
   AutoPairingMember,
 } from '@/types/matchmaking-auto'
-const invalid = () => new Error('自动分配响应格式异常，请重新读取')
+const invalid = () => new Error('自动分配响应格式异常，请等待数据更新')
 function object(value: unknown) {
   if (!record(value)) throw invalid()
   return value

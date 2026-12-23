@@ -5,12 +5,16 @@ export const communityPermissions = [
   'guide_recommendations',
   'banner_configuration',
   'activity_configuration',
+  'task_box_configuration',
+  'task_box_history',
 ] as const
 export type CommunityPermission = (typeof communityPermissions)[number]
 export const communityPermissionNames: Record<CommunityPermission, string> = {
   guide_recommendations: '攻略推荐',
   banner_configuration: '轮播配置',
   activity_configuration: '活动配置',
+  task_box_configuration: '任务盒配置',
+  task_box_history: '任务盒历史查阅',
 }
 export interface AdminAccount {
   id: string

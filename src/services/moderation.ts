@@ -12,13 +12,29 @@ export function parseModerationSummary(value: unknown): ModerationSummary {
     version: reviewVersion(data['version']),
     status: reviewText(data['status']),
   }
+  if (data['task_box_event_id'] != null && data['task_box_event_id'] !== '')
+    result.task_box_event_id = reviewText(data['task_box_event_id'])
   if (data['kind'] !== undefined) result.kind = reviewText(data['kind'])
   if (data['content_version'] !== undefined)
     result.content_version = reviewVersion(data['content_version'])
+  if (data['created_at']) result.created_at = reviewText(data['created_at'])
+  if (data['event_name']) result.event_name = reviewText(data['event_name'])
+  const stage = data['review_stage']
+  if (stage) {
+    if (stage !== 'processing' && stage !== 'media_pending' && stage !== 'delayed')
+      throw new Error('处理阶段无效')
+    result.review_stage = stage
+  }
   return result
 }
 export function parseModerationCase(value: unknown): ModerationCase {
   const data = reviewRecord(value)
+  // 进度记录即使从旧书签直达，也不可投影为可调阅案件。
+  if (
+    data['review_stage'] ||
+    ['pending', 'processing', 'media_pending', 'delayed'].includes(reviewText(data['status']))
+  )
+    throw new Error('系统处理中，暂不可调阅')
   const result: ModerationCase = {
     id: reviewText(data['id']),
     version: reviewVersion(data['version']),
@@ -26,6 +42,8 @@ export function parseModerationCase(value: unknown): ModerationCase {
     content_version: reviewVersion(data['content_version']),
     body: reviewText(data['body']),
   }
+  if (data['task_box_event_id'] != null && data['task_box_event_id'] !== '')
+    result.task_box_event_id = reviewText(data['task_box_event_id'])
   if (data['kind'] !== undefined) result.kind = reviewText(data['kind'])
   if (result.kind === 'wish_comment') result.commentReview = parseCommentReview(data)
   else if (commentFields.some((key) => key in data) || 'profile_nickname' in data)
@@ -53,4 +71,19 @@ export function parseModerationOutcome(value: unknown): ModerationOutcome {
     version: reviewVersion(data['version']),
   }
 }
-export const parseModerationPage = (value: unknown) => reviewPage(value, parseModerationSummary)
+export function parseModerationPage(value: unknown) {
+  const page = reviewPage(value, parseModerationSummary)
+  const delayed = reviewRecord(value)['delayed_total']
+  if (delayed !== undefined && delayed !== null) {
+    if (
+      typeof delayed !== 'number' ||
+      !Number.isSafeInteger(delayed) ||
+      delayed < 0 ||
+      page.total === undefined ||
+      delayed > page.total
+    )
+      throw new Error('处理延迟统计异常')
+    page.delayed_total = delayed
+  }
+  return page
+}

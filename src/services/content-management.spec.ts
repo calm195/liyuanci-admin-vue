@@ -235,3 +235,46 @@ describe('还愿故事只读投影', () => {
     await expect(client.search('', 2, signal)).rejects.toThrow()
   })
 })
+
+it('同名普通心愿没有期限仍不算任务盒，任务盒必须有匹配的所属期次', async () => {
+  const boxed = {
+    ...summary,
+    id: '00000000-0000-4000-8000-000000000002',
+    category: 'task_box',
+    task_box_event_id: id,
+  }
+  const transport = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      response({ items: [summary, boxed], next_cursor: null, page: 1, page_size: 10, total: 2 }),
+    )
+    .mockResolvedValueOnce(
+      response({ items: [{ ...boxed, task_box_event_id: null }], next_cursor: null }),
+    )
+  const client = createContentManagementClient('token', () => true, transport)
+  const page = await client.list('wishes', filters, null, signal, 1)
+  expect(page.items[0]?.taskBoxEvent).toBeUndefined()
+  expect(page.items[1]?.taskBoxEvent).toBe(id)
+  expect(new Headers(transport.mock.calls[0]?.[1]?.headers).get('X-Task-Box-Version')).toBe('1')
+  await expect(client.list('wishes', filters, null, signal)).rejects.toThrow()
+})
+it('恢复运营可见性校验操作方向、版本、目标和原因', async () => {
+  const transport = vi.fn<typeof fetch>()
+  const client = createContentManagementClient('session', () => true, transport)
+  const input = { hidden: false, expected_revision: 7, reason: '核实恢复' }
+  const receipt = { hidden: false, visibility_revision: 8, visibility_reason: input.reason }
+  for (const changed of [
+    { hidden: true },
+    { visibility_revision: 7 },
+    { visibility_reason: '另一次操作' },
+    { id: 'other' },
+  ]) {
+    transport.mockResolvedValueOnce(response({ ...receipt, ...changed }))
+    await expect(client.setVisibility('wishes', id, input, 'key', signal)).rejects.toThrow()
+  }
+  transport.mockResolvedValueOnce(response(receipt))
+  await expect(client.setVisibility('wishes', id, input, 'key', signal)).resolves.toEqual({
+    hidden: false,
+    revision: 8,
+  })
+})
