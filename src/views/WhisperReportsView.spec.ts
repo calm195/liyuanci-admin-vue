@@ -181,13 +181,14 @@ describe('WA-03 悄悄话举报与治理', () => {
       )
       expect(view().find('blockquote').exists()).toBe(false)
       expect(view().find('form').exists()).toBe(false)
-      expect(view().text()).toContain('请重新读取举报')
+      expect(view().text()).toContain('举报更新后可继续治理')
       mocks.whisperAdminReportGet.mockResolvedValueOnce({
         ...first,
         status: 'confirmed',
         version: 5,
       })
-      await button('重新读取举报').trigger('click')
+      globalThis.dispatchEvent(new Event('online'))
+      await flushPromises()
       await flushPromises()
       expect(hasButton('给予处罚')).toBe(true)
     },
@@ -260,7 +261,8 @@ describe('WA-03 悄悄话举报与治理', () => {
     expect(hasButton('给予处罚')).toBe(false)
     expect(hasButton('设置普通限制')).toBe(false)
     mocks.whisperAdminContentGet.mockResolvedValueOnce({ ...control, allowed_actions: [] })
-    await button('重新读取举报').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
+    await flushPromises()
     await flushPromises()
     expect(hasButton('设置普通限制')).toBe(false)
     expect(hasButton('给予处罚')).toBe(false)
@@ -377,7 +379,8 @@ describe('WA-03 悄悄话举报与治理', () => {
     await button('加载更多举报').trigger('click')
     await flushPromises()
     expect(view().text()).toContain('服务暂不可用')
-    await button('重试加载').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
+    await flushPromises()
     await flushPromises()
     expect(view().findAll('.business-table tbody tr')).toHaveLength(1)
     expect(view().text()).toContain('分页游标重复')

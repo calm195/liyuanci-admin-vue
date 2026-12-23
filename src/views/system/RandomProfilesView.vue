@@ -166,7 +166,7 @@ function errorMessage(failure: unknown) {
     }
   }
   if (failure instanceof ApiError) {
-    if (failure.status === 409) return '配置已变化，请刷新列表并重新编辑。'
+    if (failure.status === 409) return '配置已变化，请在列表更新后重新编辑。'
     if ([400, 413, 415, 422].includes(failure.status)) return '请核对填写内容和图片格式。'
   }
   return reviewErrorMessage(failure)
@@ -371,7 +371,7 @@ onMounted(() => {
 })
 useAutomaticRefresh(
   () => load(),
-  () => workspace.allowed() && !busy.value && !draft.value && !attempt.value,
+  () => workspace.allowed() && !busy.value && (!draft.value || !!attempt.value),
 )
 </script>
 
@@ -582,9 +582,7 @@ useAutomaticRefresh(
           <button type="button" data-overlay-close :disabled="busy">
             {{ attempt ? '返回列表' : '取消' }}
           </button>
-          <button v-if="attempt" type="button" :disabled="busy" @click="load()">
-            重新读取列表
-          </button>
+
           <button
             type="submit"
             form="random-profile-editor"
@@ -620,7 +618,7 @@ useAutomaticRefresh(
             :disabled="busy || drawn?.can_reroll === false"
             @click="draw"
           >
-            {{ drawn ? '换一组' : '重试' }}
+            {{ drawn ? '换一组' : '抽取资料' }}
           </button>
         </div></template
       >

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import type { IdentityCase } from '@/types/identity'
 defineProps<{
@@ -25,7 +26,7 @@ defineEmits<{
     <FloatingNotice v-if="caseError" :message="caseError" tone="error">{{
       caseError
     }}</FloatingNotice>
-    <button v-if="selected && !detail && !caseBusy" @click="$emit('retry')">重试案件</button>
+    <AutomaticRead v-if="selected && !detail && !caseBusy" @read="$emit('retry')" />
     <template v-if="detail">
       <dl class="identity-fields">
         <dt>姓名</dt>

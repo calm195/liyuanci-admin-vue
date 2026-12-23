@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
-import { computed, onMounted, ref, shallowRef, reactive } from 'vue'
+import AutomaticRead from './AutomaticRead.vue'
+import { computed, watch, onMounted, ref, shallowRef, reactive } from 'vue'
 import { useAdminStore } from '@/stores/admin'
 import { resourceRoles, type AdminResourceCategory } from '@/types/resources'
 import { createResourcesClient, resourceErrorMessage } from '@/services/resources'
@@ -94,7 +95,7 @@ async function load() {
           const page = await resources.categories(null, cursor, signal, 100)
           all.push(...page.items)
           cursor = page.next_cursor
-          if (cursor && seen.has(cursor)) throw new Error('分类分页游标重复，请重新读取')
+          if (cursor && seen.has(cursor)) throw new Error('分类分页游标重复，请等待数据更新')
           if (cursor) seen.add(cursor)
         } while (cursor)
         return all
@@ -176,6 +177,9 @@ function save() {
   const key = globalThis.crypto.randomUUID()
   void command.submit((signal) => client.write(row.id, action, body, key, signal))
 }
+watch(conflict, (changed) => {
+  if (changed) void readLatest()
+})
 async function readLatest() {
   const row = selected.value
   if (!row) return
@@ -346,7 +350,7 @@ useAutomaticRefresh(
         </template>
         <p v-if="validation || commandError" role="alert">{{ validation || commandError }}</p>
         <template v-if="conflict"
-          ><button type="button" @click="readLatest">读取最新版本核对</button>
+          ><AutomaticRead v-if="!latest && validation" @read="readLatest" />
           <div v-if="latest">
             <p>服务器版本 {{ latest.version }} · {{ latest.name }}</p>
             <LearningConflictFields v-if="merged" v-model="choices" :conflicts="merged.conflicts" />

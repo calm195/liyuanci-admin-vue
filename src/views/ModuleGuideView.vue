@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { confirmDiscardChanges } from '@/components/confirmDiscardChanges'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
@@ -100,15 +101,8 @@ function accept(value: ModuleGuide) {
   guide.value = value
   form.value = value.modules.map((item) => ({ ...item }))
 }
-async function load(manual = false) {
-  if (busy.value || pending.value) return
-  if (
-    manual &&
-    dirty.value &&
-    !conflicted.value &&
-    !(await confirmDiscardChanges('重新读取将放弃尚未保存的说明。'))
-  )
-    return
+async function load() {
+  if (busy.value || pending.value || (dirty.value && !conflicted.value)) return
   const preserved = conflicted.value ? form.value.map((item) => ({ ...item })) : null
   busy.value = true
   error.value = ''
@@ -232,18 +226,12 @@ useAutomaticRefresh(
       <FloatingNotice v-if="notice" :message="notice" tone="info" />
       <p v-if="busy" role="status">正在处理说明…</p>
       <div class="workflow-actions">
-        <button
-          v-if="!pending && (conflicted || error)"
-          :disabled="busy || !!pending"
-          @click="load(true)"
-        >
-          重试读取最新说明
-        </button>
+        <AutomaticRead v-if="!pending && conflicted" :disabled="busy || !!pending" @read="load()" />
         <button v-if="pending" :disabled="busy" @click="retry">原样重试</button>
       </div>
       <p v-if="pending">操作结果待确认，请保留原请求重试，确认结果前不能修改或离开。</p>
       <p v-if="conflicted" role="alert">
-        说明版本已变化，输入已保留。请重新读取当前版本，核对后再保存。
+        说明版本已变化，输入已保留。当前版本将自动更新，核对后再保存。
       </p>
       <template v-if="guide">
         <nav class="guide-navigation" aria-label="说明模块">

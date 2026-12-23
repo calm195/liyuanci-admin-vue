@@ -270,7 +270,8 @@ it.each(['原会话', '图片拒绝', '换号', '撤权', '退出'])(
     if (change === '图片拒绝') {
       expect(wrapper.text()).toContain('图片未通过校验')
       expect(wrapper.text()).not.toContain('用原图片重试')
-      await button('重新读取').trigger('click')
+      globalThis.dispatchEvent(new Event('online'))
+      await flushPromises()
       await flushPromises()
       expect(button('选择二维码图片').attributes('disabled')).toBeUndefined()
     } else
@@ -383,7 +384,8 @@ describe('资料管理页面行为', () => {
     expect(button('确认保存').attributes('disabled')).toBeDefined()
     expect(wrapper.get<HTMLInputElement>('.resource-form input').element.value).toBe('保留本地标题')
     mocks.detail.mockResolvedValue(detail)
-    await button('重新读取并核对').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
+    await flushPromises()
     await flushPromises()
     expect(button('确认保存').attributes('disabled')).toBeDefined()
     expect(mocks.update).toHaveBeenCalledTimes(1)
@@ -640,7 +642,8 @@ it('重读后保留本地标题与他人已保存的简介，重试使用新版�
   await wrapper.get('.resource-form').trigger('submit')
   await flushPromises()
   mocks.detail.mockResolvedValue({ ...offline, version: 4, description: '另一位运营的简介' })
-  await button('重新读取并核对').trigger('click')
+  globalThis.dispatchEvent(new Event('online'))
+  await flushPromises()
   await flushPromises()
   expect(wrapper.get<HTMLTextAreaElement>('.resource-form textarea').element.value).toBe(
     '另一位运营的简介',
@@ -712,7 +715,8 @@ it('分类重读后合并启用状态与本地排序，同名字段冲突须逐�
   await wrapper.get('#category-editor').trigger('submit')
   await flushPromises()
   mocks.category.mockResolvedValue({ ...category, version: 2, enabled: false, name: '服务器名称' })
-  await button('重新读取并核对').trigger('click')
+  globalThis.dispatchEvent(new Event('online'))
+  await flushPromises()
   await flushPromises()
   expect(button('确认保存').attributes('disabled')).toBeDefined()
   await wrapper.get('input[name="name"][value="local"]').setValue(true)

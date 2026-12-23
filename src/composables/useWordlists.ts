@@ -89,7 +89,7 @@ export function useWordlists(detailId?: string, autoLoad = true) {
             .slice()
             .sort((left, right) => left.kind.localeCompare(right.kind))
           if (snapshot && JSON.stringify(snapshot) !== JSON.stringify(ordered))
-            throw new Error('词库分页基准已变化，请刷新')
+            throw new Error('词库分页基准已变化，请等待数据更新')
           if (wordlistKinds.some((kind) => !ordered.some((head) => head.kind === kind)))
             throw new Error('词库基准缺失')
           snapshot = ordered
@@ -202,7 +202,7 @@ export function useWordlists(detailId?: string, autoLoad = true) {
           if (generation === expected && workspace.allowed())
             error.value = loaded.value
               ? '版本或状态已变化，已重读列表；请重新核对，不会自动重提'
-              : '版本或状态已变化，重读失败；请刷新核对，不会自动重提'
+              : '版本或状态已变化，重读失败；更新后请核对，不会自动重提'
         } else
           error.value = uncertain.value
             ? describeUnconfirmedOperation(cause, '提交词库修改')

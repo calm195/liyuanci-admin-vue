@@ -546,7 +546,8 @@ describe('评论治理版本与草稿保护', () => {
     expect(view.text()).toContain('服务暂不可用')
     expect(view.get('textarea').element.value).toBe('正在编辑')
     expect(button('无违规结案').attributes('disabled')).toBeDefined()
-    await button('重新读取详情').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
+    await flushPromises()
     await flushPromises()
     expect(view.get('textarea').element.value).toBe('正在编辑')
     expect(button('无违规结案').attributes('disabled')).toBeUndefined()
@@ -569,7 +570,8 @@ describe('评论治理版本与草稿保护', () => {
     expect(view.find('textarea').exists()).toBe(false)
     expect(view.text()).not.toContain(report.comment.body)
     if (status === 404) {
-      await button('重新读取详情').trigger('click')
+      globalThis.dispatchEvent(new Event('online'))
+      await flushPromises()
       await flushPromises()
       expect(view.get('textarea').element.value).toBe('')
     }

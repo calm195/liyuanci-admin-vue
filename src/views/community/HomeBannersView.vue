@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -254,7 +255,7 @@ function save() {
       await load()
     },
     '轮播设置已保存',
-    current ? undefined : { missing: '原轮播已失效，请刷新列表核对。' },
+    current ? undefined : { missing: '原轮播已失效，列表更新后核对。' },
   )
 }
 onMounted(async () => {
@@ -300,13 +301,7 @@ useAutomaticRefresh(
       v-bind="{ notice, feedback, error, awaiting, busy }"
       @retry="retry"
     />
-    <button
-      v-if="deletedListNeedsRefresh && error && !busy && !awaiting"
-      type="button"
-      @click="load()"
-    >
-      重试读取轮播列表
-    </button>
+    <AutomaticRead v-if="deletedListNeedsRefresh && error && !busy && !awaiting" @read="load()" />
     <BannerUploadFeedback
       source="rotation"
       :notice-only="!!draft"

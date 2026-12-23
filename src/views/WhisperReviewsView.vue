@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import CommentReviewNickname from '@/components/CommentReviewNickname.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
@@ -66,6 +67,7 @@ useAutomaticRefresh(
   reloadPage,
   () =>
     workspace.allowed() &&
+    !listError.value &&
     !listBusy.value &&
     !selectedId.value &&
     !editorOpen.value &&
@@ -77,6 +79,9 @@ useAutomaticRefresh(
   () =>
     workspace.allowed() &&
     !!selectedId.value &&
+    !error.value &&
+    !!detail.value &&
+    detail.value.commentReview?.state !== 'blocked' &&
     !loading.value &&
     !writing.value &&
     !editorOpen.value &&
@@ -124,14 +129,11 @@ useAutomaticRefresh(
         <p v-if="listBusy && !items.length" role="status">正在加载案件…</p>
         <FloatingNotice v-if="listError" :message="listError" tone="error">
           {{ listError }}
-          <button
+          <AutomaticRead
             v-if="!nextCursor && total === null"
-            type="button"
             :disabled="listBusy || editorOpen"
-            @click="refresh"
-          >
-            重试加载
-          </button>
+            @read="refresh"
+          />
         </FloatingNotice>
         <FloatingNotice v-if="listNotice" :message="listNotice" tone="info">{{
           listNotice
@@ -188,8 +190,16 @@ useAutomaticRefresh(
             :disabled="listBusy || writing || editorOpen"
             @change="refresh"
           />
-          <button v-if="nextCursor !== null" :disabled="listBusy || editorOpen" @click="more">
-            {{ listError ? '重试加载' : '加载更多案件' }}
+          <AutomaticRead
+            v-if="nextCursor !== null && listError"
+            :disabled="listBusy || editorOpen"
+            @read="more"
+          /><button
+            v-else-if="nextCursor !== null"
+            :disabled="listBusy || editorOpen"
+            @click="more"
+          >
+            加载更多案件
           </button>
         </div>
       </section>

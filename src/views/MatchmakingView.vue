@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
@@ -69,6 +70,7 @@ const {
   libraryPage,
   libraryTotal,
   libraryEditID,
+  libraryEditorOpen,
   libraryForm,
   showFirstTaskPicker,
   pendingOnOtherPage,
@@ -82,7 +84,6 @@ const {
 } = useMatchmaking(libraryOnly)
 const reviewRetry = ref<HTMLButtonElement | null>(null)
 watch(reviewRetry, (button) => button?.focus(), { flush: 'post' })
-const libraryEditorOpen = ref(false)
 function openLibraryEditor(task?: LibraryTask) {
   if (locked.value) return
   editLibraryTask(task)
@@ -197,7 +198,11 @@ useAutomaticRefresh(
         <p>自动分配暂待核实，请返回活动维护查看。</p>
         <RouterLink to="/matchmaking">返回活动维护</RouterLink>
       </section>
-      <section v-if="pending && !reviewPending" class="match-alert" aria-label="待确认操作">
+      <section
+        v-if="pending && !reviewPending && !libraryEditorOpen"
+        class="match-alert"
+        aria-label="待确认操作"
+      >
         <p>
           {{ error || `未收到「${pending.title}」的有效回复。请先核实本次操作。` }}
         </p>
@@ -206,7 +211,7 @@ useAutomaticRefresh(
       </section>
       <p v-if="conflict" role="alert">
         当前数据已变化，请核对最新版本后再操作。
-        <button type="button" :disabled="locked" @click="runRead(refresh)">核对最新版本</button>
+        <AutomaticRead :disabled="locked" @read="runRead(refresh)" />
       </p>
       <p v-if="busy || writing" role="status">
         {{ writing ? '正在提交，请稍候…' : '正在读取数据…' }}
@@ -235,6 +240,7 @@ useAutomaticRefresh(
           <form id="library-editor" class="experience-editor" @submit.prevent="saveLibraryTask">
             <fieldset :disabled="locked || conflict">
               <legend>{{ libraryEditID ? '编辑任务' : '新建任务' }}</legend>
+              <p v-if="error" role="alert">{{ error }}</p>
               <div class="match-form-grid">
                 <label
                   >任务类型
@@ -285,7 +291,11 @@ useAutomaticRefresh(
             </div></template
           >
         </WorkspaceDrawer>
-        <p v-if="!busy && !libraryTasks.length">暂无任务，请先新建。</p>
+        <p v-if="error && !pending && !libraryEditorOpen && !conflict" role="alert">
+          {{ error }}
+          <AutomaticRead :disabled="locked" @read="runRead(refresh)" />
+        </p>
+        <p v-else-if="!busy && !libraryTasks.length && !error">暂无任务，请先新建。</p>
         <div
           v-if="libraryTasks.length"
           class="business-table"

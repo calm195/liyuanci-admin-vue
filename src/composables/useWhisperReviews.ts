@@ -228,7 +228,7 @@ export function useWhisperReviews() {
       (value) => {
         const listed = items.value.find((item) => item.id === id)
         if (listed?.source.kind === 'whisper_comment' && value.source.kind !== 'whisper_comment') {
-          error.value = '未获取暖评的审核依据，请重新读取。'
+          error.value = '未获取暖评的审核依据，请等待数据更新。'
           return
         }
         if (value.status === 'cancelled') {
@@ -346,7 +346,7 @@ export function useWhisperReviews() {
           error.value =
             cause.status === 404
               ? '案件已不可访问，已清除正文和处理表单。'
-              : '案件版本或状态已变化，已清除旧正文和表单，请重新读取后核对。'
+              : '案件版本或状态已变化，已清除旧正文和表单，更新后请核对。'
         } else if (cause instanceof ApiError && [400, 429].includes(cause.status)) {
           attempt = null
           confirming.value = false

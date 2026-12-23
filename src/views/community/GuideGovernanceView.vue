@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, ref } from 'vue'
 import CommunityFeedback from '@/components/CommunityFeedback.vue'
@@ -139,7 +140,7 @@ function commentKind(row: GuideComment) {
   return row.rootId ? '回复' : '评论'
 }
 function commentVisibility(hidden: boolean | undefined) {
-  if (hidden === undefined) return '状态请刷新后核对'
+  if (hidden === undefined) return '状态请在更新后核对'
   return hidden ? '已隐藏' : '未隐藏'
 }
 function actionLabel(choice: Choice) {
@@ -178,7 +179,7 @@ function update() {
           typeof hidden === 'boolean' ? hidden : undefined,
         )}。`
       if (verified || hidden === item.hidden) {
-        return `原操作已受理，当前攻略${hidden === true ? '已下架' : hidden === false ? '未下架' : '状态请刷新后核对'}。`
+        return `原操作已受理，当前攻略${hidden === true ? '已下架' : hidden === false ? '未下架' : '状态请在更新后核对'}。`
       }
       return item.hidden ? '已恢复攻略展示' : '已下架攻略'
     },
@@ -313,7 +314,7 @@ useAutomaticRefresh(
       <p v-if="stale">当前对象已变更。</p>
       <template v-if="blocked">
         <p v-if="checking" role="status">正在重新核对当前攻略和配图权限…</p>
-        <button v-else type="button" @click="imageCheck.request()">重试读取治理详情</button>
+        <AutomaticRead v-else @read="imageCheck.request()" />
       </template>
       <template v-else-if="selected">
         <p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
@@ -64,6 +65,7 @@ useAutomaticRefresh(
   reloadPage,
   () =>
     workspace.allowed() &&
+    !listError.value &&
     !listBusy.value &&
     !selectedId.value &&
     !editorOpen.value &&
@@ -75,6 +77,10 @@ useAutomaticRefresh(
   () =>
     workspace.allowed() &&
     !!selectedId.value &&
+    !error.value &&
+    !controlError.value &&
+    matching.value &&
+    !!detail.value &&
     !loading.value &&
     !writing.value &&
     !editorOpen.value &&
@@ -119,14 +125,11 @@ useAutomaticRefresh(
         <p v-if="listBusy && !items.length" role="status">正在读取举报…</p>
         <FloatingNotice v-if="listError" :message="listError" tone="error">
           {{ listError }}
-          <button
+          <AutomaticRead
             v-if="!nextCursor && total === null"
-            type="button"
             :disabled="listBusy || editorOpen"
-            @click="refresh"
-          >
-            重试加载
-          </button>
+            @read="refresh"
+          />
         </FloatingNotice>
         <FloatingNotice v-if="listNotice" :message="listNotice" tone="info">{{
           listNotice
@@ -183,8 +186,16 @@ useAutomaticRefresh(
             :disabled="listBusy || writing || editorOpen"
             @change="refresh"
           />
-          <button v-if="nextCursor !== null" :disabled="listBusy || editorOpen" @click="more">
-            {{ listError ? '重试加载' : '加载更多举报' }}
+          <AutomaticRead
+            v-if="nextCursor !== null && listError"
+            :disabled="listBusy || editorOpen"
+            @read="more"
+          /><button
+            v-else-if="nextCursor !== null"
+            :disabled="listBusy || editorOpen"
+            @click="more"
+          >
+            加载更多举报
           </button>
         </div>
       </section>
@@ -197,13 +208,11 @@ useAutomaticRefresh(
         <section aria-label="悄悄话举报详情" :aria-busy="loading">
           <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
           <p v-if="loading" role="status">正在读取举报和治理状态…</p>
-          <button
+          <AutomaticRead
             v-if="(error || controlError || !matching) && selectedId && !loading"
             :disabled="editorOpen"
-            @click="openCase(selectedId)"
-          >
-            重新读取举报
-          </button>
+            @read="openCase(selectedId)"
+          />
           <template v-if="detail">
             <button data-overlay-close :disabled="editorOpen" @click="close">关闭举报</button>
             <p>
@@ -225,7 +234,7 @@ useAutomaticRefresh(
               {{ control.restricted ? '存在普通限制' : '无普通限制' }}
             </p>
             <p v-if="control && !matching" class="banner">
-              举报正文版本与当前治理对象不一致，治理操作已停用，请重新读取后核对。
+              举报正文版本与当前治理对象不一致，治理操作已停用，更新后请核对。
             </p>
             <div class="workflow-actions">
               <button

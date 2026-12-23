@@ -59,7 +59,7 @@ watch(() => props.revision, load)
     </header>
     <p v-if="error" role="alert">
       {{ error }} <span v-if="updated">上次成功 {{ updated }}</span
-      ><button @click="load">重试</button>
+      ><span>等待自动更新</span>
     </p>
     <p v-if="busy && !updated" role="status">正在读取热点…</p>
     <p v-else-if="updated && !items.length">最近七天暂无上榜内容</p>

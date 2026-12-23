@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { computed, ref, shallowRef, onMounted } from 'vue'
 import { useAdminStore } from '@/stores/admin'
 import { useAdminWorkspace, reviewErrorMessage } from '@/composables/useAdminWorkspace'
@@ -57,11 +58,9 @@ const dirty = computed(
   () => active.value && JSON.stringify(editable(active.value)) !== JSON.stringify(draft.value),
 )
 const locked = computed(() => busy.value || !!attempt.value)
-const confirmLeave = useUnsavedChanges(
-  () => !!dirty.value || !!attempt.value,
-  '放弃尚未发布的关怀资料？',
-  { busy: () => locked.value },
-)
+useUnsavedChanges(() => !!dirty.value || !!attempt.value, '放弃尚未发布的关怀资料？', {
+  busy: () => locked.value,
+})
 function install(view: CareView) {
   if (active.value && active.value.version !== view.version) historySample.value = active.value
   active.value = view
@@ -87,9 +86,6 @@ async function load(compare = false) {
       busy.value = false
     },
   )
-}
-async function reset() {
-  if (await confirmLeave()) await run(() => load(), '已读取当前配置')
 }
 function adopt(keep: boolean) {
   const fresh = comparison.value
@@ -142,6 +138,7 @@ async function publish() {
   )
   // 原键重放可能返回较早的成功版本，重新读取生效值。
   if (refresh) await load()
+  else if (conflict.value) await load(true)
 }
 onMounted(() => load())
 </script>
@@ -151,9 +148,7 @@ onMounted(() => load())
       title="关怀援助配置"
       description="统一维护援助渠道，分别核对公共目录和本人关怀卡。"
     >
-      <button type="button" :disabled="locked" @click="reset">
-        {{ active ? '重新读取' : '重试读取' }}
-      </button>
+      <AutomaticRead v-if="!active && issue" :disabled="locked" @read="load()" />
       <button
         v-if="attempt"
         class="business-primary"
@@ -174,9 +169,7 @@ onMounted(() => load())
     </WorkspaceHeading>
     <FloatingNotice v-if="feedback.message" v-bind="feedback" />
     <p v-if="issue" class="care-error" role="alert">{{ issue }}</p>
-    <button v-if="conflict && !comparison" :disabled="locked" @click="run(() => load(true))">
-      比较最新版本
-    </button>
+    <AutomaticRead v-if="conflict && !comparison" :disabled="locked" @read="load(true)" />
     <section v-if="comparison" class="experience-panel care-stack">
       <h2>线上版本 {{ comparison.version }} · 下方保留你的草稿</h2>
       <div class="care-grid">

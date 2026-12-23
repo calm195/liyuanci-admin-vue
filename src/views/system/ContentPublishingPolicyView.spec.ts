@@ -129,7 +129,8 @@ describe('发布认证限制管理', () => {
     await view.get('form').trigger('submit')
     expect(writeRequests()).toHaveLength(1)
 
-    await findButton(view, '重试读取设置').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
+    await flushPromises()
     await flushPromises()
     expect(findSwitch(view, '发布心愿').attributes('aria-checked')).toBe('false')
     expect(findSwitch(view, '发布评论').attributes('aria-checked')).toBe('false')
@@ -167,7 +168,7 @@ describe('发布认证限制管理', () => {
     expect(view.text()).toContain('未收到「保存发布认证限制」的有效回复')
     expect(writeRequests()).toHaveLength(1)
 
-    await findButton(view, '核对当前设置').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
     await flushPromises()
     expect(findSwitch(view, '发布悄悄话').attributes('disabled')).toBeDefined()
     expect(findSwitch(view, '发布悄悄话').attributes('aria-checked')).toBe('false')
@@ -218,7 +219,8 @@ describe('发布认证限制管理', () => {
     const view = await openPage()
     expect(view.find('form').exists()).toBe(false)
     expect(view.text()).toContain('操作未完成')
-    await findButton(view, '重试读取设置').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
+    await flushPromises()
     await flushPromises()
     expect(view.findAll('[role="switch"]')).toHaveLength(3)
     expect(writeRequests()).toHaveLength(0)

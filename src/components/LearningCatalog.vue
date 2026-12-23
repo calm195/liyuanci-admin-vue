@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
@@ -82,7 +83,7 @@ const editorDrawer = ref<InstanceType<typeof WorkspaceDrawer> | null>(null)
 const referenceProblem = computed(() => {
   if (editor.value !== 'teachers' && editor.value !== 'offerings') return ''
   if (referenceBusy.value) return '正在读取关联名录…'
-  if (referenceError.value) return '关联名录读取失败，请重新读取后核对。'
+  if (referenceError.value) return '关联名录读取失败，更新后请核对。'
   if (editor.value === 'teachers') {
     if (form.college_id && !colleges.value.some((c) => c.id === form.college_id && c.enabled))
       return '当前学院已停用或不可用。'
@@ -331,6 +332,9 @@ function close() {
   validation.value = ''
   command.clear()
 }
+watch(conflict, (changed) => {
+  if (changed) void readLatest()
+})
 async function readLatest() {
   const current = original.value
   if (!current) return
@@ -462,10 +466,10 @@ useAutomaticRefresh(
       :revision="feedback.feedback.revision"
     />
     <p v-if="referenceError" role="alert">
-      {{ referenceError }} <button @click="references">重新读取名录</button>
+      {{ referenceError }} <AutomaticRead @read="references" />
     </p>
     <p v-if="recordError" role="alert">
-      {{ recordError }} <button @click="openRouteRecord">重新读取记录</button>
+      {{ recordError }} <AutomaticRead @read="openRouteRecord" />
     </p>
     <div :class="{ 'learning-directory': section === 'teachers' }">
       <section v-if="section === 'teachers'" class="experience-panel" aria-label="学院名录">
@@ -710,14 +714,11 @@ useAutomaticRefresh(
         <p v-if="original" class="study-hint">记录标识 {{ original.id }}</p>
         <p v-if="referenceProblem" role="status">
           {{ referenceProblem }}
-          <button
+          <AutomaticRead
             v-if="!referenceBusy"
-            type="button"
             :disabled="writing || !!pending"
-            @click="references"
-          >
-            重新读取名录
-          </button>
+            @read="references"
+          />
         </p>
         <fieldset :disabled="writing || !!pending || conflict">
           <label v-if="editor !== 'offerings'"
@@ -908,7 +909,7 @@ useAutomaticRefresh(
           </p>
         </div>
         <template v-if="conflict"
-          ><button type="button" @click="readLatest">读取最新版本核对</button>
+          ><AutomaticRead v-if="!latest && validation" @read="readLatest" />
           <div v-if="latest && merged">
             <p>服务器版本 {{ latest.version }}</p>
             <LearningConflictFields v-model="choices" :conflicts="merged.conflicts" />

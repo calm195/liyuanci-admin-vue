@@ -65,7 +65,7 @@ describe('展示字典管理', () => {
       version: 4,
       items: [{ ...snapshot.items[0]!, label: '确有帮助' }],
     })
-    await button('核对当前字典').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
     await flushPromises()
     expect(wrapper.text()).toContain('原请求仍待确认')
     await wrapper.get('#dictionary-editor').trigger('submit')
@@ -84,7 +84,8 @@ describe('展示字典管理', () => {
     expect(wrapper.text()).toContain('版本或状态已变化')
     expect(wrapper.text()).not.toContain('字典已保存')
     vi.mocked(readAdminDictionaries).mockResolvedValue({ ...snapshot, version: 4 })
-    await button('重试读取字典').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
+    await flushPromises()
     await flushPromises()
     expect(wrapper.find('form').exists()).toBe(false)
     expect(useDictionariesStore().snapshot.version).toBe(4)

@@ -178,7 +178,7 @@ export function useAutoPairing(
           commands.clear()
           error.value =
             cause.status === 409
-              ? '活动、资料或配对状态已变化，请刷新活动并重新生成预览。'
+              ? '活动、资料或配对状态已变化，请在活动更新后重新生成预览。'
               : matchmakingErrorMessage(cause)
           if (cause.status === 409 && job.value) job.value = { ...job.value, status: 'stale' }
         } else error.value = '操作结果尚未确认，已保留原请求，请原样重试。'

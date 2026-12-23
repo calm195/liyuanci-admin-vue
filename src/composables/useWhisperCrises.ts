@@ -272,7 +272,7 @@ export function useWhisperCrises() {
             ? '误报处理已返回，转普通复核不等于公开；取消、注销或换版的内容不会重建，胶囊仍须符合到期条件。'
             : pending.body.action === 'resolve'
               ? '结案处理已返回，危机隔离不会因此解除。'
-              : '危机处理已返回，请重新读取案件核对最新时间线和投递状态。'
+              : '危机处理已返回，请在案件更新后核对最新时间线和投递状态。'
       },
       (cause) => {
         if (cause instanceof ApiError && (cause.status === 404 || cause.status === 409)) {
@@ -282,7 +282,7 @@ export function useWhisperCrises() {
           error.value =
             cause.status === 404
               ? '案件已不可访问，已清除正文和处理表单。'
-              : '案件版本或状态已变化，已清除旧正文和表单，请重新读取后核对。'
+              : '案件版本或状态已变化，已清除旧正文和表单，更新后请核对。'
         } else if (cause instanceof ApiError && [400, 429].includes(cause.status)) {
           attempt = null
           confirming.value = false

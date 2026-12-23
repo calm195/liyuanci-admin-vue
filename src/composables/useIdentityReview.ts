@@ -151,7 +151,7 @@ export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
         else admin.forbidden++
         return '当前身份无权继续操作，请重新确认后台权限'
       }
-      if (error.status === 404) return '案件不存在或已不可访问，请刷新列表'
+      if (error.status === 404) return '案件不存在或已不可访问'
       if (error.status === 409) return '案件版本或状态已变化，请重新核对后提交'
       if (error.status === 429) return '操作过于频繁，请稍后重试'
     }
@@ -291,7 +291,7 @@ export function useIdentityReview(view: Readonly<Ref<IdentityListView>>) {
   }
   function cardFailed() {
     hideCard()
-    caseError.value = '学生卡显示失败，请重新读取'
+    caseError.value = '学生卡显示失败，请等待数据更新'
   }
   function confirmDecision() {
     if (editorOpen.value && valid.value && detail.value?.status === 'pending')

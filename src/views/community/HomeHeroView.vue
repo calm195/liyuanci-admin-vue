@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import BannerAssetPicker from '@/components/BannerAssetPicker.vue'
 import BannerUploadSelection from '@/components/BannerUploadSelection.vue'
@@ -316,13 +317,10 @@ onMounted(() => void load())
     />
     <BannerUploadFeedback v-if="!picking" source="hero" @verify="uploads.verify('hero')" />
     <BannerUploadSelection v-if="published" :form="form" :disabled="disabled" @select="select" />
-    <button
+    <AutomaticRead
       v-if="error && !busy && !awaiting && (stale || !published)"
-      type="button"
-      @click="load(!!published)"
-    >
-      重试读取首图
-    </button>
+      @read="load(!!published)"
+    />
     <p v-if="published">
       当前生效：{{ published.mode === 'custom' ? '自定义首图' : '默认首图' }} · 第
       {{ published.version }} 版
@@ -459,7 +457,7 @@ onMounted(() => void load())
       />
       <HomeBannerPreview fixed />
       <p>恢复后，小程序会展示当前版本自带的首图和文案。</p>
-      <button v-if="stale && error && !busy" type="button" @click="load(true)">重试读取首图</button>
+      <AutomaticRead v-if="stale && error && !busy" @read="load(true)" />
       <template #footer>
         <button
           type="button"

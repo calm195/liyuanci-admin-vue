@@ -149,7 +149,7 @@ export function useMatchmakingTraits() {
         await load()
         if (workspace.allowed())
           notice.value = error.value
-            ? '操作已完成，列表刷新失败，请重新查询核对。'
+            ? '操作已完成，列表刷新失败，请等待筛选结果更新核对。'
             : '操作已完成，词条与统计已刷新。'
       },
       (cause) => {

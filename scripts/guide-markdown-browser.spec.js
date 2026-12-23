@@ -130,7 +130,7 @@ try {
   const released = page.getByRole('region', { name: '当前获批版' })
   await submission.getByText('夜间入口', { exact: true }).waitFor()
   await released.getByText('正门', { exact: true }).waitFor()
-  await submission.getByRole('button', { name: '重试图片' }).first().waitFor()
+  await page.getByText('等待自动更新').first().waitFor()
   async function capture(page, target, filename) {
     if (!screenshots) return
     await target.waitFor()
@@ -162,7 +162,7 @@ try {
   assert.equal(commands.length, 0)
   await page.getByRole('button', { name: '关闭编辑窗口' }).click()
   corrupt = false
-  await submission.getByRole('button', { name: '重试图片' }).first().click()
+  await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('online')))
   await submission.getByRole('img', { name: '夜间入口' }).waitFor()
   await page.getByRole('button', { name: '处理审核', exact: true }).click()
   await page.getByRole('radio', { name: '通过', exact: true }).check()

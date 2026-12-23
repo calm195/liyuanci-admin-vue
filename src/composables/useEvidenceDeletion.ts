@@ -93,7 +93,7 @@ export function useEvidenceDeletion() {
         )
         if (cause instanceof ApiError && (cause.status === 404 || cause.status === 409)) {
           clearTarget()
-          error.value = '证据版本或状态已变化，请重新读取并核对；不会自动重提'
+          error.value = '证据版本或状态已变化，更新后请核对；不会自动重提'
         } else {
           failure(cause)
           error.value += '。删除结果可能已生效；可用相同内容与操作标识重试核对受理回执'

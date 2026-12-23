@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { ref, shallowRef } from 'vue'
 import { storeToRefs } from 'pinia'
 import FileSelector from './FileSelector.vue'
@@ -126,7 +127,7 @@ async function save() {
       stale.value = cause.status === 409 || !current.value
       error.value =
         cause.status === 409
-          ? '二维码版本已变化，请重新读取，核对后再上传。'
+          ? '二维码版本已变化，更新后请核对再上传。'
           : [400, 413, 415, 422].includes(cause.status)
             ? '图片未通过校验，请重新选择 PNG 或 JPEG 图片，最大 2 MiB、400 万像素。'
             : reviewErrorMessage(cause)
@@ -159,7 +160,7 @@ async function save() {
         @error="imageError = true"
       />
       <p v-else>尚未设置资料投稿二维码。</p>
-      <p v-if="imageError" role="alert">当前图片加载失败，请重新读取。</p>
+      <p v-if="imageError" role="alert">当前图片加载失败，请等待数据更新。</p>
     </template>
     <FileSelector
       :file="selection"
@@ -173,7 +174,7 @@ async function save() {
     <FloatingNotice v-if="success" :message="success" tone="success" />
     <p v-if="error" role="alert">{{ error }}</p>
     <template #footer>
-      <button v-if="(stale || imageError) && !reading" type="button" @click="load">重新读取</button>
+      <AutomaticRead v-if="(stale || imageError) && !reading" @read="load" />
       <button
         class="business-primary"
         type="button"

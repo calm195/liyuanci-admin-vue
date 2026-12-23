@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import BannerAssetImage from '@/components/BannerAssetImage.vue'
@@ -303,9 +304,7 @@ useAutomaticRefresh(
         @retry="retryDrawerAction"
       />
       <BannerUploadFeedback inline-only source="library" @verify="upload(true)" />
-      <button v-if="receiptHere && error && !busy" type="button" @click="applyReceipt">
-        重试查看上传结果
-      </button>
+      <AutomaticRead v-if="receiptHere && error && !busy" @read="applyReceipt" />
 
       <template v-if="mode === 'create' || selected">
         <section v-if="selected" aria-label="当前图片">

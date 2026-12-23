@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, reactive, ref, shallowRef } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -42,7 +43,7 @@ const notice = reactive<{ message: string; tone: NoticeTone; revision: number }>
 })
 const {
   feedback,
-  run: runRead,
+
   reset: resetReadFeedback,
 } = useOperationFeedback(() => readFailed.value)
 const workspace = useAdminWorkspace(() => {
@@ -104,13 +105,6 @@ async function load() {
   )
 }
 
-async function refresh() {
-  if (busy.value) return
-  if (dirty.value && editable.value && !(await confirmDiscardChanges())) return
-  notice.message = ''
-  await runRead(load)
-}
-
 function toggle(key: keyof ContentPublishingRequirements) {
   if (editable.value && draft.value) draft.value[key] = !draft.value[key]
 }
@@ -164,7 +158,10 @@ onMounted(() => {
 })
 useAutomaticRefresh(
   () => load(),
-  () => workspace.allowed() && !busy.value && !dirty.value && !attempt.value,
+  () =>
+    workspace.allowed() &&
+    !busy.value &&
+    ((!dirty.value && !readFailed.value && !needsRefresh.value) || !!attempt.value),
 )
 </script>
 
@@ -179,14 +176,11 @@ useAutomaticRefresh(
       v-if="notice.message || feedback.message"
       v-bind="notice.message ? notice : feedback"
     />
-    <button
-      v-if="readFailed || needsRefresh || attempt"
-      type="button"
-      :disabled="busy"
-      @click="refresh"
-    >
-      {{ attempt ? '核对当前设置' : '重试读取设置' }}
-    </button>
+    <AutomaticRead
+      v-if="(readFailed || needsRefresh) && !attempt"
+      :disabled="busy || (dirty && editable)"
+      @read="load()"
+    />
     <form v-if="snapshot && draft" class="experience-panel policy-form" @submit.prevent="save">
       <div v-for="field in availableFields" :key="field.key" class="policy-option">
         <div>

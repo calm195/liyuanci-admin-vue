@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
@@ -66,6 +67,7 @@ useAutomaticRefresh(
   reloadPage,
   () =>
     workspace.allowed() &&
+    !listError.value &&
     !listBusy.value &&
     !selectedId.value &&
     !editorOpen.value &&
@@ -77,6 +79,8 @@ useAutomaticRefresh(
   () =>
     workspace.allowed() &&
     !!selectedId.value &&
+    !error.value &&
+    !!detail.value &&
     !loading.value &&
     !writing.value &&
     !editorOpen.value &&
@@ -122,14 +126,11 @@ useAutomaticRefresh(
         <p v-if="listBusy && !items.length" role="status">正在读取危机…</p>
         <FloatingNotice v-if="listError" :message="listError" tone="error">
           {{ listError }}
-          <button
+          <AutomaticRead
             v-if="!nextCursor && total === null"
-            type="button"
             :disabled="listBusy || editorOpen"
-            @click="refresh"
-          >
-            重试加载
-          </button>
+            @read="refresh"
+          />
         </FloatingNotice>
         <FloatingNotice v-if="listNotice" :message="listNotice" tone="info">{{
           listNotice
@@ -186,8 +187,16 @@ useAutomaticRefresh(
             :disabled="listBusy || writing || editorOpen"
             @change="refresh"
           />
-          <button v-if="nextCursor !== null" :disabled="listBusy || editorOpen" @click="more">
-            {{ listError ? '重试加载' : '加载更多危机' }}
+          <AutomaticRead
+            v-if="nextCursor !== null && listError"
+            :disabled="listBusy || editorOpen"
+            @read="more"
+          /><button
+            v-else-if="nextCursor !== null"
+            :disabled="listBusy || editorOpen"
+            @click="more"
+          >
+            加载更多危机
           </button>
         </div>
       </section>
@@ -196,13 +205,11 @@ useAutomaticRefresh(
           <h2>危机详情（只读）</h2>
           <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
           <p v-if="loading" role="status">正在读取限定正文…</p>
-          <button
+          <AutomaticRead
             v-if="error && selectedId && !loading"
             :disabled="editorOpen"
-            @click="openCase(selectedId)"
-          >
-            重新读取危机
-          </button>
+            @read="openCase(selectedId)"
+          />
           <template v-if="detail">
             <button :disabled="editorOpen" @click="close">关闭危机</button>
             <p>

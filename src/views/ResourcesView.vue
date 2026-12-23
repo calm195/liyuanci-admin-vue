@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { useAutoSearch } from '@/composables/useAutoSearch'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
@@ -194,7 +195,7 @@ async function refreshAfterImport() {
         </form>
         <FloatingNotice v-if="categoryError" :message="categoryError" tone="error">
           {{ categoryError }}
-          <button @click="runRead(() => loadCategories())">重新读取分类</button>
+          <AutomaticRead @read="runRead(() => loadCategories())" />
         </FloatingNotice>
         <p v-if="categoriesBusy">正在读取分类…</p>
         <FloatingNotice v-if="notice" :message="notice" tone="info">{{ notice }}</FloatingNotice>
@@ -310,20 +311,16 @@ async function refreshAfterImport() {
         }}</FloatingNotice>
         <p v-if="mode === 'create' && categoryError" role="alert">
           {{ categoryError }}
-          <button type="button" :disabled="categoriesBusy" @click="loadCategories">
-            重新读取可用分类
-          </button>
+          <AutomaticRead :disabled="categoriesBusy" @read="loadCategories" />
         </p>
         <p v-if="pending">请先核实本次资料操作。</p>
         <button v-if="pending" :disabled="writing" @click="runPending">核实本次操作</button>
-        <button
+        <AutomaticRead
           v-if="selected !== 'new' && !pending && (conflict || detailError)"
           :disabled="writing || loading"
-          @click="runRead(() => refresh())"
-        >
-          重新读取并核对
-        </button>
-        <p v-if="conflict">请重新读取，核对当前内容与本地输入后再确认保存。</p>
+          @read="runRead(() => refresh())"
+        />
+        <p v-if="conflict">更新后请核对当前内容与本地输入后再确认保存。</p>
         <template v-if="conflictingFields.length">
           <LearningConflictFields v-model="choices" :conflicts="conflictingFields" />
           <button type="button" :disabled="unresolved || loading || writing" @click="applyMerge">
@@ -496,13 +493,11 @@ async function refreshAfterImport() {
         <p v-if="detailError" role="alert">{{ detailError }}</p>
         <p v-if="pending">请核实这项资料操作是否已生效。</p>
         <button v-if="pending" :disabled="writing" @click="runPending">核实本次操作</button>
-        <button
+        <AutomaticRead
           v-if="detailError && !pending"
           :disabled="writing || loading"
-          @click="runRead(() => refresh())"
-        >
-          重新读取并核对
-        </button>
+          @read="runRead(() => refresh())"
+        />
         <template v-if="detail && mode === 'detail'">
           <h2>{{ detail.title }}</h2>
           <p>{{ detail.category.name }} · {{ resourceStatusLabels(detail.status) }}</p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
 import WorkspaceHeading from '@/components/WorkspaceHeading.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
@@ -55,14 +56,12 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(() => Bool
       <p v-if="busy" role="status">正在处理请求…</p>
       <section class="experience-panel" aria-label="证据删除">
         <h2>读取并核对证据</h2>
-        <button
-          v-if="canReload"
+        <AutomaticRead
+          v-if="canReload && error"
           :disabled="busy || editorOpen"
-          @click="runRead(() => loadTarget())"
-        >
-          重新读取证据范围
-        </button>
-        <template v-else-if="!accepted">
+          @read="runRead(() => loadTarget())"
+        />
+        <template v-else-if="!canReload && !accepted">
           <p>请从普通危机案件详情点选证据。</p>
           <RouterLink to="/crisis">前往危机工作台</RouterLink>
         </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, ref } from 'vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
@@ -254,9 +255,7 @@ useAutomaticRefresh(
       >
         <p v-if="detailBusy" role="status">正在读取反馈详情…</p>
         <p v-if="detailError" role="alert">{{ detailError }}</p>
-        <button v-if="!detail && !detailBusy" type="button" @click="readDetail(selected)">
-          重新读取
-        </button>
+        <AutomaticRead v-if="!detail && !detailBusy" @read="readDetail(selected)" />
         <template v-if="detail">
           <p>提交时间：{{ displayBeijingTime(detail.created_at) }}</p>
           <h3>反馈原文</h3>

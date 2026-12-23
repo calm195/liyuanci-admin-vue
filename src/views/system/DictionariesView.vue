@@ -23,6 +23,7 @@ const error = ref('')
 const errorRevision = ref(0)
 const notice = ref('')
 const uncertain = ref(false)
+const conflict = ref(false)
 const inlineAction = ref(false)
 let originalDraft = ''
 let attempt: { item: DictionaryItem; version: number; key: string } | null = null
@@ -53,9 +54,9 @@ const items = computed(() =>
     .filter((item) => !selectedType.value || item.type === selectedType.value)
     .sort((a, b) => a.sort_order - b.sort_order || a.code.localeCompare(b.code)),
 )
-async function load(manual = false) {
+async function load() {
   if (busy.value) return
-  const checkingUnknown = manual && uncertain.value
+  const checkingUnknown = uncertain.value
   busy.value = true
   error.value = ''
   notice.value = ''
@@ -63,14 +64,10 @@ async function load(manual = false) {
     (signal) => readAdminDictionaries(admin.session?.token ?? '', signal),
     (value) => {
       dictionaries.accept(value)
+      if (conflict.value && JSON.stringify(draft.value) === originalDraft) draft.value = null
       if (checkingUnknown) {
         // 查询新快照仅供核对，不能据此丢弃结果未知的原请求。
         notice.value = '已读取当前字典，原请求仍待确认，请继续原样重试'
-      } else if (manual) {
-        draft.value = null
-        attempt = null
-        uncertain.value = false
-        notice.value = ''
       }
     },
     (failure) => {
@@ -83,6 +80,7 @@ async function load(manual = false) {
 }
 function edit(item: DictionaryItem) {
   if (busy.value || uncertain.value) return
+  conflict.value = false
   draft.value = { ...item }
   version.value = dictionaries.snapshot.version
   originalDraft = JSON.stringify(draft.value)
@@ -101,7 +99,7 @@ async function toggleState(item: DictionaryItem) {
 }
 async function save() {
   const item = draft.value
-  if (!item || busy.value) return
+  if (!item || busy.value || conflict.value) return
   errorRevision.value++
   error.value = ''
   notice.value = ''
@@ -140,11 +138,12 @@ async function save() {
       notice.value = '字典已保存，展示名称已更新'
     },
     (failure) => {
+      conflict.value = failure instanceof ApiError && [404, 409].includes(failure.status)
       uncertain.value = !(
         failure instanceof ApiError && [400, 401, 403, 404, 409, 422].includes(failure.status)
       )
       error.value = uncertain.value
-        ? '保存结果尚未确认，请原样重试或重新读取核对结果'
+        ? '保存结果尚未确认，请核对后原样重试'
         : reviewErrorMessage(failure)
       if (!uncertain.value) attempt = null
     },
@@ -167,7 +166,12 @@ onMounted(() => {
 })
 useAutomaticRefresh(
   () => load(),
-  () => workspace.allowed() && !busy.value && !draft.value,
+  () =>
+    workspace.allowed() &&
+    !busy.value &&
+    (!draft.value ||
+      uncertain.value ||
+      (conflict.value && JSON.stringify(draft.value) === originalDraft)),
 )
 </script>
 <template>
@@ -181,9 +185,7 @@ useAutomaticRefresh(
         <RouterLink to="/report-types">管理举报类型</RouterLink>
       </div>
       <FloatingNotice v-if="dictionaries.error" :message="dictionaries.error" tone="error" />
-      <button v-if="error || uncertain" type="button" :disabled="busy" @click="load(true)">
-        {{ uncertain ? '核对当前字典' : '重试读取字典' }}
-      </button>
+
       <FloatingNotice v-if="busy" message="正在处理字典操作…" tone="pending" />
       <FloatingNotice v-if="error" :message="error" :revision="errorRevision" tone="error" />
       <FloatingNotice v-if="notice" :message="notice" tone="success" />
@@ -257,6 +259,9 @@ useAutomaticRefresh(
       <p v-if="uncertain" class="experience-inline-error">
         保存结果尚未确认，请保持原请求重试，取得明确结果后再关闭或离开。
       </p>
+      <p v-if="conflict && draft" role="alert">
+        此记录已发生变化。本次输入仍保留，请关闭编辑后核对最新版本。
+      </p>
       <form v-if="draft" id="dictionary-editor" class="experience-editor" @submit.prevent="save">
         <label
           >名称<input v-model="draft.label" maxlength="80" required :disabled="busy || uncertain"
@@ -285,7 +290,12 @@ useAutomaticRefresh(
           <button data-overlay-close :disabled="busy || uncertain" @click="draft = null">
             取消
           </button>
-          <button class="business-primary" form="dictionary-editor" type="submit" :disabled="busy">
+          <button
+            class="business-primary"
+            form="dictionary-editor"
+            type="submit"
+            :disabled="busy || conflict"
+          >
             {{ busy ? '正在保存…' : uncertain ? '原样重试' : '保存' }}
           </button>
         </div></template

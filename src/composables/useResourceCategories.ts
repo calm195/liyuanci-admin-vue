@@ -232,7 +232,7 @@ export function useResourceCategories() {
         if (workspace.allowed())
           notice.value =
             failed || error.value
-              ? '操作已成功，刷新失败，请重新读取核对；无需重复提交'
+              ? '操作已成功，刷新失败，更新后请核对；无需重复提交'
               : '分类已保存，当前状态已刷新'
       },
       (cause) => {

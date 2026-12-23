@@ -352,7 +352,7 @@ export function useResources() {
     )
       return
     if (!detail.value?.allowed_actions.includes(action)) {
-      error.value = detailError.value || '资料状态已变化，请刷新列表后重新核对可用操作'
+      error.value = detailError.value || '资料状态已变化，列表更新后重新核对可用操作'
       resetDetail()
       return
     }
@@ -440,7 +440,7 @@ export function useResources() {
         if (workspace.allowed())
           notice.value =
             refreshFailed || error.value
-              ? '操作已成功，刷新失败，请重新读取核对；无需重复提交'
+              ? '操作已成功，刷新失败，更新后请核对；无需重复提交'
               : '操作已成功，当前状态已刷新'
       },
       async (cause) => {

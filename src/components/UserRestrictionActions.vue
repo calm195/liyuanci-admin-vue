@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ElDialog } from 'element-plus'
@@ -182,7 +183,7 @@ onMounted(() => {
     <FloatingNotice v-if="error && !action" :message="error" tone="error">{{
       error
     }}</FloatingNotice>
-    <button v-if="!muteKnown && !busy" type="button" @click="load">重试禁言状态</button>
+    <AutomaticRead v-if="!muteKnown && !busy" @read="load" />
     <ElDialog
       v-if="action"
       :model-value="true"

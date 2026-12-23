@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutoSearch } from '@/composables/useAutoSearch'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
@@ -470,9 +471,7 @@ useAutomaticRefresh(
         <p v-if="loading">正在读取详情…</p>
         <p v-else-if="detailError" role="alert">
           {{ detailError }}
-          <button v-if="selected" :disabled="locked" @click="selectCase(selected)">
-            重新读取详情
-          </button>
+          <AutomaticRead v-if="selected" :disabled="locked" @read="selectCase(selected)" />
         </p>
         <template v-else-if="detail">
           <dl class="case-facts">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import CommentReviewNickname from './CommentReviewNickname.vue'
 import { whisperStatusLabels } from '@/utils/dictionary-labels'
 import { computed } from 'vue'
@@ -31,9 +32,11 @@ defineEmits<{
   <section aria-label="悄悄话案件详情" :aria-busy="loading">
     <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
     <p v-if="loading" role="status">正在读取案件…</p>
-    <button v-if="error && selectedId && !loading" :disabled="locked" @click="$emit('retry')">
-      重新读取案件
-    </button>
+    <AutomaticRead
+      v-if="error && selectedId && !loading"
+      :disabled="locked"
+      @read="$emit('retry')"
+    />
     <template v-if="detail">
       <p>{{ whisperKindLabels[detail.source.kind] }} · {{ whisperStatusLabels(detail.status) }}</p>
       <p>

@@ -440,7 +440,7 @@ try {
         await page.getByText(/暂不能通过或驳回/).waitFor()
         assert.equal(await processButton.count(), 0)
         missingToken = false
-        await page.getByRole('button', { name: '重新读取案件', exact: true }).click()
+        await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('online')))
         const candidate = page.locator('.review-nickname')
         await candidate.waitFor()
         assert.equal(await candidate.locator('.result').innerText(), warm ? '无需替换' : '已替换')

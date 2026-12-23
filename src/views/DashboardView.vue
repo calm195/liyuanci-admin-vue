@@ -42,15 +42,14 @@ const { feedback, run } = useOperationFeedback(
   () => !!error.value,
   () => error.value,
 )
-function read(range: Period, all = false) {
-  if (all) revision.value++
-  void run(() => load(range), all ? '统计已更新' : '')
+function read(range: Period) {
+  void run(() => load(range), '')
 }
 onMounted(() => load('month'))
 useAutomaticRefresh(
   () => {
     revision.value++
-    return load(data.value?.range ?? target.value, true)
+    return load(target.value, true)
   },
   () => workspace.allowed() && !busy.value,
 )
@@ -69,15 +68,6 @@ useAutomaticRefresh(
         <small v-if="data" :title="data.generated + ' 北京时间'">{{
           error ? '上次成功 ' + data.generated : data.generated.slice(-8) + ' 更新'
         }}</small>
-        <button
-          class="refresh"
-          type="button"
-          title="刷新数据"
-          aria-label="刷新数据"
-          @click="read(data?.range ?? target, true)"
-        >
-          ↻
-        </button>
       </div>
       <div>
         <small v-if="data"
@@ -95,7 +85,7 @@ useAutomaticRefresh(
     </header>
     <p v-if="error" role="alert">
       {{ data && data.range !== target ? '周期切换失败，仍显示原周期。' : '统计读取失败。'
-      }}{{ error }} <button @click="read(target)">重试</button>
+      }}{{ error }}
     </p>
     <div v-if="data" class="dash-grid" :aria-busy="busy">
       <DashboardTrend :data="data" kind="users" />
@@ -157,10 +147,7 @@ small {
   border-radius: 7px;
   min-height: 32px;
 }
-.overview-head .refresh {
-  font-size: 18px;
-  padding: 0 6px;
-}
+
 .ranges {
   gap: 0;
   border: 1px solid var(--border-color);

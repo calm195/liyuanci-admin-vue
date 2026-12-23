@@ -173,7 +173,7 @@ describe('随机资料管理', () => {
     expect(wrapper.text()).toContain('保存结果尚未确认')
     expect(button('原样重试').exists()).toBe(true)
     expect(row('锦鲤').get('img').attributes('src')).toBe(firstAvatar.image_path)
-    await button('重新读取列表').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
     await flushPromises()
     expect(wrapper.text()).toContain('已刷新列表，保存结果尚未确认')
     expect(service.readRandomProfiles).toHaveBeenCalledTimes(2)

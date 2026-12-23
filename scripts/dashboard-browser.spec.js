@@ -174,7 +174,7 @@ try {
     '最近一月',
   )
   fail = false
-  await click('重试')
+  await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('online')))
   await page.locator('.plot[aria-valuemax="12"]').first().waitFor()
   lateMonth = true
   const delayed = page.waitForRequest((r) => r.url().endsWith('overview?range=month'))
@@ -186,12 +186,12 @@ try {
   lateMonth = false
   for (const kind of ['wish', 'whisper']) {
     failedList = kind
-    await click('刷新数据')
+    await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('online')))
     const hotList = page.locator('.hot-list').nth(kind === 'wish' ? 0 : 1)
     await hotList.getByRole('alert').waitFor()
     assert.equal(await page.locator('.hot-list tbody tr').count(), 20)
     failedList = ''
-    await hotList.getByText('重试').click()
+    await page.evaluate(() => globalThis.dispatchEvent(new globalThis.Event('online')))
     await hotList.getByRole('alert').waitFor({ state: 'hidden' })
   }
   const content = page.locator('.plot').last()

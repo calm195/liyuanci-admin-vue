@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import PageSizeSelect from '@/components/PageSizeSelect.vue'
@@ -201,7 +202,7 @@ useAutomaticRefresh(
         <p v-if="detailBusy" role="status">正在读取用户详情…</p>
         <template v-if="detailError">
           <FloatingNotice :message="detailError" tone="error">{{ detailError }}</FloatingNotice>
-          <button v-if="selectedUser" @click="openUser(selectedUser)">重新读取用户详情</button>
+          <AutomaticRead v-if="selectedUser" @read="openUser(selectedUser)" />
         </template>
         <dl v-if="detail" class="experience-definition">
           <dt>昵称</dt>
@@ -233,7 +234,7 @@ useAutomaticRefresh(
           <p v-if="penaltyBusy" role="status">正在读取处罚历史…</p>
           <template v-else-if="penaltyError">
             <FloatingNotice :message="penaltyError" tone="error">{{ penaltyError }}</FloatingNotice>
-            <button @click="turnPenalties('first')">重新读取处罚历史</button>
+            <AutomaticRead @read="turnPenalties('first')" />
           </template>
           <p v-else-if="!penalties.length" class="experience-empty">暂无可查看的处罚记录</p>
           <div v-else class="business-table">

@@ -335,7 +335,7 @@ describe('WA-04 REQ-017/018/019 悄悄话危机', () => {
     expect(view().get<HTMLTextAreaElement>('#whisper-crisis-reason').element.value).toBe('')
     expect(mocks.whisperAdminCrisisAct).not.toHaveBeenCalled()
   })
-  it.each([404, 409])('%s清理正文表单，手动重读才取得新版本', async (status) => {
+  it.each([404, 409])('%s清理正文表单，联网后自动取得新版本', async (status) => {
     await flushPromises()
     await open()
     await process()
@@ -410,7 +410,8 @@ describe('WA-04 REQ-017/018/019 悄悄话危机', () => {
     await button('加载更多危机').trigger('click')
     await flushPromises()
     expect(view().text()).toContain('服务暂不可用')
-    await button('重试加载').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
+    await flushPromises()
     await flushPromises()
     expect(view().findAll('.business-table tbody tr')).toHaveLength(1)
     expect(view().text()).toContain('分页游标重复')

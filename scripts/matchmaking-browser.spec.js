@@ -38,6 +38,8 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('dialog', (dialog) => dialog.accept())
   let signedIn = false
+  const library = []
+  let taskWrites = 0
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
@@ -57,6 +59,18 @@ try {
           active: true,
           roles: ['review_operator'],
         },
+      }
+    } else if (pathname === '/api/v1/admin/matchmaking/task-library') {
+      if (request.method() === 'GET') data = { items: library, total: library.length }
+      else {
+        assert.equal(request.method(), 'POST')
+        assert.ok(request.headers()['idempotency-key'])
+        const input = request.postDataJSON()
+        assert.equal(input.body, '图书馆散步')
+        taskWrites++
+        const id = 'aa110000-0000-4000-8000-000000000010'
+        library.push({ ...input, id, version: 1 })
+        data = { id }
       }
     } else if (request.method() === 'GET' && pathname === endpoint) data = workspace
     else if (request.method() === 'GET' && pathname === '/api/v1/admin/matchmaking/activities')
@@ -186,6 +200,14 @@ try {
     '窄屏不出现整页横向溢出',
   )
   await page.screenshot({ path: path.join(output, 'matchmaking-mobile.png'), fullPage: true })
+  await page.goto(base + '/matchmaking/task-library')
+  await page.getByRole('button', { name: '新建任务', exact: true }).click()
+  const taskEditor = page.locator('#library-editor')
+  await taskEditor.locator('textarea').fill('图书馆散步')
+  await page.getByRole('button', { name: '保存任务', exact: true }).click()
+  await taskEditor.waitFor({ state: 'detached' })
+  await page.getByText('图书馆散步', { exact: true }).first().waitFor()
+  assert.equal(taskWrites, 1)
   assert.deepEqual(errors, [])
   assert.deepEqual(unexpected, [])
   await writeFile(
@@ -203,6 +225,7 @@ try {
           '待审核资格语义',
           '跨分页模板冻结',
           '桌面与窄屏',
+          '任务库新建提交一次，成功关窗并显示已保存任务',
         ],
         pageErrors: errors,
       },

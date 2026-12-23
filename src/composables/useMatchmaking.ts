@@ -77,7 +77,10 @@ export function useMatchmaking(libraryOnly = false) {
     libraryPage = ref(1),
     libraryTotal = ref(0),
     libraryEditID = ref(''),
+    libraryEditorOpen = ref(false),
     libraryForm = reactive(emptyLibraryTask())
+  // 仅记录当前弹窗提交的命令，行内开关与先前页面的命令不能关闭新窗口。
+  let editorCommandKey = ''
   const activities = ref<Activity[]>([]),
     total = ref(0),
     listPage = ref(validPage),
@@ -166,6 +169,8 @@ export function useMatchmaking(libraryOnly = false) {
   function clear() {
     clearDetail()
     libraryOpen.value = libraryOnly
+    libraryEditorOpen.value = false
+    editorCommandKey = ''
     choosingFirst.value = false
     libraryTasks.value = []
     libraryTotal.value = 0
@@ -272,6 +277,8 @@ export function useMatchmaking(libraryOnly = false) {
   }
   function editLibraryTask(item?: LibraryTask) {
     if (locked.value) return
+    editorCommandKey = ''
+    if (!conflict.value) error.value = ''
     libraryEditID.value = item?.id ?? ''
     Object.assign(
       libraryForm,
@@ -299,17 +306,20 @@ export function useMatchmaking(libraryOnly = false) {
       return
     }
     const id = libraryEditID.value
+    const key = crypto.randomUUID()
     if (
       commands.save({
         path: id ? `${libraryPath}/${id}` : libraryPath,
         method: id ? 'PUT' : 'POST',
         body: { ...libraryForm },
-        key: crypto.randomUUID(),
+        key,
         title: '保存任务库条目',
         activityID: '',
       })
-    )
+    ) {
+      if (libraryEditorOpen.value) editorCommandKey = key
       await runPending()
+    }
   }
   async function chooseFirstTask(item: LibraryTask) {
     const activity = detail.value?.activity
@@ -356,7 +366,7 @@ export function useMatchmaking(libraryOnly = false) {
       if (replace) await router.replace({ query })
       else await router.push({ query })
     } catch {
-      error.value = '页面地址更新失败，请重试或刷新页面。'
+      error.value = '页面地址更新失败，请稍后再试。'
     }
   }
   async function showList() {
@@ -412,6 +422,12 @@ export function useMatchmaking(libraryOnly = false) {
       async (signal) => {
         const receipt = await client.execute(command, signal)
         if (reviewTarget && receipt.id !== reviewTarget) throw new InvalidOperationReceipt()
+        if (
+          command.method === 'PUT' &&
+          command.path.startsWith(libraryPath + '/') &&
+          command.path !== libraryPath + '/' + receipt.id
+        )
+          throw new InvalidOperationReceipt()
         return receipt
       },
       async (receipt) => {
@@ -419,11 +435,17 @@ export function useMatchmaking(libraryOnly = false) {
         if (reviewTarget) closeReview()
         if ('title' in command.body) formBaseline.value = JSON.stringify(form)
         if (command.path.startsWith(libraryPath)) {
+          // 已确认的写入先结束对应编辑，不让列表回读失败导致重复创建。
+          if (editorCommandKey === command.key) {
+            libraryEditorOpen.value = false
+            editorCommandKey = ''
+          }
+          if (libraryEditorOpen.value) return
           libraryEditID.value = ''
           Object.assign(libraryForm, emptyLibraryTask())
           await loadLibrary()
           if (!workspace.allowed()) return
-          notice.value = error.value ? '任务已保存，刷新失败，请重新读取核对。' : '任务已保存。'
+          notice.value = error.value ? '任务已保存，刷新失败，更新后请核对。' : '任务已保存。'
           return
         }
         if (command.path.endsWith('/task-plan')) {
@@ -439,7 +461,7 @@ export function useMatchmaking(libraryOnly = false) {
         if (!workspace.allowed()) return
         notice.value =
           detailFailed || error.value
-            ? `${command.title}已成功，刷新失败，请重新读取核对，无需重复提交。`
+            ? `${command.title}已成功，刷新失败，更新后请核对，无需重复提交。`
             : `${command.title}已成功，当前状态已刷新。`
       },
       (cause) => {
@@ -790,6 +812,7 @@ export function useMatchmaking(libraryOnly = false) {
     libraryPage,
     libraryTotal,
     libraryEditID,
+    libraryEditorOpen,
     libraryForm,
     showFirstTaskPicker,
     pendingOnOtherPage,

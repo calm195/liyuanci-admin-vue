@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { computed, ref, watch, onMounted } from 'vue'
 import { useAdminWorkspace } from '@/composables/useAdminWorkspace'
 import { useAdminStore } from '@/stores/admin'
@@ -77,7 +78,7 @@ function changeScope() {
     <legend>课程资料归属</legend>
     <p v-if="error" role="alert">
       {{ error }}
-      <button type="button" @click="retry">重试</button>
+      <AutomaticRead @read="retry" />
     </p>
     <label
       >所属课程<select v-model="courseId" required @change="changeCourse">

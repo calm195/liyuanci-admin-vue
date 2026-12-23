@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { ref, watch } from 'vue'
 import { useAdminStore } from '@/stores/admin'
@@ -248,14 +249,12 @@ useAutomaticRefresh(
         }}</FloatingNotice>
         <p v-if="pending">请先核实分类修改是否已生效。</p>
         <button v-if="pending" :disabled="writing" @click="runPending">核实本次操作</button
-        ><button
+        ><AutomaticRead
           v-if="selected !== 'new' && !pending && (conflict || detailError)"
           :disabled="writing || loading"
-          @click="runRead(() => refresh())"
-        >
-          重新读取并核对
-        </button>
-        <p v-if="conflict">请重新读取，核对当前分类与本地输入后再确认保存。</p>
+          @read="runRead(() => refresh())"
+        />
+        <p v-if="conflict">更新后请核对当前分类与本地输入后再确认保存。</p>
         <template v-if="conflictingFields.length">
           <LearningConflictFields v-model="choices" :conflicts="conflictingFields" />
           <button type="button" :disabled="unresolved || loading || writing" @click="applyMerge">
@@ -283,7 +282,7 @@ useAutomaticRefresh(
               ><p v-if="referencesBusy">正在查询入口引用…</p>
               <p v-else-if="referencesError" role="alert">
                 {{ referencesError }}
-                <button type="button" @click="readReferences">重新查询入口引用</button>
+                <AutomaticRead @read="readReferences" />
               </p>
               <p v-else>引用入口：{{ references.join('、') || '暂无' }}</p></template
             >

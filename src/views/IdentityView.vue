@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, reactive, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteUpdate, useRoute } from 'vue-router'
@@ -117,6 +118,7 @@ useAutomaticRefresh(
   reloadPage,
   () =>
     allowed() &&
+    !listError.value &&
     !listBusy.value &&
     !selected.value &&
     !editorOpen.value &&
@@ -228,7 +230,7 @@ useAutomaticRefresh(
         <p v-if="listBusy && !items.length" role="status">正在加载案件…</p>
         <FloatingNotice v-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
-          <button :disabled="editorOpen" @click="runRead(() => loadList())">重试列表</button>
+          <AutomaticRead :disabled="editorOpen" @read="runRead(() => loadList())" />
         </FloatingNotice>
         <p v-else-if="!items.length" class="experience-empty">
           {{ history ? (filtered ? '没有符合条件的审核记录' : '暂无审核历史') : '暂无待审核案件' }}
@@ -302,7 +304,7 @@ useAutomaticRefresh(
         <section v-if="history" aria-label="只读审核记录" :aria-busy="caseBusy">
           <p v-if="caseBusy">正在读取审核记录…</p>
           <p v-if="caseError" role="alert">{{ caseError }}</p>
-          <button v-if="!historyDetail && !caseBusy" @click="openCase(selected)">重试记录</button>
+          <AutomaticRead v-if="!historyDetail && !caseBusy" @read="openCase(selected)" />
           <dl v-if="historyDetail" class="identity-history-fields">
             <dt>姓名</dt>
             <dd>{{ historyDetail.name }}</dd>

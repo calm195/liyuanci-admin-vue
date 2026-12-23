@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { onMounted, ref } from 'vue'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import ContentImages from '@/components/ContentImages.vue'
@@ -124,7 +125,7 @@ useAutomaticRefresh(
       </form>
       <p v-if="stale" role="alert">{{ stale }}</p>
       <p v-if="error && !open" role="alert">
-        {{ error }} <button @click="load(result?.page)">重试</button>
+        {{ error }} <AutomaticRead @read="load(result?.page)" />
       </p>
       <p v-if="busy && !result" role="status">正在读取故事…</p>
       <template v-if="result">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { computed, ref } from 'vue'
 import { categoryNames } from '@/services/guide-snapshot'
 import type { GuideBlock, GuideImageVariant, GuideSnapshot } from '@/services/guide-snapshot'
@@ -78,12 +79,12 @@ function imageSource(id: string, index: number) {
         <dd>{{ snapshot.revision }}</dd>
       </dl>
       <p v-if="snapshot.blocks === null" class="experience-inline-error" role="alert">
-        正文格式异常，请重新读取详情。
+        正文格式异常，等待详情自动更新。
       </p>
       <p v-else-if="!snapshot.validImages" class="experience-inline-error" role="alert">
-        配图资料异常，请重新读取详情。
+        配图资料异常，等待详情自动更新。
       </p>
-      <button v-if="unavailable" type="button" @click="emit('reload')">重新读取详情</button>
+      <AutomaticRead v-if="unavailable" @read="emit('reload')" />
       <div class="guide-body">
         <template v-for="(block, index) in content" :key="index">
           <figure v-if="block.type === 'image'" class="guide-figure">
@@ -108,15 +109,12 @@ function imageSource(id: string, index: number) {
               <span>图片 {{ block.position + 1 }}{{ block.position === 0 ? ' · 封面' : '' }}</span>
               <p v-if="block.caption">{{ block.caption }}</p>
             </figcaption>
-            <button
+            <AutomaticRead
               v-if="imageState(block.imageId, index)?.state === 'failed'"
-              type="button"
-              @click="
+              @read="
                 emit('loadImage', block.imageId, originalIndex === index ? 'original' : 'preview')
               "
-            >
-              重试图片
-            </button>
+            />
             <button v-if="originalIndex === index" type="button" @click="originalIndex = null">
               返回预览
             </button>

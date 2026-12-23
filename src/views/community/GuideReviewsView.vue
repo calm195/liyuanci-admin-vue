@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import CommunityFeedback from '@/components/CommunityFeedback.vue'
 import GuideVersionSnapshot from '@/components/GuideVersionSnapshot.vue'
@@ -330,7 +331,7 @@ useAutomaticRefresh(
     />
     <p v-if="recoveryError && !reviewing" class="experience-inline-error" role="alert">
       {{ recoveryError }}
-      <button type="button" @click="restoreDecision">重试读取本机审核记录</button>
+      <AutomaticRead @read="restoreDecision" />
     </p>
     <section
       class="experience-panel experience-table-panel"
@@ -418,7 +419,7 @@ useAutomaticRefresh(
       />
       <template v-if="blocked">
         <p v-if="checking" role="status">正在重新核对当前攻略和配图权限…</p>
-        <button v-else type="button" @click="imageCheck.request()">重试读取审核详情</button>
+        <AutomaticRead v-else @read="imageCheck.request()" />
       </template>
       <template v-else-if="selected?.type === 'guide'">
         <p>投稿人 {{ selected.item.author }} · {{ guideStatus(selected.item) }}</p>
@@ -478,11 +479,11 @@ useAutomaticRefresh(
       </p>
       <p v-if="recoveryError" class="experience-inline-error" role="alert">
         {{ recoveryError }}
-        <button type="button" @click="restoreDecision">重试读取本机审核记录</button>
+        <AutomaticRead @read="restoreDecision" />
       </p>
       <template v-if="blocked">
         <p v-if="checking" role="status">正在重新核对当前攻略和配图权限…</p>
-        <button v-else type="button" @click="imageCheck.request()">重试读取审核详情</button>
+        <AutomaticRead v-else @read="imageCheck.request()" />
       </template>
       <form
         v-if="allowedDecision"
@@ -493,11 +494,11 @@ useAutomaticRefresh(
         <fieldset :disabled="decisionBusy || stale || !!recoveryError">
           <legend>审核决定</legend>
           <p v-if="!canApprove" class="experience-inline-error" role="status">
-            请先重试读取送审材料。正文和全部配图均可查看后才能通过。
-            <button type="button" @click="imageCheck.request(true)">重试送审材料</button>
+            正在等待送审材料自动更新。正文和全部配图均可查看后才能通过。
+            <AutomaticRead @read="imageCheck.request(true)" />
           </p>
           <p v-if="!canApprove && canReject" class="experience-muted">
-            人工驳回需要填写已核实的内容问题，配图加载故障请重试。
+            人工驳回需要填写已核实的内容问题，配图加载失败时将自动更新。
           </p>
           <label class="experience-toggle"
             ><input

@@ -360,7 +360,8 @@ describe('UM-A02–A06 平台用户页面', () => {
     mocks.userPenalties.mockRejectedValueOnce(new ApiError(400))
     await turnPenalties('下一页')
     expect(wrapper.text()).toContain('处罚历史分页已失效')
-    await button('重新读取处罚历史').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
+    await flushPromises()
     await flushPromises()
     expect(wrapper.get('[aria-label="处罚历史分页"]').text()).toContain('第 1 页')
     expect(mocks.userPenalties.mock.calls.map(([target, cursor]) => [target, cursor])).toEqual([

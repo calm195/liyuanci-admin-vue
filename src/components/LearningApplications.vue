@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
@@ -292,7 +293,7 @@ async function send() {
         reloadTextReview = cause.status === 409 && cause.reason === 'text_review_pending'
         stale.value = cause.status === 409 || cause.status === 404
         decisionError.value = learningMessage(cause)
-        if (stale.value) decisionError.value += '。请重新读取详情，核对后再决定。'
+        if (stale.value) decisionError.value += '。详情更新后，请核对再决定。'
         if (cause.status === 404) {
           detail.value = null
           void load()
@@ -309,7 +310,7 @@ async function send() {
   if (reloadTextReview && workspace.allowed() && selectedId.value === command.id) {
     await openDetail(command.id, true)
     if (detail.value?.status === 'pending' && detail.value.textReview !== 'required')
-      decisionError.value = '公开文本仍需复核，请稍后刷新或驳回。'
+      decisionError.value = '公开文本仍需复核，请等待处理结果或驳回。'
   }
 }
 function decide() {
@@ -425,9 +426,7 @@ useAutomaticRefresh(
           <small v-if="!listBusy && !listError">{{ total }} 条</small>
         </div>
         <p v-if="listBusy && !rows.length" role="status">正在读取申请…</p>
-        <p v-else-if="listError" role="alert">
-          {{ listError }} <button @click="load()">重试</button>
-        </p>
+        <p v-else-if="listError" role="alert">{{ listError }} <AutomaticRead @read="load()" /></p>
         <p v-else-if="!rows.length" class="experience-empty">当前筛选下没有申请。</p>
         <div
           v-if="rows.length"
@@ -494,7 +493,7 @@ useAutomaticRefresh(
           <p v-if="detailBusy" role="status">正在读取详情…</p>
           <p v-else-if="detailError" role="alert">
             {{ detailError }}
-            <button v-if="selectedId" @click="openDetail(selectedId, true)">重新读取详情</button>
+            <AutomaticRead v-if="selectedId" @read="openDetail(selectedId, true)" />
           </p>
           <p v-else-if="!detail" class="experience-empty">请从列表选择申请。</p>
           <template v-else>
@@ -715,7 +714,7 @@ useAutomaticRefresh(
                 <li v-for="text in detail.blockers" :key="text">{{ text }}</li>
               </ul>
               <p v-if="stale" role="alert">
-                审核依据已变更。<button @click="openDetail(detail.id, true)">重新读取详情</button>
+                审核依据已变更。<AutomaticRead @read="openDetail(detail.id, true)" />
               </p>
               <div class="action-row">
                 <button

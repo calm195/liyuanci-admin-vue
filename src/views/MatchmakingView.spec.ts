@@ -284,6 +284,69 @@ describe('包分配工作台', () => {
     expect(wrapper.text()).toContain('无权管理')
     expect(wrapper.find('textarea').exists()).toBe(false)
   })
+  it.each(['编辑', '拒绝', '断网', '回读失败', '启停', '编辑回执错位'])(
+    '每日任务保存与窗口隔离 · %s',
+    async (mode) => {
+      const row = {
+        id: 'aa110000-0000-4000-8000-000000000010',
+        version: 1,
+        kind: 'online',
+        body: '合成原任务',
+        min_day: 0,
+        enabled: true,
+      }
+      let count = 0
+      transport.mockImplementation((_input, init) => {
+        if (init?.method === 'POST' || init?.method === 'PUT') {
+          count++
+          if (mode === '拒绝') return Promise.resolve(new Response('{}', { status: 400 }))
+          if (mode === '断网' && count === 1) return Promise.reject(new Error('网络中断'))
+          if (mode === '编辑回执错位') return response(fixture.receipt)
+          return response({ ...fixture.receipt, data: { id: row.id } })
+        }
+        if (mode === '回读失败' && count > 0)
+          return Promise.resolve(new Response('{}', { status: 503 }))
+        return response({ ...fixture.list, data: { items: [row], total: 1 } })
+      })
+      await router.push('/matchmaking/task-library')
+      await flushPromises()
+      const editor = () => wrapper.find('#library-editor')
+      if (mode === '启停') {
+        await wrapper.get('button[role="switch"]').trigger('click')
+        await flushPromises()
+        expect(count).toBe(1)
+        expect(editor().exists()).toBe(false)
+        return
+      }
+      await button(mode.startsWith('编辑') ? '编辑任务' : '新建任务').trigger('click')
+      await wrapper.get('#library-editor textarea').setValue('  ')
+      await editor().trigger('submit')
+      expect(count).toBe(0)
+      await wrapper.get('#library-editor textarea').setValue('合成更新任务')
+      await editor().trigger('submit')
+      await flushPromises()
+      if (['拒绝', '断网', '编辑回执错位'].includes(mode)) {
+        expect(wrapper.get<HTMLTextAreaElement>('#library-editor textarea').element.value).toBe(
+          '合成更新任务',
+        )
+        if (mode !== '断网') return
+        await button('核实本次操作').trigger('click')
+        await flushPromises()
+        expect(writes()[0]?.[1]?.body).toBe(writes()[1]?.[1]?.body)
+        expect(new Headers(writes()[0]?.[1]?.headers).get('Idempotency-Key')).toBe(
+          new Headers(writes()[1]?.[1]?.headers).get('Idempotency-Key'),
+        )
+      }
+      expect(editor().exists()).toBe(false)
+      if (mode === '回读失败') {
+        globalThis.dispatchEvent(new Event('online'))
+        await flushPromises()
+        await flushPromises()
+      }
+      expect(count).toBe(mode === '断网' ? 2 : 1)
+    },
+  )
+
   it('每日任务库独立维护并为活动选择可用的首日任务', async () => {
     const first = {
       id: 'aa110000-0000-4000-8000-000000000010',
@@ -336,6 +399,7 @@ describe('包分配工作台', () => {
     await library.get('textarea').setValue('另一个合成任务')
     await library.get('form').trigger('submit')
     await flushPromises()
+    expect(library.find('#library-editor').exists()).toBe(false)
     expect(requestURL(writes()[0]?.[0])).toContain('/task-library')
     expect(requestBody(writes()[0]?.[1]?.body)).toEqual({
       expected_version: 0,

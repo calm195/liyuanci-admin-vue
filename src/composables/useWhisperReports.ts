@@ -283,7 +283,7 @@ export function useWhisperReports() {
           return {
             report,
             resource: null,
-            controlError: '治理状态读取失败，治理操作暂不可用；可重新读取举报重试。',
+            controlError: '治理状态读取失败，治理操作暂不可用；举报将自动更新。',
           }
         }
       },
@@ -402,7 +402,7 @@ export function useWhisperReports() {
           items.value = items.value.map((item) =>
             item.id === result.value.id ? result.value : item,
           )
-          notice.value = `举报判定：${whisperReportStatuses(result.value.status)}。请重新读取举报后进行后续治理。`
+          notice.value = `举报判定：${whisperReportStatuses(result.value.status)}。举报更新后可继续治理。`
         } else if (result.task === 'restriction')
           notice.value = result.value.restricted
             ? '普通限制已设置，以服务端当前状态为准。'
@@ -420,8 +420,7 @@ export function useWhisperReports() {
           clearDetail()
           selectedId.value = pending.reportId
           items.value = items.value.filter((item) => item.id !== pending.reportId)
-          error.value =
-            '举报或治理对象已失效或换版，已清除正文和表单，请重新读取核对，不会自动重提。'
+          error.value = '举报或治理对象已失效或换版，已清除正文和表单，更新后请核对，不会自动重提。'
         } else if (cause instanceof ApiError && [400, 429].includes(cause.status)) {
           attempt = null
           confirming.value = false

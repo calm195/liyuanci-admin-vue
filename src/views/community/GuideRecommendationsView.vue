@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -221,14 +222,7 @@ useAutomaticRefresh(
         新增推荐
       </button>
     </WorkspaceHeading>
-    <button
-      v-if="error && !picking"
-      type="button"
-      :disabled="busy || awaiting"
-      @click="load(null, true)"
-    >
-      重试查询排行
-    </button>
+    <AutomaticRead v-if="error && !picking" :disabled="busy || awaiting" @read="load(null, true)" />
     <CommunityFeedback
       :notice-only="!!picking"
       v-bind="{ notice, feedback, error, awaiting, busy }"

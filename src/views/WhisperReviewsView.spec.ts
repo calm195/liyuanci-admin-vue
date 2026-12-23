@@ -272,7 +272,7 @@ describe('WA-02 悄悄话审核页面', () => {
     expect(view().get('[aria-label="列表分页"]').text()).toContain('共 1 条')
     expect(view().find('[aria-label="悄悄话审核回执"]').exists()).toBe(true)
   })
-  it.each([404, 409])('%s清除正文及表单，不自动重提，需手工重新读取', async (status) => {
+  it.each([404, 409])('%s清除正文及表单，不自动重提，联网后自动读取', async (status) => {
     await flushPromises()
     await open()
     await processing()
@@ -354,7 +354,8 @@ describe('WA-02 悄悄话审核页面', () => {
     await flushPromises()
     expect(view().text()).toContain('服务暂不可用')
     mocks.whisperAdminReviewsList.mockResolvedValueOnce({ items: [], next_cursor: null })
-    await button('重试加载').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
+    await flushPromises()
     await flushPromises()
     expect(view().text()).toContain('当前页暂无审核案件')
     expect(view().text()).not.toContain('服务暂不可用')
@@ -539,7 +540,8 @@ it('暖评缺少同版核对依据时禁用处理，重读后原凭据原键核�
   await open()
   expect(view().text()).toContain('暂不能通过或驳回')
   expect(view().text()).not.toContain('处理悄悄话审核')
-  await button('重新读取案件').trigger('click')
+  globalThis.dispatchEvent(new Event('online'))
+  await flushPromises()
   await flushPromises()
   expect(view().text()).toContain('无需替换')
   mocks.whisperAdminReviewDecide

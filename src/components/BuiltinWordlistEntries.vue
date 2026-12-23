@@ -125,7 +125,7 @@ async function toggleAll() {
       )
       const selection = new Map(result.items.map((entry) => [entry.id, entry]))
       if (result.total !== total || selection.size !== total)
-        throw new Error('筛选结果已变化，请重新查询')
+        throw new Error('筛选结果已变化，请等待筛选结果更新')
       return selection
     },
     (selection) => {
