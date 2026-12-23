@@ -1,5 +1,6 @@
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
+import { TaskBoxReadVersionError } from '@/services/task-box-version'
 import { ApiError } from '@/services/admin'
 import { describeUnconfirmedOperation } from '@/services/operation-result'
 import { useAdminStore } from '@/stores/admin'
@@ -8,7 +9,11 @@ import { reviewErrorMessage, useAdminWorkspace } from './useAdminWorkspace'
 import { useOperationFeedback } from './useOperationFeedback'
 
 /** 将查询和结果未知的原写请求留在当前工作区，避免换号或撤权后回填页面。 */
-export function useCommunityWorkspace(clear: () => void, permitted: () => boolean) {
+export function useCommunityWorkspace(
+  clear: () => void,
+  permitted: () => boolean,
+  recoverOnReturn = false,
+) {
   const admin = useAdminStore()
   const busy = ref(false)
   const error = ref('')
@@ -42,7 +47,7 @@ export function useCommunityWorkspace(clear: () => void, permitted: () => boolea
     () => !!error.value,
     () => error.value,
   )
-  onBeforeRouteLeave(() => !awaiting.value)
+  onBeforeRouteLeave(() => !awaiting.value || (recoverOnReturn && !busy.value))
 
   function notify(text: string, tone: NoticeTone) {
     notice.message = text
@@ -55,6 +60,13 @@ export function useCommunityWorkspace(clear: () => void, permitted: () => boolea
     error.value = ''
   }
 
+  // 同页更换入口或图片失权时只终止列表请求，未核实的原写入仍受保护。
+  function cancelRead() {
+    if (awaiting.value) return
+    workspace.cancel()
+    resetRead()
+    busy.value = false
+  }
   async function read<T>(
     task: (signal: AbortSignal) => Promise<T>,
     apply: (value: T) => void,
@@ -72,7 +84,8 @@ export function useCommunityWorkspace(clear: () => void, permitted: () => boolea
           stale.value = false
         },
         (cause) => {
-          error.value = reviewErrorMessage(cause)
+          error.value =
+            cause instanceof TaskBoxReadVersionError ? cause.message : reviewErrorMessage(cause)
           onFailure?.(cause)
         },
         () => {
@@ -91,11 +104,13 @@ export function useCommunityWorkspace(clear: () => void, permitted: () => boolea
     messages?: {
       pending?: string
       invalid?: string
+      stateConflict?: string
       missing?: string
       action?: string
       verifyLabel?: string
       refreshFailure?: string
       requireReceipt?: boolean
+      taskBox?: boolean
       recovery?: {
         key: string
         restored: boolean
@@ -140,17 +155,23 @@ export function useCommunityWorkspace(clear: () => void, permitted: () => boolea
           if (!workspace.allowed()) return
           if (error.value) {
             const warning =
-              messages?.refreshFailure ?? '操作已完成，列表暂时未更新。请稍后重新读取。'
+              messages?.refreshFailure ?? '操作已完成，列表暂时未更新。系统将自动核对。'
             error.value = warning
             notify(warning, 'warning')
           } else notify(message, 'success')
         },
         async (cause) => {
+          const taskBoxConflict =
+            messages?.taskBox &&
+            cause instanceof ApiError &&
+            (cause.serverErrorCode === 'STATE_CONFLICT' ||
+              cause.serverErrorCode === 'TASK_BOX_ALREADY_ENABLED')
           const authoritative =
             cause instanceof ApiError &&
             (recovery
               ? cause.hasServerEnvelope &&
-                ((cause.status === 409 && cause.serverErrorCode === 'VERSION_CONFLICT') ||
+                ((cause.status === 409 &&
+                  (cause.serverErrorCode === 'VERSION_CONFLICT' || taskBoxConflict)) ||
                   (cause.status === 404 && cause.serverErrorCode === 'NOT_FOUND') ||
                   (!needsConfirmation &&
                     !!cause.serverErrorCode &&
@@ -160,7 +181,11 @@ export function useCommunityWorkspace(clear: () => void, permitted: () => boolea
                       [400, 422].includes(cause.status))))
               : !messages?.requireReceipt ||
                 (cause.hasServerEnvelope &&
-                  (!needsConfirmation || cause.status === 404) &&
+                  (!needsConfirmation ||
+                    cause.status === 404 ||
+                    (messages?.taskBox &&
+                      cause.status === 409 &&
+                      (cause.serverErrorCode === 'VERSION_CONFLICT' || taskBoxConflict))) &&
                   cause.serverErrorCode !== 'IDEMPOTENCY_CONFLICT'))
           if (
             !recovery &&
@@ -184,8 +209,12 @@ export function useCommunityWorkspace(clear: () => void, permitted: () => boolea
             notify(
               cause.serverErrorCode === 'ASSET_NOT_READY' ||
                 cause.serverErrorCode?.startsWith('GUIDE_IMAGE_')
-                ? '配图尚未就绪，请重新读取材料。'
-                : '版本或状态已变化，请重新核对最新记录。',
+                ? '配图尚未就绪，请等待材料更新。'
+                : taskBoxConflict && cause.serverErrorCode === 'TASK_BOX_ALREADY_ENABLED'
+                  ? '已有一期任务盒启用，请先关闭该期活动。'
+                  : cause.serverErrorCode === 'STATE_CONFLICT' && messages?.stateConflict
+                    ? messages.stateConflict
+                    : '版本或状态已变化，请重新核对最新记录。',
               'warning',
             )
           } else if (authoritative && [400, 404, 422].includes(cause.status)) {
@@ -193,7 +222,7 @@ export function useCommunityWorkspace(clear: () => void, permitted: () => boolea
             stale.value = cause.status === 404
             notify(
               cause.status === 404
-                ? (messages?.missing ?? '目标已不可用，请刷新。')
+                ? (messages?.missing ?? '目标已不可用，请等待数据更新。')
                 : (messages?.invalid ?? '未能保存，请核对当前输入。'),
               'error',
             )
@@ -248,6 +277,7 @@ export function useCommunityWorkspace(clear: () => void, permitted: () => boolea
     notice,
     feedback,
     read,
+    cancelRead,
     write,
     retry,
   }

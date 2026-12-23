@@ -2,6 +2,23 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 
 type Entry = [path: string, title: string, parent?: string]
 type Group = [title: string, entries: Entry[]]
+
+export const taskBoxGroup = '任务盒'
+export const taskBoxPages = {
+  events: { path: '/task-box/events', title: '活动列表', permission: 'task_box_configuration' },
+  history: { path: '/task-box/history', title: '操作历史', permission: 'task_box_history' },
+  wishes: { path: '/task-box/wishes', title: '关联心愿盒', permission: 'task_box_history' },
+  reviews: { path: '/task-box/reviews', title: '任务盒审核', role: 'review_operator' },
+} as const
+
+// 登录后只恢复站内审核页，重新经过路由鉴权。
+export function reviewReturnPath(value: unknown) {
+  return typeof value === 'string' &&
+    (value === taskBoxPages.reviews.path || value.startsWith(taskBoxPages.reviews.path + '?'))
+    ? value
+    : '/'
+}
+
 // 地址保持稳定，分组只负责显示。授权由路由注册表与后台分别核对。
 export const sections: Group[] = [
   [
@@ -23,6 +40,7 @@ export const sections: Group[] = [
       ['/matchmaking/traits', '特质标签图云'],
     ],
   ],
+  [taskBoxGroup, Object.values(taskBoxPages).map(({ path, title }) => [path, title])],
   [
     '学习平台',
     [

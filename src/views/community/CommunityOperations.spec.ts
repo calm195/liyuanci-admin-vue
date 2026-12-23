@@ -268,7 +268,9 @@ it('恢复隐藏筛选中的最后一条内容后关闭详情并刷新为空', a
         visibility_reason: '联调',
       }),
     )
-    .mockResolvedValueOnce(response({ hidden: false, visibility_revision: 8 }))
+    .mockResolvedValueOnce(
+      response({ hidden: false, visibility_revision: 8, visibility_reason: '恢复审核通过的内容' }),
+    )
     .mockResolvedValueOnce(response({ items: [], next_cursor: null }))
   const view = await open('/content/wishes')
   await view.findAll('select').at(1)?.setValue('hidden')
@@ -764,7 +766,8 @@ it('展示数回执先应用版本，刷新失败只重读且下一次保存沿�
   expect(view.text()).toContain('操作已完成，列表暂时未更新')
   expect(fieldValue(editor.get('input[type=number]').element)).toBe('3')
   expect(view.text()).not.toContain('核实上次操作')
-  await button(view, '重试查询排行').trigger('click')
+  globalThis.dispatchEvent(new Event('online'))
+  await flushPromises()
   await flushPromises()
   await editor.get('input[type=number]').setValue('4')
   await editor.trigger('submit')
@@ -1342,7 +1345,8 @@ it('轮播删除已受理后列表失败，关闭删除弹窗且恢复只读', a
   expect(view.find('.el-dialog').exists()).toBe(false)
   expect(view.text()).not.toContain('待删轮播')
   expect(view.text()).toContain('轮播已删除，列表暂时未更新')
-  await button(view, '重试读取轮播列表').trigger('click')
+  globalThis.dispatchEvent(new Event('online'))
+  await flushPromises()
   await flushPromises()
   expect(reads).toBe(3)
   expect(deletes).toBe(1)
@@ -1382,4 +1386,98 @@ it('征集设置已追加活动时自动刷新不回退首批', async () => {
   expect(view.text()).toContain('第一批活动')
   expect(view.text()).toContain('第二批活动')
   expect(reads).toBe(2)
+})
+it('恢复旧盒遇到同期已占用，保留隐藏并仅重读原盒，不替换新稿', async () => {
+  login(['review_operator'])
+  const box = {
+    ...item,
+    category: 'task_box',
+    task_box_event_id: '00000000-0000-4000-8000-000000000021',
+  }
+  const detail = {
+    ...box,
+    original: { body: '旧盒公开正文', author: '作者', notice: '' },
+    story: null,
+    comments: [],
+    comments_more: false,
+    exportable: false,
+    public_visible: false,
+    can_manage_visibility: true,
+    visibility_reason: '下架',
+  }
+  transport
+    .mockResolvedValueOnce(response({ items: [box], next_cursor: null }))
+    .mockResolvedValueOnce(response(detail))
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          code: 409,
+          error_code: 'TASK_BOX_ALREADY_CREATED',
+          request_id: 'conflict',
+          message: '已有任务盒',
+        },
+        { status: 409 },
+      ),
+    )
+    .mockResolvedValueOnce(response(detail))
+  const view = await open('/content/wishes')
+  await button(view, '查看详情').trigger('click')
+  await flushPromises()
+  await view.get('textarea').setValue('恢复原盒')
+  await view.get('section[aria-label="运营可见性"] form').trigger('submit')
+  await flushPromises()
+  expect(view.text()).toContain('运营隐藏')
+  expect(view.text()).toContain('本期已有其他任务盒或草稿')
+  expect(view.text()).not.toContain('已恢复运营可见性')
+  expect(transport.mock.calls[3]?.[0]).toBe(transport.mock.calls[1]?.[0])
+  expect(transport.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
+})
+it('恢复旧盒丢回执后仅核实原请求，撤岗立即清空原文和待核实状态', async () => {
+  login(['review_operator'])
+  const box = {
+    ...item,
+    category: 'task_box',
+    task_box_event_id: '00000000-0000-4000-8000-000000000021',
+  }
+  const detail = {
+    ...box,
+    original: { body: '正在恢复的旧盒', author: '作者', notice: '' },
+    story: null,
+    comments: [],
+    comments_more: false,
+    exportable: false,
+    public_visible: false,
+    can_manage_visibility: true,
+    visibility_reason: '下架',
+  }
+  transport
+    .mockResolvedValueOnce(response({ items: [box], next_cursor: null }))
+    .mockResolvedValueOnce(response(detail))
+    .mockRejectedValueOnce(new TypeError('连接已断开'))
+    .mockResolvedValueOnce(
+      response({ hidden: true, visibility_revision: 8, visibility_reason: '恢复原盒' }),
+    )
+  const view = await open('/content/wishes')
+  await button(view, '查看详情').trigger('click')
+  await flushPromises()
+  await view.get('textarea').setValue('恢复原盒')
+  const submit = async () => {
+    await view.get('section[aria-label="运营可见性"] form').trigger('submit')
+    await flushPromises()
+  }
+  await submit()
+  expect(view.text()).toContain('核实上次操作')
+  await submit()
+  expect(view.text()).toContain('核实上次操作')
+  const writes = transport.mock.calls.filter(([, init]) => init?.method === 'PUT')
+  expect(writes).toHaveLength(2)
+  expect(writes[1]?.[0]).toBe(writes[0]?.[0])
+  expect(readBody(writes[1]?.[1])).toEqual(readBody(writes[0]?.[1]))
+  expect(new Headers(writes[1]?.[1]?.headers).get('Idempotency-Key')).toBe(
+    new Headers(writes[0]?.[1]?.headers).get('Idempotency-Key'),
+  )
+  useAdminStore().forbidden++
+  await flushPromises()
+  expect(view.text()).not.toContain('正在恢复的旧盒')
+  expect(view.text()).not.toContain('核实上次操作')
 })

@@ -51,8 +51,7 @@ it('恢复登录重试后保留深链中的案件、内容来源和锚点', asyn
   const target = '/moderation?source=learning-comments&case=case-a#detail'
   await router.push(target)
   const view = render()
-  const retry = view.findAll('button').find((button) => button.text() === '重试恢复登录')
-  if (!retry) throw new Error('未显示恢复登录按钮')
+  expect(view.text()).toContain('等待自动更新')
   vi.mocked(restoreAdmin).mockResolvedValueOnce({
     token: 'synthetic',
     account: {
@@ -63,7 +62,7 @@ it('恢复登录重试后保留深链中的案件、内容来源和锚点', asyn
       roles: ['review_operator'],
     },
   })
-  await retry.trigger('click')
+  globalThis.dispatchEvent(new Event('online'))
   await flushPromises()
   expect(view.find('main[aria-label="恢复登录"]').exists()).toBe(false)
   expect(router.currentRoute.value.fullPath).toBe(target)
@@ -282,7 +281,7 @@ it('超管导航严格对应全部业务入口，合并页经标签进入，改�
   const view = render()
   const nav = view.get('nav[aria-label="管理菜单"]')
   const links = nav.findAll('a')
-  expect(new Set(links.map((link) => link.attributes('href'))).size).toBe(41)
+  expect(new Set(links.map((link) => link.attributes('href'))).size).toBe(45)
   expect(links.map((link) => link.text())).toEqual([
     '首页',
     '用户列表',
@@ -294,6 +293,10 @@ it('超管导航严格对应全部业务入口，合并页经标签进入，改�
     '活动列表',
     '每日任务库',
     '特质标签图云',
+    '活动列表',
+    '操作历史',
+    '关联心愿盒',
+    '任务盒审核',
     '课程列表',
     '学院老师',
     '任课关系',

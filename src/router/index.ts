@@ -9,6 +9,7 @@ import { userRoles } from '@/types/users'
 import { resourceRoles } from '@/types/resources'
 import { crisisRoles } from '@/types/crisis'
 import { matchmakingRoles } from '@/types/matchmaking'
+import { taskBoxGroup, taskBoxPages } from './navigation'
 
 export interface MenuItem {
   path: string
@@ -115,6 +116,7 @@ export const menu: MenuItem[] = [
     title: '征集活动',
     permission: 'activity_configuration',
   },
+  ...Object.values(taskBoxPages).map((entry) => ({ ...entry, group: taskBoxGroup })),
   { path: '/operations/submissions', group: '活动运营', title: '稿件处理', eventProcessor: true },
   { path: '/whispers/reviews', group: '内容治理', title: '悄悄话审核', role: 'review_operator' },
   { path: '/wordlists', group: '内容治理', title: '词库管理', role: 'review_operator' },
@@ -247,6 +249,52 @@ export const router = createRouter({
     {
       path: '/operations/events',
       component: () => import('@/views/community/EventConfigurationView.vue'),
+    },
+    {
+      path: taskBoxPages.events.path,
+      component: () => import('@/views/community/TaskBoxEventsView.vue'),
+    },
+    {
+      path: taskBoxPages.history.path,
+      component: () => import('@/views/community/TaskBoxHistoryView.vue'),
+      props: { section: 'history' },
+    },
+    {
+      path: taskBoxPages.wishes.path,
+      component: () => import('@/views/community/TaskBoxHistoryView.vue'),
+      props: { section: 'wishes' },
+    },
+    {
+      path: taskBoxPages.reviews.path,
+      component: () => import('@/views/community/TaskBoxReviewsView.vue'),
+      meta: { role: 'review_operator' },
+    },
+    {
+      path: '/operations/task-box-events',
+      redirect: (to: RouteLocation) => ({
+        path: taskBoxPages.events.path,
+        query: to.query,
+        hash: to.hash,
+      }),
+    },
+    {
+      path: '/operations/task-box-history',
+      redirect: (to: RouteLocation) => ({
+        path:
+          typeof to.query['event'] === 'string' && to.query['event']
+            ? taskBoxPages.wishes.path
+            : taskBoxPages.history.path,
+        query: to.query,
+        hash: to.hash,
+      }),
+    },
+    {
+      path: '/task-box-reviews',
+      redirect: (to: RouteLocation) => ({
+        path: taskBoxPages.reviews.path,
+        query: to.query,
+        hash: to.hash,
+      }),
     },
     {
       path: '/operations/submissions',
@@ -432,14 +480,36 @@ export const router = createRouter({
   }),
 })
 router.beforeEach(async (to) => {
+  if (to.path === taskBoxPages.reviews.path && !to.query['type']) {
+    return { path: to.path, query: { ...to.query, type: 'wish' }, hash: to.hash, replace: true }
+  }
+  if (
+    to.path === '/moderation' &&
+    (to.query['source'] === 'task-box' || to.query['source'] === 'task-box-comment')
+  ) {
+    return {
+      path: taskBoxPages.reviews.path,
+      query: {
+        type: to.query['source'] === 'task-box' ? 'wish' : 'comment',
+        case: to.query['case'],
+      },
+      replace: true,
+    }
+  }
   if (to.path !== '/users' && !to.path.startsWith('/safety/')) useUserNavigation().target = null
   const admin = useAdminStore()
   await admin.restore()
   if (admin.restoreError) return true
   if (to.path === '/login') return admin.authenticated ? '/' : true
-  if (!admin.authenticated) return '/login'
+  if (!admin.authenticated)
+    return to.path === taskBoxPages.reviews.path
+      ? { path: '/login', query: { review: to.fullPath } }
+      : '/login'
   if (to.path !== '/403') await admin.refreshPermissions(true)
-  if (!admin.authenticated) return '/login'
+  if (!admin.authenticated)
+    return to.path === taskBoxPages.reviews.path
+      ? { path: '/login', query: { review: to.fullPath } }
+      : '/login'
   return canAccessRoute(to) || '/403'
 })
 
