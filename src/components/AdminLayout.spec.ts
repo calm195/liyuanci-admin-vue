@@ -281,7 +281,7 @@ it('超管导航严格对应全部业务入口，合并页经标签进入，改�
   const view = render()
   const nav = view.get('nav[aria-label="管理菜单"]')
   const links = nav.findAll('a')
-  expect(new Set(links.map((link) => link.attributes('href'))).size).toBe(45)
+  expect(new Set(links.map((link) => link.attributes('href'))).size).toBe(46)
   expect(links.map((link) => link.text())).toEqual([
     '首页',
     '用户列表',
@@ -318,6 +318,7 @@ it('超管导航严格对应全部业务入口，合并页经标签进入，改�
     '活动投稿',
     '素材管理',
     '轮播配置',
+    '分享配置',
     '敏感词库',
     '举报列表',
     '举报类型',

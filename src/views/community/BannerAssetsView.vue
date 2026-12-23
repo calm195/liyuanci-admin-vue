@@ -351,7 +351,7 @@ useAutomaticRefresh(
               @change="chooseFile"
             />
           </label>
-          <p v-if="selected">审核通过后生成新版本，已有轮播和首图继续使用原图。</p>
+          <p v-if="selected">审核通过后生成新版本，已有轮播、首图和分享配置继续使用原图。</p>
           <p v-if="validation" class="experience-inline-error" role="alert">{{ validation }}</p>
           <button
             type="submit"
@@ -367,7 +367,7 @@ useAutomaticRefresh(
       <template v-if="selected">
         <section aria-label="素材引用">
           <h3>使用位置</h3>
-          <ul v-if="selected.references.length">
+          <ul v-if="selected.references.length || selected.shareReferences.length">
             <li v-for="reference in selected.references" :key="reference.kind + reference.id">
               <RouterLink v-if="reference.kind === 'hero'" to="/operations/home-hero"
                 >固定首图</RouterLink
@@ -380,8 +380,21 @@ useAutomaticRefresh(
               </RouterLink>
               <span v-if="reference.imageAssetId !== selected.imageAssetId"> · 使用旧版图</span>
             </li>
+            <li v-for="binding in selected.shareReferences" :key="binding.kind">
+              <RouterLink
+                v-if="
+                  admin.canOperateCommunity('share_configuration') ||
+                  (binding.kind === 'share_published' && admin.canOperateCommunity('share_history'))
+                "
+                to="/operations/share-config"
+                >分享配置</RouterLink
+              >
+              <span v-else>分享配置</span>（{{
+                binding.kind === 'share_draft' ? '草稿' : '线上版'
+              }}）<span v-if="binding.imageAssetId !== selected.imageAssetId"> · 使用旧版图</span>
+            </li>
           </ul>
-          <p v-else class="experience-muted">没有轮播或首图使用该素材。</p>
+          <p v-else class="experience-muted">没有轮播、首图或分享配置使用该素材。</p>
         </section>
         <section v-if="selected.versions.length > 1" aria-label="图片历史版本">
           <h3>历史图片</h3>

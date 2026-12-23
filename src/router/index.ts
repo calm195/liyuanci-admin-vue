@@ -17,6 +17,7 @@ export interface MenuItem {
   group: string
   role?: Role
   roles?: readonly Role[]
+  anyPermission?: readonly CommunityPermission[]
   permission?: CommunityPermission
   eventProcessor?: boolean
 }
@@ -26,6 +27,7 @@ export function canAccessMenu(item: MenuItem): boolean {
     (!item.role || admin.can(item.role)) &&
     (!item.roles || item.roles.some((role) => admin.can(role))) &&
     (!item.permission || admin.canOperateCommunity(item.permission)) &&
+    (!item.anyPermission || item.anyPermission.some(admin.canOperateCommunity)) &&
     (!item.eventProcessor || admin.canProcessEventSubmissions())
   )
 }
@@ -109,6 +111,12 @@ export const menu: MenuItem[] = [
     group: '活动运营',
     title: '轮播素材',
     permission: 'banner_configuration',
+  },
+  {
+    path: '/operations/share-config',
+    title: '分享配置',
+    group: '活动运营',
+    anyPermission: ['share_configuration', 'share_history'],
   },
   {
     path: '/operations/events',
@@ -245,6 +253,10 @@ export const router = createRouter({
     {
       path: '/operations/banner-assets',
       component: () => import('@/views/community/BannerAssetsView.vue'),
+    },
+    {
+      path: '/operations/share-config',
+      component: () => import('@/views/community/ShareConfigView.vue'),
     },
     {
       path: '/operations/events',

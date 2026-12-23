@@ -90,6 +90,7 @@ export const sections: Group[] = [
       ['/operations/submissions', '活动投稿'],
       ['/operations/banner-assets', '素材管理'],
       ['/operations/home-hero', '轮播配置'],
+      ['/operations/share-config', '分享配置'],
     ],
   ],
   [
