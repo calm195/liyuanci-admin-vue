@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import type { CommentReview } from '@/types/comment-review'
 defineProps<{ review: CommentReview | undefined }>()
 defineEmits<{ retry: [] }>()
@@ -7,7 +8,7 @@ defineEmits<{ retry: [] }>()
 <template>
   <div v-if="!review || review.state === 'blocked'" class="banner" role="status">
     署名核对依据不完整，暂不能通过或驳回。
-    <button type="button" @click="$emit('retry')">重新读取案件</button>
+    <AutomaticRead @read="$emit('retry')" />
   </div>
   <section v-else-if="'nickname' in review" class="review-nickname" aria-label="待审署名">
     <span>待审署名</span>

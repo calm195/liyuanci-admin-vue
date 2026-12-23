@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import CommentReviewNickname from './CommentReviewNickname.vue'
 import ContentImages from '@/components/ContentImages.vue'
 import FloatingNotice from '@/components/FloatingNotice.vue'
@@ -8,16 +9,17 @@ defineProps<{
   detail: ModerationCase | null
   selectedId: string
   loading: boolean
+  retryable?: boolean
   error: string
   status: string
 }>()
-defineEmits<{ retry: [] }>()
+defineEmits<{ retry: []; revoked: []; ready: [boolean] }>()
 </script>
 <template>
   <section aria-label="案件详情" :aria-busy="loading">
     <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
     <p v-if="loading" role="status">正在读取案件…</p>
-    <button v-if="selectedId && !detail && !loading" @click="$emit('retry')">重试案件</button>
+    <AutomaticRead v-if="retryable && selectedId && !detail && !loading" @read="$emit('retry')" />
     <template v-if="detail">
       <p>
         案件版本 {{ detail.version }} · 正文版本
@@ -31,6 +33,9 @@ defineEmits<{ retry: [] }>()
       <p v-else-if="detail.school_related === undefined">
         此响应未提供涉校标记，不据此判断是否涉校。
       </p>
+      <p v-if="detail.task_box_event_id" class="experience-muted">
+        任务盒 · 永久有效。心愿在停收期间审过不自动发布，已收任务仍按原时间开盒。
+      </p>
       <h3 v-if="detail.title">{{ detail.title }}</h3>
       <p v-if="detail.reward_text">报答方式 {{ detail.reward_text }}</p>
       <CommentReviewNickname
@@ -42,7 +47,12 @@ defineEmits<{ retry: [] }>()
       <section v-if="detail.images?.length" aria-label="待审图片">
         <h3>同版本图片</h3>
         <p>审核决定同时覆盖当前正文与以下图片。</p>
-        <ContentImages :images="detail.images" />
+        <ContentImages
+          require-decode
+          :images="detail.images"
+          @revoked="$emit('revoked')"
+          @ready="$emit('ready', $event)"
+        />
       </section>
       <WordlistEvidence
         v-if="detail.wordlist_evidence"

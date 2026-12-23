@@ -78,7 +78,7 @@ async function submit() {
         confirming.value = false
         stale.value = true
         attempt = null
-        error.value = '来源案件版本或状态已变化，请重新读取来源案件后核对，不会自动升级'
+        error.value = '来源案件版本或状态已变化，请在来源案件更新后核对，不会自动升级'
         busy.value = false
         emit('conflict')
       } else error.value = reviewErrorMessage(cause)

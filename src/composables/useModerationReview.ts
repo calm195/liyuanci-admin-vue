@@ -3,7 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { CrisisSummary } from '@/types/crisis'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ApiError } from '@/services/admin'
-import { describeUnconfirmedOperation } from '@/services/operation-result'
+import { describeUnconfirmedOperation, InvalidOperationReceipt } from '@/services/operation-result'
 import { createModerationTransport, validModerationFeedback } from '@/services/content-transport'
 import { useAdminStore } from '@/stores/admin'
 import { useModerationCommands } from '@/stores/moderation-commands'
@@ -15,33 +15,70 @@ import type {
   ModerationSummary,
   ModerationFilters,
   ReviewDecision,
+  ReviewPosition,
 } from '@/types/moderation'
 
-export function useModerationReview() {
+export function useModerationReview(position?: ReviewPosition) {
   const commands = useModerationCommands()
-  const pending = computed(() => commands.pending)
-  const pageSize = ref(10)
-  const defaultFilters = (): ModerationFilters => ({ status: 'human_required', kind: '' })
+  const pending = computed(() =>
+    commands.pending?.scope === boxKind.value ? commands.pending : null,
+  )
+  const otherQueue = computed(() => {
+    if (!commands.pending || pending.value) return ''
+    if (!commands.pending.scope) return '/moderation'
+    return (
+      '/task-box/reviews?type=' + (commands.pending.scope === 'task_box_wish' ? 'wish' : 'comment')
+    )
+  })
+  const imagesReady = ref(false)
+  const pageSize = ref(position?.size ?? 10)
+  const route = useRoute()
+  const boxKind = computed(() =>
+    route.path === '/task-box/reviews'
+      ? route.query['type'] === 'wish'
+        ? 'task_box_wish'
+        : route.query['type'] === 'comment'
+          ? 'task_box_comment'
+          : undefined
+      : undefined,
+  )
+  const defaultFilters = (): ModerationFilters => ({
+    status: 'human_required',
+    kind: boxKind.value ?? '',
+  })
   const filters = reactive(defaultFilters())
-  let appliedFilters = defaultFilters()
+  if (position && boxKind.value && !route.query['case']) filters.status = position.status
+  let appliedFilters = { ...filters }
   const editorOpen = ref(false)
   const editorTask = ref<'decision' | 'crisis'>('decision')
   const escalating = ref(false)
   const canEscalate = computed(() => useAdminStore().can('crisis_operator') && !pending.value)
   const items = ref<ModerationSummary[]>([])
+  const boxSummary = computed(() => {
+    const current = detail.value
+    if (!boxKind.value || !current) return ''
+    const event = items.value.find(
+      (row) => row.id === current.id && row.task_box_event_id === current.task_box_event_id,
+    )?.event_name
+    return [event, boxKind.value === 'task_box_wish' ? '心愿' : '讨论', current.title]
+      .filter(Boolean)
+      .join(' · ')
+  })
   const cursor = ref<string | null>(null)
   const nextCursor = ref<string | null>(null)
   const history = ref<(string | null)[]>([])
   const listBusy = ref(false)
   let listRequest: AbortController | undefined
   let detailRequest: AbortController | undefined
-  const pageNumber = ref(1)
+  const pageNumber = ref(route.query['case'] ? 1 : (position?.page ?? 1))
   const total = ref<number | null>(null)
+  const delayedTotal = ref<number | null>(null)
   const listError = ref('')
   const error = ref('')
   const detail = ref<ModerationCase | null>(null)
   const selectedId = ref('')
   const loading = ref(false)
+  const retryableDetail = ref(false)
   const writing = ref(false)
   const decision = ref<'approved' | 'rejected'>('approved')
   const reason = ref('')
@@ -51,7 +88,6 @@ export function useModerationReview() {
   const notice = ref('')
   let editorGeneration = 0
   const router = useRouter()
-  const route = useRoute()
   let openedRouteCase: string | undefined
   async function crisisEscalated(value: CrisisSummary) {
     close()
@@ -61,7 +97,12 @@ export function useModerationReview() {
       error.value = '危机升级已确认，但页面跳转未完成，请进入危机工作台查看'
     }
   }
-  const workspace = useAdminWorkspace(clearAll)
+  const admin = useAdminStore()
+  const forbidden = admin.forbidden
+  const workspace = useAdminWorkspace(
+    clearAll,
+    () => admin.can('review_operator') && forbidden === admin.forbidden,
+  )
   const client = createModerationTransport(
     useAdminStore().session?.token ?? '',
     workspace.allowed,
@@ -73,6 +114,8 @@ export function useModerationReview() {
     return (
       workspace.allowed() &&
       active?.status === 'human_required' &&
+      imagesReady.value &&
+      !commands.pending &&
       (active.kind !== 'wish_comment' || reviewReady(active.commentReview))
     )
   })
@@ -154,8 +197,10 @@ export function useModerationReview() {
     resetDecision()
     editorGeneration++
     detail.value = null
+    imagesReady.value = false
     selectedId.value = ''
     loading.value = false
+    retryableDetail.value = false
     writing.value = false
     confirming.value = false
     decision.value = 'approved'
@@ -174,6 +219,7 @@ export function useModerationReview() {
     history.value = []
     pageNumber.value = 1
     total.value = null
+    delayedTotal.value = null
     listError.value = ''
   }
   function cancelList() {
@@ -189,6 +235,7 @@ export function useModerationReview() {
     listError.value = ''
     if (!automatic) {
       items.value = []
+      total.value = null
       nextCursor.value = null
     }
     await workspace.run(
@@ -202,6 +249,7 @@ export function useModerationReview() {
         if (request.signal.aborted) return
         items.value = page.items
         total.value = page.total ?? null
+        delayedTotal.value = page.delayed_total ?? null
         pageNumber.value = page.page ?? history.value.length + 1
         nextCursor.value = page.next_cursor
       },
@@ -218,6 +266,12 @@ export function useModerationReview() {
   }
   async function search() {
     if (editorOpen.value || writing.value || pending.value) return
+    if (boxKind.value) filters.kind = boxKind.value
+    if (
+      filters.status === 'processing' &&
+      !['wish', 'wish_comment', 'task_box_wish', 'task_box_comment'].includes(filters.kind)
+    )
+      filters.status = 'human_required'
     appliedFilters = { ...filters }
     await refresh()
   }
@@ -255,6 +309,11 @@ export function useModerationReview() {
     await refresh(false)
   }
   async function openCase(id: string) {
+    if (
+      appliedFilters.status === 'processing' ||
+      items.value.find((i) => i.id === id)?.review_stage
+    )
+      return
     // 后台刷新还保留旧行。进入案件时立即结束该次刷新，不等待取消后的回调。
     cancelList()
     clearEditor()
@@ -267,18 +326,31 @@ export function useModerationReview() {
       (value) => {
         if (request.signal.aborted) return
         const listed = items.value.find((item) => item.id === id)
+        if (
+          Boolean(boxKind.value) !== Boolean(value.task_box_event_id) ||
+          (boxKind.value &&
+            value.kind !== (boxKind.value === 'task_box_wish' ? 'wish' : 'wish_comment')) ||
+          (listed && listed.task_box_event_id !== value.task_box_event_id)
+        ) {
+          error.value = '任务盒期次已变更或来源不匹配，请返回对应队列。'
+          return
+        }
         if (listed?.kind === 'wish_comment' && value.kind !== 'wish_comment') {
-          error.value = '未获取心愿评论的审核依据，请重新读取。'
+          error.value = '未获取心愿评论的审核依据，请等待数据更新。'
           return
         }
         if (value.status === 'cancelled' || value.status === 'isolated') {
-          error.value = '案件已取消或隔离，请重新读取。'
+          error.value = '案件已取消或隔离，请等待数据更新。'
           return
         }
+        imagesReady.value = !value.images?.length
         detail.value = value
       },
       (cause) => {
-        if (!request.signal.aborted) error.value = reviewErrorMessage(cause)
+        if (request.signal.aborted) return
+        retryableDetail.value =
+          !(cause instanceof ApiError) || cause.status >= 500 || [408, 429].includes(cause.status)
+        error.value = reviewErrorMessage(cause)
       },
       () => {
         if (!request.signal.aborted) {
@@ -287,6 +359,11 @@ export function useModerationReview() {
         }
       },
     )
+  }
+  function imageRevoked() {
+    clearEditor()
+    error.value = '案件图片已不可访问，已关闭原文。'
+    void loadList()
   }
   function close() {
     clearEditor()
@@ -316,7 +393,12 @@ export function useModerationReview() {
     writing.value = true
     error.value = ''
     await workspace.run(
-      (signal) => client.decide(command.id, command.body, command.key, signal),
+      async (signal) => {
+        const result = await client.decide(command.id, command.body, command.key, signal)
+        if (command.scope && result.version !== command.body.expected_version + 1)
+          throw new InvalidOperationReceipt()
+        return result
+      },
       async (result) => {
         commands.clear()
         clearEditor()
@@ -330,7 +412,9 @@ export function useModerationReview() {
           cause.status >= 400 &&
           cause.status < 500 &&
           cause.status !== 408 &&
-          cause.status !== 429
+          cause.status !== 429 &&
+          (!command.scope ||
+            (cause.hasServerEnvelope && cause.serverErrorCode !== 'IDEMPOTENCY_CONFLICT'))
         ) {
           commands.clear()
           if (cause.status === 409) {
@@ -379,7 +463,19 @@ export function useModerationReview() {
             reason: reason.value.trim(),
             revision_suggestion: suggestion.value.trim(),
           }
-    if (commands.save({ id: current.id, key: globalThis.crypto.randomUUID(), body: input }))
+    if (
+      commands.save({
+        ...(boxKind.value
+          ? {
+              scope: boxKind.value,
+              summary: boxSummary.value + ' · 正文版本 ' + current.content_version,
+            }
+          : {}),
+        id: current.id,
+        key: globalThis.crypto.randomUUID(),
+        body: input,
+      })
+    )
       await retryPending()
   }
   async function openRouteCase() {
@@ -398,10 +494,15 @@ export function useModerationReview() {
   })
 
   return {
+    boxSummary,
+    otherQueue,
+    boxKind,
+    imagesReady,
     pending,
     retryPending,
     pageSize,
     pageNumber,
+    delayedTotal,
     total,
     turn,
     filters,
@@ -420,6 +521,7 @@ export function useModerationReview() {
     error,
     detail,
     selectedId,
+    retryableDetail,
     loading,
     writing,
     decision,
@@ -443,6 +545,7 @@ export function useModerationReview() {
     startProcessing,
     cancelProcessing,
     closeProcessing,
+    imageRevoked,
     reloadSelected,
     crisisEscalated,
   }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
@@ -7,6 +8,7 @@ import PageSizeSelect from './PageSizeSelect.vue'
 import WorkspaceHeading from './WorkspaceHeading.vue'
 import WorkspaceDrawer from './WorkspaceDrawer.vue'
 import { onBeforeRouteUpdate, useRoute } from 'vue-router'
+import { taskBoxPages } from '@/router/navigation'
 import { useTemplateRef } from 'vue'
 import CrisisEscalation from '@/components/CrisisEscalation.vue'
 import { useSafety } from '@/composables/useSafety'
@@ -89,7 +91,12 @@ onBeforeRouteUpdate(async () => {
 useAutomaticRefresh(
   reloadPage,
   () =>
-    workspace.allowed() && !busy.value && !editorOpen.value && !writing.value && !selected.value,
+    workspace.allowed() &&
+    !listError.value &&
+    !busy.value &&
+    !editorOpen.value &&
+    !writing.value &&
+    !selected.value,
 )
 </script>
 <template>
@@ -100,7 +107,13 @@ useAutomaticRefresh(
     :revision="readFeedback.revision"
   />
   <main class="experience-page workflow" :aria-label="title">
-    <WorkspaceHeading :title="title" />
+    <WorkspaceHeading :title="title"
+      ><RouterLink
+        v-if="mode === 'reports' && admin.can('review_operator')"
+        :to="{ path: taskBoxPages.reviews.path, query: { type: 'report' } }"
+        >任务盒举报</RouterLink
+      ></WorkspaceHeading
+    >
     <template v-if="workspace.allowed()">
       <FloatingNotice v-if="notice" :message="notice" tone="info">{{ notice }}</FloatingNotice>
       <FloatingNotice v-if="error && !selected && !editorOpen" :message="error" tone="error">{{
@@ -152,9 +165,10 @@ useAutomaticRefresh(
         <p v-if="busy && !items.length" role="status">正在读取案件…</p>
         <FloatingNotice v-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
-          <button :disabled="busy || editorOpen || writing" @click="runRead(() => loadList())">
-            重试列表
-          </button>
+          <AutomaticRead
+            :disabled="busy || editorOpen || writing"
+            @read="runRead(() => loadList())"
+          />
         </FloatingNotice>
         <p v-else-if="!items.length" class="experience-empty">
           {{ resolvedOnly ? '本页暂无已确认举报' : '暂无案件' }}
@@ -222,7 +236,7 @@ useAutomaticRefresh(
         <section aria-label="案件详情" :aria-busy="loading || writing">
           <p v-if="loading" role="status">正在读取案件详情…</p>
           <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
-          <button v-if="selected && !detail && !loading" @click="open(selected)">重试详情</button>
+          <AutomaticRead v-if="selected && !detail && !loading" @read="open(selected)" />
           <template v-if="detail">
             <p>{{ status(detail.status) }} · 案件版本 {{ detail.version }}</p>
             <template v-if="report">

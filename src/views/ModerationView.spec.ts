@@ -28,13 +28,14 @@ vi.mock('vue-router', () => ({
   onBeforeRouteLeave: vi.fn(),
   onBeforeRouteUpdate: mocks.beforeUpdate,
   useRouter: () => ({ push: mocks.push }),
-  useRoute: () => ({ query: mocks.query }),
+  useRoute: () => ({ path: mocks.path, query: mocks.query }),
 }))
 vi.mock('@/components/confirmDiscardChanges', () => ({ confirmDiscardChanges: vi.fn() }))
-type CaseRoute = { query: { case?: string } }
+type CaseRoute = { query: { case?: string; source?: string; type?: string } }
 const mocks = vi.hoisted(() => {
-  const query: { case?: string } = {}
+  const query: CaseRoute['query'] = {}
   return {
+    path: '/moderation',
     query,
     push: vi.fn(),
     beforeUpdate: vi.fn<(guard: (to: CaseRoute, from: CaseRoute) => Promise<boolean>) => void>(),
@@ -106,6 +107,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(confirmDiscardChanges).mockResolvedValue(true)
   delete mocks.query.case
+  delete mocks.query.source
   const pinia = createPinia()
   setActivePinia(pinia)
   useAdminStore().session = {
@@ -135,7 +137,7 @@ beforeEach(() => {
     business_outcome: 'cancelled',
     version: 2,
   })
-  wrapper = mount(ModerationView, { global: { plugins: [pinia] } })
+  wrapper = mount(ModerationView, { global: { plugins: [pinia], stubs: { RouterLink: true } } })
 })
 afterEach(() => {
   wrapper?.unmount()
@@ -151,7 +153,9 @@ describe('T017 真实内容审核页面交互', () => {
         vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
         const pinia = getActivePinia()
         if (!pinia) throw new Error('缺少会话')
-        wrapper = mount(ModerationView, { global: { plugins: [pinia] } })
+        wrapper = mount(ModerationView, {
+          global: { plugins: [pinia], stubs: { RouterLink: true } },
+        })
         await flushPromises()
       }
       try {
@@ -380,7 +384,7 @@ describe('T017 真实内容审核页面交互', () => {
     wrapper?.unmount()
     const pinia = getActivePinia()
     if (!pinia) throw new Error('缺少会话')
-    wrapper = mount(ModerationView, { global: { plugins: [pinia] } })
+    wrapper = mount(ModerationView, { global: { plugins: [pinia], stubs: { RouterLink: true } } })
     await flushPromises()
     await open()
     write.resolve({ content_decision: 'approved', business_outcome: 'published', version: 2 })
@@ -448,11 +452,11 @@ describe('T017 真实内容审核页面交互', () => {
     wrapper?.unmount()
     const pinia = getActivePinia()
     if (!pinia) throw new Error('缺少会话')
-    wrapper = mount(ModerationView, { global: { plugins: [pinia] } })
+    wrapper = mount(ModerationView, { global: { plugins: [pinia], stubs: { RouterLink: true } } })
     await flushPromises()
     expect(wrapper.find('[aria-label="待确认审核"]').exists()).toBe(true)
     await open('case-b')
-    await processing()
+    expect(wrapper.text()).not.toContain('处理内容审核')
     expect(wrapper.find('form[aria-label="审核决定"]').exists()).toBe(false)
     await button('原样重试').trigger('click')
     await flushPromises()
@@ -518,7 +522,8 @@ describe('T017 真实内容审核页面交互', () => {
     await flushPromises()
     expect(wrapper?.find('blockquote').exists()).toBe(false)
     mocks.list.mockResolvedValueOnce({ items: [], next_cursor: null })
-    await button('重试列表').trigger('click')
+    globalThis.dispatchEvent(new Event('online'))
+    await flushPromises()
     await flushPromises()
     expect(wrapper?.text()).toContain('暂无审核案件')
     mocks.list.mockResolvedValue({
@@ -646,7 +651,7 @@ it('通过关联入口直接读取授权审核案件，无需从列表手动匹�
   const pinia = getActivePinia()
   if (!pinia) throw new Error('缺少后台会话')
   mocks.query.case = second.id
-  wrapper = mount(ModerationView, { global: { plugins: [pinia] } })
+  wrapper = mount(ModerationView, { global: { plugins: [pinia], stubs: { RouterLink: true } } })
   await flushPromises()
   expect(mocks.detail).toHaveBeenLastCalledWith(second.id, expect.any(AbortSignal))
   expect(wrapper.text()).toContain(second.body)
@@ -766,7 +771,8 @@ it('缺少署名处理结果时不允许通过或驳回，重新读取后提交�
   await open()
   expect(wrapper?.text()).toContain('暂不能通过或驳回')
   expect(wrapper?.text()).not.toContain('处理内容审核')
-  await button('重新读取案件').trigger('click')
+  globalThis.dispatchEvent(new Event('online'))
+  await flushPromises()
   await flushPromises()
   expect(wrapper?.text()).toContain('🐟[已替换]')
   expect(wrapper?.text()).not.toContain('opaque')
@@ -782,4 +788,118 @@ it('缺少署名处理结果时不允许通过或驳回，重新读取后提交�
     expect.any(String),
     expect.any(AbortSignal),
   )
+})
+
+it('同页切换任务盒心愿与评论来源，确认放弃草稿后清旧详情并取消上一队列读取', async () => {
+  await flushPromises()
+  await open()
+  await processing()
+  await wrapper?.get('input[value="rejected"]').setValue()
+  await wrapper?.get('#moderation-reason').setValue('未提交原因')
+  const guard = mocks.beforeUpdate.mock.calls[0]?.[0]
+  if (!guard) throw new Error('缺少审核来源导航拦截')
+  const target = { query: { source: 'task-box' } }
+  vi.mocked(confirmDiscardChanges).mockResolvedValueOnce(false)
+  await expect(guard(target, { query: {} })).resolves.toBe(false)
+  expect(wrapper?.get('#moderation-reason').element).toHaveProperty('value', '未提交原因')
+  await expect(guard(target, { query: {} })).resolves.toBe(true)
+  const slow = deferred<CursorPage<ModerationSummary>>()
+  mocks.list.mockReturnValueOnce(slow.promise)
+  const pinia = getActivePinia()
+  if (!pinia) throw new Error('缺少会话')
+  const switchTab = async (type: string) => {
+    wrapper?.unmount()
+    mocks.path = '/task-box/reviews'
+    mocks.query.type = type
+    wrapper = mount(ModerationView, { global: { plugins: [pinia], stubs: { RouterLink: true } } })
+    await flushPromises()
+  }
+  await switchTab('wish')
+  const previous = mocks.list.mock.calls.at(-1)
+  expect(previous?.[2]).toMatchObject({ kind: 'task_box_wish' })
+  expect(wrapper?.text()).not.toContain(first.body)
+  await switchTab('comment')
+  mocks.path = '/moderation'
+  delete mocks.query.type
+  expect(previous?.[1]).toHaveProperty('aborted', true)
+  expect(mocks.list.mock.calls.at(-1)?.[2]).toMatchObject({ kind: 'task_box_comment' })
+  slow.resolve({ items: [], next_cursor: null })
+  await flushPromises()
+  expect(wrapper?.findAll('.business-table tbody tr')).toHaveLength(2)
+})
+
+it('任务盒案件核对列表和详情的期次，缺少期次的旧响应禁止降级处理', async () => {
+  await flushPromises()
+  mocks.list.mockResolvedValue({
+    items: [{ ...first, kind: 'wish', task_box_event_id: 'winter' }],
+    next_cursor: null,
+  })
+  await wrapper
+    ?.get('form[aria-label="审核案件筛选"] select:last-of-type')
+    .setValue('human_required')
+  await wrapper?.get('form[aria-label="审核案件筛选"]').trigger('submit')
+  await flushPromises()
+  await open()
+  expect(wrapper?.text()).toContain('任务盒期次已变更')
+  expect(wrapper?.text()).not.toContain(first.body)
+})
+it('临时失败自动补读，已失效案件不会在每次聚焦时重复调阅', async () => {
+  await flushPromises()
+  mocks.detail.mockRejectedValueOnce(new ApiError(503)).mockRejectedValueOnce(new ApiError(404))
+  await open()
+  globalThis.dispatchEvent(new Event('online'))
+  await flushPromises()
+  expect(mocks.detail).toHaveBeenCalledTimes(2)
+  globalThis.dispatchEvent(new Event('focus'))
+  await flushPromises()
+  expect(mocks.detail).toHaveBeenCalledTimes(2)
+  expect(wrapper?.text()).not.toContain(first.body)
+})
+it('任务盒确认和待核实均保留期次、版本与标题，窄屏数字带字段名，隐藏案件编号', async () => {
+  await flushPromises()
+  wrapper?.unmount()
+  const pinia = getActivePinia()
+  if (!pinia) throw new Error('测试会话不可用')
+  const detail = {
+    ...first,
+    kind: 'wish',
+    task_box_event_id: 'winter',
+    event_name: '冬日期次',
+    title: '希望期末顺利',
+  }
+  mocks.path = '/task-box/reviews'
+  mocks.query.type = 'wish'
+  mocks.list.mockResolvedValue({ items: [detail], next_cursor: null })
+  mocks.detail.mockResolvedValue(detail)
+  mocks.decide.mockRejectedValueOnce(new Error('网络失败'))
+  try {
+    wrapper = mount(ModerationView, { global: { plugins: [pinia], stubs: { RouterLink: true } } })
+    await flushPromises()
+    for (const label of ['本页序号', '案件版本', '正文版本', '提交时间', '状态', '操作'])
+      expect(wrapper.find('tbody [data-label="' + label + '"]').exists()).toBe(true)
+    await open()
+    await confirm()
+    expect(wrapper.text()).not.toContain(first.id)
+    expect(wrapper.get('[aria-label="待确认审核"]').text()).toContain(detail.title)
+    await button('取消处理').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain(first.id)
+    expect(wrapper.get('[aria-label="待确认审核"]').text()).toContain('冬日期次')
+    expect(wrapper.get('[aria-label="待确认审核"]').text()).toContain('正文版本 2')
+    mocks.decide.mockResolvedValueOnce({
+      content_decision: 'approved',
+      business_outcome: 'ready',
+      version: first.version,
+    })
+    await button('原样重试').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[aria-label="待确认审核"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-label="审核回执"]').exists()).toBe(false)
+    await button('原样重试').trigger('click')
+    await flushPromises()
+    expect(mocks.decide.mock.calls[0]?.slice(0, 3)).toEqual(mocks.decide.mock.calls[1]?.slice(0, 3))
+  } finally {
+    mocks.path = '/moderation'
+    delete mocks.query.type
+  }
 })

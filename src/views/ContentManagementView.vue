@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import { useAutoSearch } from '@/composables/useAutoSearch'
@@ -193,13 +194,16 @@ useAutomaticRefresh(
             </thead>
             <tbody>
               <tr v-for="item in items" :key="item.id">
-                <td>{{ item.title || '暂无公开标题' }}</td>
+                <td>
+                  <span v-if="item.taskBoxEvent" class="experience-badge">任务盒</span>
+                  {{ item.title || '暂无公开标题' }}
+                </td>
                 <td>{{ states[item.state] ?? item.state }}</td>
                 <td>
                   {{ item.hidden === undefined ? '—' : item.hidden ? '运营隐藏' : '运营未隐藏' }}
                 </td>
                 <td v-if="wishes">{{ item.requester || '—' }}</td>
-                <td v-if="wishes">{{ item.helper || '—' }}</td>
+                <td v-if="wishes">{{ item.taskBoxEvent ? '不适用' : item.helper || '—' }}</td>
                 <td>{{ displayBeijingTime(item.createdAt) }}</td>
                 <td><button type="button" @click="open(item.id)">查看详情</button></td>
               </tr>
@@ -234,7 +238,7 @@ useAutomaticRefresh(
       >
         <p v-if="busy" role="status">正在读取内容…</p>
         <p v-if="error" role="alert" class="experience-inline-error">{{ error }}</p>
-        <button v-if="selected && !detail && !busy" @click="open(selected)">重试详情</button>
+        <AutomaticRead v-if="selected && !detail && !busy" @read="open(selected)" />
         <section v-if="detail?.hidden !== undefined" class="workflow-box" aria-label="运营可见性">
           <h3>{{ detail.hidden ? '运营隐藏' : '运营未隐藏' }}</h3>
           <p>{{ detail.publicVisible ? '当前符合公共展示条件' : '当前公共区域不可见' }}</p>
@@ -248,8 +252,20 @@ useAutomaticRefresh(
               </li>
             </ol>
           </details>
+          <p v-if="detail.taskBoxEvent" class="experience-muted">
+            {{
+              detail.hidden
+                ? detail.state === 'published'
+                  ? '恢复前将核对同一愿主的本期名额。已有其他盒或草稿时，原盒仍保持隐藏。'
+                  : '只可恢复已发布且仍符合条件的任务盒。撤回的任务盒无法恢复。'
+                : '运营隐藏将下架整个任务盒并重新核对愿主的本期名额。单张任务卡请在审核页处理。'
+            }}
+          </p>
           <form
-            v-if="detail.canManageVisibility"
+            v-if="
+              detail.canManageVisibility &&
+              !(detail.taskBoxEvent && detail.hidden && detail.state !== 'published')
+            "
             class="experience-editor"
             @submit.prevent="updateVisibility(reason)"
           >
@@ -262,14 +278,7 @@ useAutomaticRefresh(
                 :disabled="busy || visibilityPending"
               />
             </label>
-            <button
-              v-if="visibilityConflict"
-              type="button"
-              :disabled="busy"
-              @click="open(detail.id)"
-            >
-              重试读取详情
-            </button>
+            <AutomaticRead v-if="visibilityConflict" :disabled="busy" @read="open(detail.id)" />
             <button v-else type="submit" :disabled="busy || (!reason.trim() && !visibilityPending)">
               {{
                 visibilityPending ? '核实上次操作' : detail.hidden ? '恢复运营可见性' : '运营隐藏'

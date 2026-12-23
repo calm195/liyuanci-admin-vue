@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import WorkspaceDrawer from '@/components/WorkspaceDrawer.vue'
@@ -76,6 +77,7 @@ useAutomaticRefresh(
   reloadPage,
   () =>
     workspace.allowed() &&
+    !listError.value &&
     !listBusy.value &&
     !selected.value &&
     !editorOpen.value &&
@@ -137,7 +139,7 @@ useAutomaticRefresh(
         <p v-if="listBusy && !items.length" role="status">正在读取危机案件…</p>
         <FloatingNotice v-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
-          <button :disabled="editorOpen" @click="runRead(() => loadList())">重试列表</button>
+          <AutomaticRead :disabled="editorOpen" @read="runRead(() => loadList())" />
         </FloatingNotice>
         <p v-else-if="!items.length" class="experience-empty">暂无危机案件</p>
         <div v-if="items.length" class="business-table">
@@ -196,7 +198,7 @@ useAutomaticRefresh(
           <h2>案件详情</h2>
           <p v-if="loading" role="status">正在读取授权案件…</p>
           <FloatingNotice v-if="error" :message="error" tone="error">{{ error }}</FloatingNotice>
-          <button v-if="selected && !detail && !loading" @click="open(selected)">重试案件</button>
+          <AutomaticRead v-if="selected && !detail && !loading" @read="open(selected)" />
           <template v-if="detail">
             <button :disabled="editorOpen" @click="close">关闭案件并清除材料</button>
             <p>{{ status(detail.status) }} · 案件版本 {{ detail.version }}</p>

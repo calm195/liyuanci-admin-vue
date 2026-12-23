@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import CommentReviewNickname from '@/components/CommentReviewNickname.vue'
 import { useAutomaticRefresh } from '@/composables/useAutomaticRefresh'
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteUpdate } from 'vue-router'
+import { displayBeijingTime } from '@/utils/admin-time'
+import type { ReviewPosition } from '@/types/moderation'
+const emit = defineEmits<{ changed: []; position: [value: ReviewPosition] }>()
+const props = defineProps<{ position?: ReviewPosition | undefined }>()
 import NumberedPagination from '@/components/NumberedPagination.vue'
 import { useOperationFeedback } from '@/composables/useOperationFeedback'
 import FloatingNotice from '@/components/FloatingNotice.vue'
@@ -14,10 +18,15 @@ import ModerationCaseDetail from '@/components/ModerationCaseDetail.vue'
 import CrisisEscalation from '@/components/CrisisEscalation.vue'
 import { useModerationReview } from '@/composables/useModerationReview'
 const {
+  boxSummary,
+  otherQueue,
+  boxKind,
+  imagesReady,
   pending,
   retryPending,
   pageSize,
   pageNumber,
+  delayedTotal,
   total,
   turn,
   filters,
@@ -36,6 +45,7 @@ const {
   error,
   detail,
   selectedId,
+  retryableDetail,
   loading,
   writing,
   decision,
@@ -49,7 +59,6 @@ const {
   outcomeLabels,
   stateLabel,
   refresh,
-  loadList,
   reloadPage,
   page,
   openCase,
@@ -58,9 +67,22 @@ const {
   submit,
   startProcessing,
   cancelProcessing,
+  imageRevoked,
   reloadSelected,
   crisisEscalated,
-} = useModerationReview()
+} = useModerationReview(props.position)
+watch([pageNumber, pageSize, () => filters.status], () => {
+  if (boxKind.value)
+    emit('position', { page: pageNumber.value, size: pageSize.value, status: filters.status })
+})
+const delayedLabel = computed(() => {
+  const count =
+    delayedTotal.value ?? items.value.filter((item) => item.review_stage === 'delayed').length
+  return (delayedTotal.value === null ? '本页' : '') + '处理延迟 ' + count + ' 条。'
+})
+watch(outcome, (value) => {
+  if (value) emit('changed')
+})
 const kindLabels: Readonly<Record<string, string>> = {
   wish: '心愿',
   application: '应愿留言',
@@ -76,7 +98,14 @@ const { feedback: readFeedback, run: runRead } = useOperationFeedback(
 )
 const editor = useTemplateRef<{ close: () => Promise<void> }>('editor')
 onBeforeRouteUpdate(async (to, from) => {
-  if (!editorOpen.value || to.query['case'] === from.query['case']) return true
+  if (
+    to.query['case'] === from.query['case'] &&
+    to.query['source'] === from.query['source'] &&
+    to.query['type'] === from.query['type']
+  )
+    return true
+  if (writing.value || escalating.value) return false
+  if (!editorOpen.value) return true
   await editor.value?.close()
   return !editorOpen.value
 })
@@ -92,6 +121,7 @@ useAutomaticRefresh(
     !selectedId.value &&
     !editorOpen.value &&
     !pending.value,
+  () => !!listError.value,
 )
 </script>
 <template>
@@ -101,8 +131,13 @@ useAutomaticRefresh(
     :tone="readFeedback.tone"
     :revision="readFeedback.revision"
   />
-  <main class="panel workflow experience-page" aria-label="内容审核">
+  <main
+    class="workflow experience-page"
+    :class="{ panel: !boxKind }"
+    :aria-label="boxKind ? '任务盒内容审核' : '内容审核'"
+  >
     <WorkspaceHeading
+      v-if="!boxKind"
       title="内容审核"
       description="核对同版本正文与命中依据，清晰记录每一次审核决定。"
     />
@@ -111,13 +146,17 @@ useAutomaticRefresh(
       <FloatingNotice v-if="error && !selectedId && !editorOpen" :message="error" tone="error">{{
         error
       }}</FloatingNotice>
+      <p v-if="otherQueue" role="status">
+        有审核结果待确认。<RouterLink :to="otherQueue">返回原队列核实</RouterLink>
+      </p>
       <section v-if="pending && !editorOpen" class="experience-panel" aria-label="待确认审核">
         <h2>审核结果待确认</h2>
         <p>
           原请求已保留。关闭详情或切换页面不会取消已提交的决定，请先核实结果再创建新的审核操作。
         </p>
         <p>
-          案件 {{ pending.id }} · 版本 {{ pending.body.expected_version }} ·
+          {{ pending.scope ? pending.summary : '案件 ' + pending.id }} · 版本
+          {{ pending.body.expected_version }} ·
           {{ pending.body.decision === 'approved' ? '通过内容审核' : '驳回内容审核' }}
         </p>
         <button :disabled="writing || listBusy || loading" @click="retryPending">
@@ -137,7 +176,10 @@ useAutomaticRefresh(
 
       <section class="experience-panel" aria-label="案件列表" :aria-busy="listBusy">
         <BusinessToolbar label="内容审核操作栏">
-          <h2>审核案件</h2>
+          <h2>
+            {{ boxKind === 'task_box_wish' ? '任务盒心愿' : boxKind ? '任务盒讨论' : '审核案件' }}
+            <small v-if="total !== null">共 {{ total }} 条</small>
+          </h2>
           <template #tools> </template>
         </BusinessToolbar>
         <form
@@ -153,15 +195,23 @@ useAutomaticRefresh(
             <label
               >审核状态<select v-model="filters.status">
                 <option value="human_required">需要审核</option>
-                <option value="all">全部状态</option>
+                <option
+                  v-if="boxKind || filters.kind === 'wish' || filters.kind === 'wish_comment'"
+                  value="processing"
+                >
+                  系统处理中
+                </option>
+                <option value="processed">已处理</option>
+                <option value="all">全部人工审核状态</option>
                 <option value="approved">已通过</option>
                 <option value="rejected">已驳回</option>
               </select></label
             >
-            <label
+            <label v-if="!boxKind"
               >内容类型<select v-model="filters.kind">
                 <option value="">全部类型</option>
                 <option value="wish">心愿</option>
+
                 <option value="application">应愿留言</option>
                 <option value="message">私聊消息</option>
                 <option value="story">还愿故事</option>
@@ -172,14 +222,22 @@ useAutomaticRefresh(
           </fieldset>
         </form>
         <p class="moderation-query-note">
-          默认展示需要人工审核的案件；全部状态下，需要审核的案件在所有分页中优先展示。
+          <template v-if="filters.status === 'processing'"
+            ><strong v-if="!listBusy && !listError">{{ delayedLabel }}</strong
+            >系统检测尚未完成，仅显示处理进度。处理延迟时请联系运维检查审核进程。</template
+          >
+          <template v-else
+            >仅显示人工审核案件。{{
+              boxKind
+                ? '请选择“系统处理中”查看检测进度。'
+                : '选择心愿或心愿评论与补充后可查看系统处理进度。'
+            }}</template
+          >
         </p>
         <p v-if="listBusy && !items.length" role="status">正在加载案件…</p>
         <FloatingNotice v-if="listError" :message="listError" tone="error">
           <p>{{ listError }}</p>
-          <button :disabled="writing || editorOpen" @click="runRead(() => loadList())">
-            重试列表
-          </button>
+          <span role="status">等待自动更新</span>
         </FloatingNotice>
         <p v-else-if="!items.length" class="experience-empty">当前筛选下暂无审核案件</p>
         <div v-if="items.length" class="business-table">
@@ -187,31 +245,56 @@ useAutomaticRefresh(
             <thead>
               <tr>
                 <th scope="col">本页序号</th>
-                <th scope="col">案件编号</th>
+                <th v-if="!boxKind && filters.status !== 'processing'" scope="col">案件编号</th>
+                <th v-if="boxKind" scope="col">所属期次</th>
+                <th scope="col">提交时间</th>
                 <th scope="col">内容类型</th>
                 <th scope="col">状态</th>
-                <th scope="col">案件版本</th>
-                <th scope="col">正文版本</th>
-                <th scope="col">操作</th>
+                <template v-if="filters.status !== 'processing'"
+                  ><th scope="col">案件版本</th>
+                  <th scope="col">正文版本</th>
+                  <th scope="col">操作</th></template
+                >
               </tr>
             </thead>
             <tbody>
               <tr v-for="(item, index) in items" :key="item.id">
-                <th scope="row">{{ index + 1 }}</th>
-                <td class="moderation-case-id">{{ item.id }}</td>
-                <td>{{ moderationKindLabel(item.kind) }}</td>
-                <td>{{ stateLabel(item.status) }}</td>
-                <td>{{ item.version }}</td>
-                <td>{{ item.content_version ?? '—' }}</td>
-                <td>
-                  <button
-                    :disabled="writing || editorOpen"
-                    :aria-label="`查看第 ${index + 1} 条案件`"
-                    @click="openCase(item.id)"
-                  >
-                    查看详情
-                  </button>
+                <th scope="row" data-label="本页序号">{{ index + 1 }}</th>
+                <td v-if="!boxKind && filters.status !== 'processing'" class="moderation-case-id">
+                  {{ item.id }}
                 </td>
+                <td v-if="boxKind" data-label="所属期次">{{ item.event_name || '未提供' }}</td>
+                <td data-label="提交时间">
+                  {{ item.created_at ? displayBeijingTime(item.created_at) : '—' }}
+                </td>
+                <td data-label="内容类型">
+                  {{ item.task_box_event_id ? '任务盒 · ' : ''
+                  }}{{ moderationKindLabel(item.kind) }}
+                </td>
+                <td data-label="状态">
+                  {{
+                    item.review_stage === 'delayed'
+                      ? '处理延迟'
+                      : item.review_stage === 'media_pending'
+                        ? '等待图片检测'
+                        : item.review_stage
+                          ? '系统处理中'
+                          : stateLabel(item.status)
+                  }}
+                </td>
+                <template v-if="!item.review_stage && filters.status !== 'processing'">
+                  <td data-label="案件版本">{{ item.version }}</td>
+                  <td data-label="正文版本">{{ item.content_version ?? '—' }}</td>
+                  <td data-label="操作">
+                    <button
+                      :disabled="writing || editorOpen"
+                      :aria-label="`查看第 ${index + 1} 条案件`"
+                      @click="openCase(item.id)"
+                    >
+                      查看详情
+                    </button>
+                  </td></template
+                >
               </tr>
             </tbody>
           </table>
@@ -255,10 +338,13 @@ useAutomaticRefresh(
         <ModerationCaseDetail
           :detail="detail"
           :selected-id="selectedId"
+          :retryable="retryableDetail"
           :loading="loading"
           :error="error"
           :status="detail ? stateLabel(detail.status) : ''"
+          @ready="imagesReady = $event"
           @retry="openCase(selectedId)"
+          @revoked="imageRevoked"
         />
         <template #footer>
           <div class="drawer-actions">
@@ -266,7 +352,7 @@ useAutomaticRefresh(
               关闭案件
             </button>
             <button
-              v-if="canEscalate"
+              v-if="canEscalate && detail?.status === 'human_required'"
               :disabled="writing || escalating"
               @click="startProcessing('crisis')"
             >
@@ -316,7 +402,8 @@ useAutomaticRefresh(
               <h3>审核结果尚未确认</h3>
               <p>以下原请求已锁定，重试将使用相同内容、版本和操作标识。</p>
               <p>
-                案件 {{ pending.id }} · 版本 {{ pending.body.expected_version }} ·
+                {{ pending.scope ? pending.summary : '案件 ' + pending.id }} · 版本
+                {{ pending.body.expected_version }} ·
                 {{ pending.body.decision === 'approved' ? '通过内容审核' : '驳回内容审核' }}
               </p>
               <template v-if="pending.body.decision === 'rejected'">
@@ -370,7 +457,8 @@ useAutomaticRefresh(
             <section v-if="confirming" class="workflow-box" aria-label="操作确认">
               <h3>确认操作</h3>
               <p>
-                案件版本 {{ detail.version }} · 正文版本 {{ detail.content_version }} ·
+                <template v-if="boxSummary">{{ boxSummary }} · </template>案件版本
+                {{ detail.version }} · 正文版本 {{ detail.content_version }} ·
                 {{ decision === 'approved' ? '通过内容审核' : '驳回内容审核' }}
               </p>
               <p v-if="decision === 'rejected'">

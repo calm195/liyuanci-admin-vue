@@ -27,7 +27,7 @@ function replyAuthor(id: string) {
         <strong>{{ detail.hugCount }}</strong
         ><span>抱抱</span>
       </div>
-      <div v-if="wishes && detail.applicationCount !== undefined">
+      <div v-if="wishes && !detail.taskBoxEvent && detail.applicationCount !== undefined">
         <strong>{{ detail.applicationCount }}</strong
         ><span>应愿</span>
       </div>
@@ -51,11 +51,15 @@ function replyAuthor(id: string) {
           ><dt>公开时间</dt>
           <dd>{{ displayBeijingTime(detail.publishedAt) }}</dd></template
         >
-        <template v-if="detail.expiresAt"
+        <template v-if="detail.taskBoxEvent"
+          ><dt>任务盒</dt>
+          <dd>永久有效</dd></template
+        >
+        <template v-else-if="detail.expiresAt"
           ><dt>到期时间</dt>
           <dd>{{ displayBeijingTime(detail.expiresAt) }}</dd></template
         >
-        <template v-if="wishes && detail.matchedAt"
+        <template v-if="wishes && !detail.taskBoxEvent && detail.matchedAt"
           ><dt>应愿时间</dt>
           <dd>{{ displayBeijingTime(detail.matchedAt) }}</dd></template
         >
@@ -71,7 +75,7 @@ function replyAuthor(id: string) {
       </template>
       <p v-else class="experience-muted">暂无可公开正文。</p>
     </section>
-    <section v-if="detail.story" class="experience-section">
+    <section v-if="detail.story && !detail.taskBoxEvent" class="experience-section">
       <h3>还愿故事</h3>
       <p v-if="detail.story.notice" class="banner">{{ detail.story.notice }}</p>
       <p class="publication-body">{{ detail.story.body }}</p>

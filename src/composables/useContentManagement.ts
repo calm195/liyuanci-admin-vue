@@ -51,7 +51,11 @@ export function useContentManagement(kind: () => ContentKind) {
     key: string
   } | null>(null)
   const visibilityConflict = ref(false)
-  const workspace = useAdminWorkspace(clear)
+  const initialForbidden = admin.forbidden
+  const workspace = useAdminWorkspace(
+    clear,
+    () => admin.can('review_operator') && initialForbidden === admin.forbidden,
+  )
   const client = createContentManagementClient(admin.session?.token ?? '', workspace.allowed)
 
   function clear() {
@@ -166,6 +170,11 @@ export function useContentManagement(kind: () => ContentKind) {
     await run(
       (signal) => client.detail(kind(), id, commentPage, signal),
       (result) => {
+        const listed = items.value.find((item) => item.id === id)
+        if (listed && listed.taskBoxEvent !== result.taskBoxEvent) {
+          error.value = '任务盒期次与列表不一致，请等待数据更新。'
+          return
+        }
         detail.value = result
         commentsPage.value = result.commentsPage ?? commentPage
       },
@@ -204,7 +213,7 @@ export function useContentManagement(kind: () => ContentKind) {
       },
       (cause) =>
         cause instanceof ApiError && cause.status === 409
-          ? '内容已不可导出，请刷新详情'
+          ? '内容已不可导出，请等待详情更新'
           : message(cause),
     )
   }
@@ -219,7 +228,12 @@ export function useContentManagement(kind: () => ContentKind) {
     const current = detail.value
     if (busy.value || !current?.canManageVisibility || visibilityConflict.value) return
     if (!attempt.value) {
-      if (current.visibilityRevision === undefined || !reason.trim()) return
+      if (
+        current.visibilityRevision === undefined ||
+        !reason.trim() ||
+        (current.taskBoxEvent && current.hidden && current.state !== 'published')
+      )
+        return
       attempt.value = {
         kind: kind(),
         id: current.id,
@@ -243,13 +257,22 @@ export function useContentManagement(kind: () => ContentKind) {
         attempt.value = null
       },
       (cause) => {
-        if (cause instanceof ApiError && [400, 404, 409, 422].includes(cause.status)) {
+        if (
+          cause instanceof ApiError &&
+          cause.hasServerEnvelope &&
+          cause.serverErrorCode !== 'IDEMPOTENCY_CONFLICT' &&
+          [400, 404, 409, 422].includes(cause.status)
+        ) {
           attempt.value = null
           visibilityConflict.value = cause.status === 409 || cause.status === 404
           notifyCommand(
-            visibilityConflict.value
-              ? '内容状态已变化，请刷新详情后重新核对。'
-              : '未能更新，请核对操作原因。',
+            cause.status === 409 &&
+              cause.serverErrorCode === 'TASK_BOX_ALREADY_CREATED' &&
+              !request.input.hidden
+              ? '本期已有其他任务盒或草稿，原盒仍隐藏。请核对最新状态。'
+              : visibilityConflict.value
+                ? '内容状态已变化，正在重新读取详情。'
+                : '未能更新，请核对操作原因。',
             visibilityConflict.value ? 'warning' : 'error',
           )
         } else notifyCommand(describeUnconfirmedOperation(cause, '更新公开状态'), 'uncertain')
@@ -258,7 +281,9 @@ export function useContentManagement(kind: () => ContentKind) {
         busy.value = false
       },
     )
-    if (changed === undefined || !workspace.allowed()) return
+    if (!workspace.allowed() || selected.value !== request.id) return
+    if (visibilityConflict.value) return open(request.id)
+    if (changed === undefined) return
     if (submitted.value.visibility === 'all' || submitted.value.visibility === undefined) {
       await load()
       if (workspace.allowed() && items.value.some((item) => item.id === request.id))
