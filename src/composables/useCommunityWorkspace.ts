@@ -110,6 +110,8 @@ export function useCommunityWorkspace(
       verifyLabel?: string
       refreshFailure?: string
       requireReceipt?: boolean
+      /** 仅识别在服务端查找永久幂等回执之后才会返回的明确拒绝。 */
+      confirmedRejection?: (cause: ApiError) => boolean
       taskBox?: boolean
       recovery?: {
         key: string
@@ -161,6 +163,10 @@ export function useCommunityWorkspace(
           } else notify(message, 'success')
         },
         async (cause) => {
+          const rejected =
+            cause instanceof ApiError &&
+            cause.hasServerEnvelope &&
+            messages?.confirmedRejection?.(cause)
           const taskBoxConflict =
             messages?.taskBox &&
             cause instanceof ApiError &&
@@ -183,6 +189,7 @@ export function useCommunityWorkspace(
                 (cause.hasServerEnvelope &&
                   (!needsConfirmation ||
                     cause.status === 404 ||
+                    rejected ||
                     (messages?.taskBox &&
                       cause.status === 409 &&
                       (cause.serverErrorCode === 'VERSION_CONFLICT' || taskBoxConflict))) &&
@@ -197,7 +204,7 @@ export function useCommunityWorkspace(
             notify('暂时无法验证图片，请稍后重试或改选其他素材。', 'warning')
           } else if (
             !recovery &&
-            !needsConfirmation &&
+            (!needsConfirmation || rejected) &&
             cause instanceof ApiError &&
             cause.serverErrorCode === 'BANNER_IMAGE_INVALID'
           ) {

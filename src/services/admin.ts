@@ -6,6 +6,7 @@ export class ApiError extends Error {
     public status: number,
     public serverErrorCode?: string,
     public hasServerEnvelope = false,
+    public field?: string,
   ) {
     super(
       status === 401

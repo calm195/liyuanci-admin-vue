@@ -189,6 +189,13 @@ function parseAssetDetail(value: unknown) {
       const id = nonempty(image['image_asset_id'])
       return { id, previewUrl: previewPath(image['preview_url'], id) }
     }),
+    shareReferences: listOf(row['share_references'] ?? [], (value) => {
+      const reference = object(value)
+      return {
+        kind: oneOf(reference['kind'], ['share_draft', 'share_published'] as const),
+        imageAssetId: nonempty(reference['image_asset_id']),
+      }
+    }),
     references: listOf(row['references'] ?? [], (value) => {
       const reference = object(value)
       const kind = oneOf(reference['kind'], ['banner', 'hero'] as const)

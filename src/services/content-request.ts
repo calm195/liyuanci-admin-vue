@@ -26,7 +26,13 @@ export function createContentRequest(
         typeof body['message'] === 'string' &&
         typeof body['request_id'] === 'string' &&
         !!body['request_id']
-      throw new ApiError(response.status, code, hasServerEnvelope)
+      const field =
+        record(body) &&
+        typeof body['field'] === 'string' &&
+        /^[a-z0-9._]{1,64}$/u.test(body['field'])
+          ? body['field']
+          : undefined
+      throw new ApiError(response.status, code, hasServerEnvelope, field)
     }
     checkSuccess?.(response)
     const value: unknown = await response.json()

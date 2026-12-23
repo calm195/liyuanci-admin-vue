@@ -11,7 +11,7 @@ import type {
 } from '@/services/event-operations'
 import { useAdminStore } from './admin'
 
-export type BannerUploadSource = 'library' | 'rotation' | 'hero'
+export type BannerUploadSource = 'library' | 'rotation' | 'hero' | 'share'
 export type BannerUploadForm = { id: string; selection: number }
 
 export function newBannerUploadForm(): BannerUploadForm {
