@@ -22,6 +22,6 @@ export function parseNumberedPage(
     page > Math.max(1, Math.ceil(total / size)) ||
     count !== Math.min(size, Math.max(0, total - (page - 1) * size))
   )
-    throw new Error('分页数据不符合约定，请刷新后重试')
+    throw new Error('分页数据不符合约定，请稍后再试')
   return { page, page_size: size, total }
 }

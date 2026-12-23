@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { reviewReturnPath } from '@/router/navigation'
 import { useRouter } from 'vue-router'
 import { useAdminStore } from '@/stores/admin'
 import { ApiError } from '@/services/admin'
@@ -19,7 +20,7 @@ async function login() {
   error.value = ''
   try {
     await admin.login({ login_name: loginName.value, password: password.value }, controller.signal)
-    if (active) await router.replace('/')
+    if (active) await router.replace(reviewReturnPath(router.currentRoute.value.query['review']))
   } catch (cause) {
     if (active)
       error.value =

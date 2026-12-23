@@ -13,7 +13,7 @@ export function useCursorProgress() {
     consumed.add(current)
     if (next !== null && consumed.has(next)) {
       nextCursor.value = null
-      listNotice.value = '分页游标重复，已停止加载，请刷新列表。'
+      listNotice.value = '分页游标重复，已停止加载。'
     } else {
       nextCursor.value = next
       listNotice.value = ''

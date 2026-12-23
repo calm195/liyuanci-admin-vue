@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import AutomaticRead from '@/components/AutomaticRead.vue'
 import { useWorkspaceFocus } from '@/composables/useWorkspaceFocus'
-import { pageInfo } from '@/router/navigation'
+import { pageInfo, reviewReturnPath } from '@/router/navigation'
 import { useDictionariesStore } from '@/stores/dictionaries'
 import FloatingNotice from '@/components/FloatingNotice.vue'
 import { watch, ref, onMounted, onBeforeUnmount } from 'vue'
@@ -52,14 +53,14 @@ async function retryRestore() {
 }
 function navigate(path: string) {
   void router.replace(path).catch(() => {
-    navigationError.value = '页面跳转未完成，请刷新后重试'
+    navigationError.value = '页面跳转未完成，请稍后再试'
   })
 }
 watch(
   () => admin.authenticated,
   (active) => {
     if (!active) navigate('/login')
-    else if (route.path === '/login') navigate('/')
+    else if (route.path === '/login') navigate(reviewReturnPath(route.query['review']))
   },
 )
 watch(
@@ -82,17 +83,19 @@ watch(
   <ElConfigProvider :locale="zhCn">
     <FloatingNotice v-if="admin.refreshError" :message="admin.refreshError" tone="warning">
       {{ admin.refreshError }}
-      <button type="button" @click="refreshPermissions">重新读取权限</button>
+      <AutomaticRead @read="refreshPermissions" />
     </FloatingNotice>
     <FloatingNotice
-      v-if="admin.authenticated && admin.notice"
-      :message="admin.notice"
+      v-if="admin.authenticated && admin.loginNoticeRevision"
+      message="登录成功"
       tone="success"
+      :revision="admin.loginNoticeRevision"
+      @dismiss="admin.dismissLoginNotice"
     />
     <FloatingNotice v-if="dictionaries.error" :message="dictionaries.error" tone="warning"
       ><p>{{ dictionaries.error }}</p>
-      <button :disabled="dictionaries.busy" @click="dictionaries.load">重试</button></FloatingNotice
-    >
+      <AutomaticRead :disabled="dictionaries.busy" @read="dictionaries.load"
+    /></FloatingNotice>
     <FloatingNotice v-if="navigationError" :message="navigationError" tone="error">{{
       navigationError
     }}</FloatingNotice>
@@ -100,7 +103,7 @@ watch(
       <FloatingNotice :message="admin.restoreError" tone="error">{{
         admin.restoreError
       }}</FloatingNotice>
-      <button :disabled="admin.restoring" @click="retryRestore">重试恢复登录</button>
+      <AutomaticRead :disabled="admin.restoring" @read="retryRestore" />
     </main>
     <p v-else-if="admin.restoring" role="status">正在恢复登录…</p>
     <AdminLayout v-else-if="admin.authenticated">

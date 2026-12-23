@@ -8,6 +8,7 @@ export function createContentRequest(
   token: string,
   allowed: () => boolean,
   transport: typeof fetch,
+  checkSuccess?: (response: Response) => void,
 ) {
   const { guard, request: send } = createSessionTransport(token, allowed, transport)
   return async (path: string, signal: AbortSignal, init: RequestInit = {}, status = 200) => {
@@ -27,6 +28,7 @@ export function createContentRequest(
         !!body['request_id']
       throw new ApiError(response.status, code, hasServerEnvelope)
     }
+    checkSuccess?.(response)
     const value: unknown = await response.json()
     guard(signal)
     if (

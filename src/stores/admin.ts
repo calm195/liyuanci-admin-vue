@@ -22,6 +22,7 @@ import { forgetMediaUpload } from '@/services/media-upload'
 export const useAdminStore = defineStore('admin-session', () => {
   const session = ref<AdminSession | null>(null)
   const notice = ref('')
+  const loginNoticeRevision = ref(0)
   const forbidden = ref(0)
   const authenticated = computed(() => session.value?.account.active === true)
   const pendingRandomProfile = shallowRef<{ key: string; command: RandomProfileCommand } | null>(
@@ -89,6 +90,7 @@ export const useAdminStore = defineStore('admin-session', () => {
     checkedSession = null
     refreshPending = null
     refreshError.value = ''
+    loginNoticeRevision.value = 0
     session.value = null
     notice.value = message
   }
@@ -103,7 +105,11 @@ export const useAdminStore = defineStore('admin-session', () => {
     checkedSession = session.value
     justRestored = false
     refreshError.value = ''
-    notice.value = '登录成功'
+    notice.value = ''
+    loginNoticeRevision.value = current
+  }
+  function dismissLoginNotice(revision: number) {
+    if (loginNoticeRevision.value === revision) loginNoticeRevision.value = 0
   }
   /** 重新读取本人岗位，共用正在进行的查询并保留同一会话的工作区。 */
   function refreshPermissions(onNavigation = false) {
@@ -187,7 +193,13 @@ export const useAdminStore = defineStore('admin-session', () => {
     const account = session.value?.account
     return (
       account?.active === true &&
-      (account.roles.length > 0 || !!account.community_permissions?.length)
+      (account.roles.length > 0 ||
+        account.community_permissions?.some(
+          (permission) =>
+            permission === 'guide_recommendations' ||
+            permission === 'banner_configuration' ||
+            permission === 'activity_configuration',
+        ) === true)
     )
   }
   async function request(path: `/admin/${string}`, init?: RequestInit) {
@@ -238,6 +250,8 @@ export const useAdminStore = defineStore('admin-session', () => {
   return {
     session,
     notice,
+    loginNoticeRevision,
+    dismissLoginNotice,
     forbidden,
     pendingRandomProfile,
     authenticated,

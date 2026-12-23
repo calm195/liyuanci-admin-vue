@@ -65,10 +65,13 @@ describe('T010 REQ-018/019 会话生命周期', () => {
     const pending = admin.logout()
     vi.mocked(service.loginAdmin).mockResolvedValue(session)
     await admin.login({ login_name: 'synthetic-operator', password: 'generated-in-test' })
+    const welcome = admin.loginNoticeRevision
     fail?.(new Error('offline'))
     await pending
     expect(admin.authenticated).toBe(true)
-    expect(admin.notice).toBe('登录成功')
+    expect(welcome).toBeGreaterThan(0)
+    expect(admin.loginNoticeRevision).toBe(welcome)
+    expect(admin.notice).toBe('')
   })
   it.each([401, 403])('旧会话的 %s 晚到不会影响重新登录的会话', async (status) => {
     const admin = useAdminStore()
@@ -84,11 +87,13 @@ describe('T010 REQ-018/019 会话生命周期', () => {
     admin.clear()
     vi.mocked(service.loginAdmin).mockResolvedValue(session)
     await admin.login({ login_name: 'synthetic-operator', password: 'generated-in-test' })
+    const welcome = admin.loginNoticeRevision
     fail?.(new ApiError(status))
     await expect(pending).rejects.toBeInstanceOf(ApiError)
     expect(admin.authenticated).toBe(true)
     expect(admin.forbidden).toBe(0)
-    expect(admin.notice).toBe('登录成功')
+    expect(welcome).toBeGreaterThan(0)
+    expect(admin.loginNoticeRevision).toBe(welcome)
   })
   it('运营无危机和超管权限，清理后全部禁入', async () => {
     vi.mocked(service.loginAdmin).mockResolvedValue(session)
@@ -167,11 +172,13 @@ describe('T010 0.2.0 本人改密会话代次', () => {
     admin.clear()
     vi.mocked(service.loginAdmin).mockResolvedValue({ ...session, token: 'new-session' })
     await admin.login({ login_name: 'synthetic', password: '合成输入' })
+    const welcome = admin.loginNoticeRevision
     if (status === 204) finish?.()
     else fail?.(new ApiError(status))
     await expect(pending).rejects.toThrow()
     expect(admin.session?.token).toBe('new-session')
-    expect(admin.notice).toBe('登录成功')
+    expect(welcome).toBeGreaterThan(0)
+    expect(admin.loginNoticeRevision).toBe(welcome)
     expect(admin.forbidden).toBe(0)
   })
   it('当前401清会话，未登录不发送改密', async () => {
@@ -222,6 +229,7 @@ describe('刷新会话恢复', () => {
     expect(admin.authenticated).toBe(true)
     expect(admin.can('review_operator')).toBe(true)
     expect(admin.initialized).toBe(true)
+    expect(admin.loginNoticeRevision).toBe(0)
     expect(storage).not.toHaveBeenCalled()
     storage.mockRestore()
   })
@@ -252,6 +260,31 @@ describe('刷新会话恢复', () => {
     await pending
     expect(admin.authenticated).toBe(false)
   })
+})
+
+it('同一会话只消费一次登录提示，上一代提示关闭不会清掉新提示', async () => {
+  const admin = useAdminStore()
+  vi.mocked(service.loginAdmin).mockResolvedValue(session)
+  vi.mocked(service.restoreAdmin).mockResolvedValue(session)
+  const input = { login_name: 'synthetic', password: '合成' }
+  await admin.login(input)
+  const first = admin.loginNoticeRevision
+  admin.dismissLoginNotice(first)
+  await admin.refreshPermissions()
+  expect(admin.authenticated).toBe(true)
+  expect(admin.loginNoticeRevision).toBe(0)
+  await admin.logout()
+  expect(admin.notice).toBe('已退出登录')
+  await admin.login(input)
+  const second = admin.loginNoticeRevision
+  expect(second).toBeGreaterThan(first)
+  admin.dismissLoginNotice(first)
+  expect(admin.loginNoticeRevision).toBe(second)
+  expect(admin.notice).toBe('')
+  admin.clear('会话已失效，请重新登录')
+  admin.dismissLoginNotice(second)
+  expect(admin.loginNoticeRevision).toBe(0)
+  expect(admin.notice).toBe('会话已失效，请重新登录')
 })
 
 it('同一登录合并岗位复核并保留会话，撤回的权限即时生效', async () => {

@@ -213,9 +213,6 @@ html:has(.admin-shell) {
   }
 }
 @media (max-width: 760px) {
-  body:has(.workspace-sidebar.is-open) .floating-notice {
-    z-index: 6;
-  }
   .admin-shell {
     flex-direction: column;
   }

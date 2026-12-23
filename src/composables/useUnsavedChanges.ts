@@ -25,7 +25,7 @@ export function useUnsavedChanges(
   onBeforeRouteUpdate(
     (to, from) =>
       (to.path === from.path &&
-        ['source', 'tab', 'case', 'report', 'banner', 'appeal'].every(
+        ['source', 'tab', 'case', 'report', 'banner', 'appeal', 'type'].every(
           (key) => to.query[key] === from.query[key],
         )) ||
       allowRoute(),

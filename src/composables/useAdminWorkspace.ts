@@ -5,13 +5,13 @@ import { ApiError } from '@/services/admin'
 
 export function reviewErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 404) return '资源不存在或已不可访问，请刷新后重试'
+    if (error.status === 404) return '资源不存在或已不可访问，请稍后再试'
     if (error.serverErrorCode === 'GUIDE_RANK_CHANGED') return '排行已变化，正在重新读取第一页'
-    if (error.status === 409) return '资源版本或状态已变化，请刷新并重新核对'
+    if (error.status === 409) return '资源版本或状态已变化，更新后请重新核对'
     if (error.status === 429) return '操作过于频繁，请稍后重试'
     if (error.status === 503) return '服务暂不可用，请稍后重试'
   }
-  return '操作未完成，请重试；写入结果不明确时请先刷新核对'
+  return '操作未完成，请重试；写入结果不明确时请先核对操作结果'
 }
 /** 将工作区请求绑定到进入页面时的会话，退出、换页或取消后拒绝旧响应。 */
 export function useAdminWorkspace(

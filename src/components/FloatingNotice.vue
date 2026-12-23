@@ -7,6 +7,7 @@ const props = withDefaults(
   defineProps<{ message: string; tone?: NoticeTone; revision?: number; retain?: boolean }>(),
   { tone: 'info', revision: 0, retain: true },
 )
+const emit = defineEmits<{ dismiss: [revision: number] }>()
 const notices = useNoticesStore()
 const id = notices.allocate()
 const element = ref<HTMLElement | null>(null)
@@ -34,6 +35,7 @@ function close() {
   pointerInside = false
   focusInside = false
   notices.remove(id)
+  emit('dismiss', props.revision)
 }
 function resume() {
   if (
@@ -47,14 +49,18 @@ function resume() {
   started = Date.now()
   timer = globalThis.setTimeout(close, remaining)
 }
-function pointer(value: boolean) {
+function pointer(value: boolean, event: PointerEvent) {
+  if (event.pointerType === 'touch') return
   pointerInside = value
   if (value) stopTimer()
   else resume()
 }
-function focus(value: boolean) {
-  focusInside = value
-  if (value) stopTimer()
+function focus(target: EventTarget | null) {
+  focusInside =
+    target instanceof HTMLElement &&
+    element.value?.contains(target) === true &&
+    target.matches(':focus-visible')
+  if (focusInside) stopTimer()
   else resume()
 }
 watch(
@@ -77,31 +83,27 @@ watch(
 watch(
   element,
   (value, _, cleanup) => {
-    if (!value) return
+    if (!value) {
+      stopTimer()
+      pointerInside = false
+      focusInside = false
+      return
+    }
     const measure = () => notices.measure(id, value.getBoundingClientRect().height || 76)
-    // 提示文案允许点击透传，用指针位置判断悬停。关闭键及提示内的操作仍可点击。
-    const track = (event: PointerEvent) => {
-      if (event.pointerType === 'touch') return
-      const { left, right, top, bottom } = value.getBoundingClientRect()
-      pointer(
-        event.clientX >= left &&
-          event.clientX <= right &&
-          event.clientY >= top &&
-          event.clientY <= bottom,
-      )
+    const blurWindow = () => {
+      pointerInside = false
+      focus(null)
     }
-    const leaveWindow = (event: PointerEvent) => {
-      if (!event.relatedTarget) pointer(false)
-    }
+    const focusWindow = () => focus(globalThis.document.activeElement)
     measure()
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     observer?.observe(value)
-    globalThis.addEventListener('pointermove', track, { passive: true })
-    globalThis.addEventListener('pointerout', leaveWindow)
+    globalThis.addEventListener('blur', blurWindow)
+    globalThis.addEventListener('focus', focusWindow)
     cleanup(() => {
       observer?.disconnect()
-      globalThis.removeEventListener('pointermove', track)
-      globalThis.removeEventListener('pointerout', leaveWindow)
+      globalThis.removeEventListener('blur', blurWindow)
+      globalThis.removeEventListener('focus', focusWindow)
     })
   },
   { flush: 'post' },
@@ -133,10 +135,11 @@ onBeforeUnmount(() => {
       :role="tone === 'error' ? 'alert' : 'status'"
       :aria-live="tone === 'error' ? 'assertive' : 'polite'"
       aria-atomic="true"
-      @mouseenter="pointer(true)"
-      @mouseleave="pointer(false)"
-      @focusin="focus(true)"
-      @focusout="focus(false)"
+      @pointerenter="pointer(true, $event)"
+      @pointerleave="pointer(false, $event)"
+      @pointercancel="pointer(false, $event)"
+      @focusin="focus($event.target)"
+      @focusout="focus($event.relatedTarget)"
     >
       <span class="floating-notice-icon" aria-hidden="true">{{ glyphs[effectiveTone] }}</span>
       <div class="floating-notice-content">
@@ -158,6 +161,7 @@ onBeforeUnmount(() => {
   max-width: min(420px, calc(100vw - 80px));
   max-height: max(56px, calc((100dvh - 160px) / 3));
   overflow-y: auto;
+  /* 文案区域透传点击。指针真正进入关闭键或提示内的操作时，才触发悬停暂停。 */
   pointer-events: none;
   display: flex;
   align-items: flex-start;
